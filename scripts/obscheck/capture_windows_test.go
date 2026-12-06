@@ -310,7 +310,7 @@ func runCapture(t *testing.T, exe string, backend captureBackend, mode captureDe
 		if desktop != nil {
 			desktop.position(t, background, h)
 		}
-		img, err := sourceFrame(ctx, client, "Synthetic")
+		img, err := sourceFrame(ctx, client, "Synthetic", 160, 90)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -387,11 +387,11 @@ func runCapture(t *testing.T, exe string, backend captureBackend, mode captureDe
 	}
 }
 
-func sourceFrame(ctx context.Context, client *obs.Client, source string) (image.Image, error) {
+func sourceFrame(ctx context.Context, client *obs.Client, source string, width, height int) (image.Image, error) {
 	var shot struct {
 		Data string `json:"imageData"`
 	}
-	if err := client.FixtureRequest(ctx, "GetSourceScreenshot", map[string]any{"sourceName": source, "imageFormat": "png", "imageWidth": 160, "imageHeight": 90}, &shot); err != nil {
+	if err := client.FixtureRequest(ctx, "GetSourceScreenshot", map[string]any{"sourceName": source, "imageFormat": "png", "imageWidth": width, "imageHeight": height}, &shot); err != nil {
 		return nil, err
 	}
 	b, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(shot.Data, "data:image/png;base64,"))

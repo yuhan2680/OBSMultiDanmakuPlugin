@@ -203,6 +203,11 @@ func runHostedGame(t *testing.T, obsExe string) {
 				t.Fatal("cannot position synthetic composition")
 			}
 		}
+		for _, pair := range [][2]uintptr{{gameWindow, layer}, {background, gameWindow}} {
+			if ok, _, _ := set.Call(pair[0], pair[1], 0, 0, 0, 0, 0x13); ok == 0 {
+				t.Fatal("cannot order the native overlay, game and synthetic background")
+			}
+		}
 	}
 	position()
 	dir := filepath.Join(t.TempDir(), "portable")
@@ -246,27 +251,36 @@ func runHostedGame(t *testing.T, obsExe string) {
 	if err != nil || len(inputs.Inputs) != 2 || got["Game"] != "game_capture" || got["Screen"] != "monitor_capture" {
 		t.Fatal("unexpected inputs on isolated game desktop")
 	}
-	type counts struct{ gameBlue, gameGreen, screenBlue, screenRed, screenGreen int }
+	type counts struct{ gameBlue, gameGreen, screenBlue, screenRed, screenGreen, screenGray int }
+	// Read the two independent source inputs. A screenshot of the program
+	// scene can put the game above the monitor and hide the public overlay.
+	scale := max(2, (int(desktop.width)+959)/960)
 	read := func() (counts, bool) {
 		position()
-		g, err1 := sourceFrame(ctx, client, "Game")
-		// The scene crops the real monitor source to the 320x180 game region.
-		screen, err2 := sourceFrame(ctx, client, "Synthetic")
+		g, err1 := sourceFrame(ctx, client, "Game", 160, 90)
+		screen, err2 := sourceFrame(ctx, client, "Screen", int(desktop.width)/scale, int(desktop.height)/scale)
 		if err1 != nil || err2 != nil {
 			return counts{}, false
 		}
-		return counts{colorCount(g, 33, 79, 192), colorCount(g, 41, 199, 83), colorCount(screen, 33, 79, 192), colorCount(screen, 203, 69, 46), colorCount(screen, 41, 199, 83)}, true
+		return counts{colorCount(g, 33, 79, 192), colorCount(g, 41, 199, 83), colorCount(screen, 33, 79, 192), colorCount(screen, 203, 69, 46), colorCount(screen, 41, 199, 83), colorCount(screen, 67, 67, 67)}, true
 	}
 	var initial counts
 	for until := time.Now().Add(18 * time.Second); time.Now().Before(until); {
 		initial, _ = read()
-		if initial.gameBlue > 300 && initial.screenBlue > 300 && initial.screenRed > 100 {
+		if initial.gameBlue > 300 && initial.screenBlue > 300 && initial.screenRed > 100 && initial.screenGray > 300 {
 			break
 		}
 		time.Sleep(175 * time.Millisecond)
 	}
-	t.Logf("game initial blue=%d; DXGI screen blue=%d, public red overlay=%d", initial.gameBlue, initial.screenBlue, initial.screenRed)
-	if initial.gameBlue < 300 || initial.screenBlue < 300 || initial.screenRed < 100 || !usedCaptureMethod(dir, "method: DXGI") {
+	t.Logf("game initial blue=%d; other source DXGI screen gray=%d, blue=%d, public red overlay=%d", initial.gameBlue, initial.screenGray, initial.screenBlue, initial.screenRed)
+	if initial.gameBlue < 300 || initial.screenBlue < 300 || initial.screenRed < 100 || initial.screenGray < 300 || !usedCaptureMethod(dir, "method: DXGI") {
+		type rect struct{ left, top, right, bottom int32 }
+		var bounds rect
+		visible, _, _ := hostedUser.NewProc("IsWindowVisible").Call(layer)
+		var affinity uint32
+		readable, _, _ := hostedUser.NewProc("GetWindowDisplayAffinity").Call(layer, uintptr(unsafe.Pointer(&affinity)))
+		hostedUser.NewProc("GetWindowRect").Call(layer, uintptr(unsafe.Pointer(&bounds)))
+		t.Logf("fixture overlay visible=%t affinity_readable=%t affinity=0x%x bounds=(%d,%d,%d,%d)", visible != 0, readable != 0, affinity, bounds.left, bounds.top, bounds.right, bounds.bottom)
 		t.Skip("game image or independent DXGI overlay positive control was unavailable")
 	}
 	setState("private-green")
