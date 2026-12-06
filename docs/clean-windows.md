@@ -13,3 +13,7 @@
 ```
 
 GitHub Actions 的 `windows-client` 作业在单独的 `windows-11-arm` 虚拟机执行。上游 Linux 构建作业交付 ARM64 与 x64 单文件，客户端作业记录 Windows 版本并分别启动两个程序，覆盖 ARM64 原生和 x64 仿真。Windows Server runner 的另一项测试使用 FFmpeg 发送仓库内的 H.264/AAC 样本。托管 runner 自带开发工具，离线 Sandbox 可补测仅依赖操作系统组件的环境。Windows 10、物理显示器、游戏和录屏后端应分别记录。
+
+在同一作业的 `windows-client-runtime` 附件中，`windows-runtime-arm64.json` 和 `windows-runtime-amd64.json` 分别记录系统版本、可执行文件 SHA-256、控制台启动和 RTMP 监听时加载的模块。脚本将程序复制到仅含单个 EXE 的目录，以该目录为工作目录，并将进程的 `PATH` 限定为 `System32`。`moduleSnapshots` 列出从 `System32`、`SysWOW64`、`SysArm32` 或 `WinSxS` 加载的系统相对路径。主程序、NTDLL 或 Kernel32 不可枚举时，或者观察到其他位置的模块时，检查失败。
+
+这些记录覆盖被采样的两个阶段，可用来发现外部 DLL 依赖。以后启用某个特性时才加载的模块，需要在该特性的验收中另行观测。托管 Windows 11 镜像与实际 Windows 10 安装须分别留存证据。

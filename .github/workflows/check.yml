@@ -107,7 +107,14 @@ jobs:
           foreach ($arch in 'arm64','amd64') {
             python scripts/smoke.py --startup-only "$env:RUNNER_TEMP/windows/multistream-$arch.exe"
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            & ./scripts/clean-windows/verify.ps1 -Executable "$env:RUNNER_TEMP/windows/multistream-$arch.exe" -ReportFile "$env:RUNNER_TEMP/windows-runtime-$arch.json"
           }
+      - name: Save Windows client runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-client-runtime
+          path: ${{ runner.temp }}/windows-runtime-*.json
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
