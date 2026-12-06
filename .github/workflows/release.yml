@@ -1,5 +1,7 @@
 name: Release
 
+# 仅在 GitHub 发布 Release 时触发，不监听普通 Git tag 推送。
+# published 同时涵盖正式版与预发布版（草稿不会触发）。
 on:
   release:
     types: [published]
@@ -13,12 +15,15 @@ concurrency:
 
 jobs:
   build-and-upload:
-    name: Build and Upload Binaries
+    name: Build and Upload Binaries (hoshi-build)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - name: Checkout repository
+      - name: Checkout release tag
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          fetch-depth: 0
 
       - name: Set up Go
         uses: actions/setup-go@v7
@@ -26,66 +31,48 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Verify modules and run tests
-        run: |
-          go mod verify
-          go vet ./...
-          go test -count=1 ./...
-
-      - name: Cross-compile binaries
+      - name: Install hoshi-build
         shell: bash
         run: |
           set -euo pipefail
-          out_dir="release-assets"
-          rm -rf "${out_dir}"
-          mkdir -p "${out_dir}"
+          go install github.com/hoshivel/hoshi-build/cmd/hoshi@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
-          targets=(
-            "windows/amd64"
-            "windows/arm64"
-            "linux/amd64"
-            "linux/arm64"
-            "darwin/amd64"
-            "darwin/arm64"
-          )
+      - name: Verify and test with hoshi-build
+        shell: bash
+        run: |
+          set -euo pipefail
+          hoshi version
+          go mod verify
+          hoshi check
+          hoshi test
 
-          for target in "${targets[@]}"; do
-            IFS='/' read -r goos goarch <<< "${target}"
-            ext=""
-            if [[ "${goos}" == "windows" ]]; then
-              ext=".exe"
-            fi
-            output="${out_dir}/multistream-${goos}-${goarch}${ext}"
-            echo "Building ${output}..."
-            env_args=(
-              "CGO_ENABLED=0"
-              "GOOS=${goos}"
-              "GOARCH=${goarch}"
-            )
-            if [[ "${goarch}" == "amd64" ]]; then
-              env_args+=("GOAMD64=v1")
-            fi
-            env "${env_args[@]}" go build \
-              -mod=readonly \
-              -trimpath \
-              -buildvcs=false \
-              -ldflags='-s -w' \
-              -o "${output}" \
-              ./cmd/multistream
-          done
+      - name: Build multi-platform binaries with hoshi-build
+        shell: bash
+        run: |
+          set -euo pipefail
+          hoshi build -clean \
+            -target linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,windows/arm64
 
           (
-            cd "${out_dir}"
+            cd dist
             export LC_ALL=C
-            sha256sum multistream-* > SHA256SUMS
+            binaries=()
+            for f in multistream-*; do
+              if [[ "${f}" == *.release.json ]]; then
+                continue
+              fi
+              binaries+=("${f}")
+            done
+            sha256sum "${binaries[@]}" > SHA256SUMS
             cat SHA256SUMS
           )
 
-      - name: Upload binaries to GitHub Release
+      - name: Upload release assets
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           set -euo pipefail
-          gh release upload "${RELEASE_TAG}" release-assets/* --repo "${GITHUB_REPOSITORY}" --clobber
+          gh release upload "${RELEASE_TAG}" dist/* --repo "${GITHUB_REPOSITORY}" --clobber
