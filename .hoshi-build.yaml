@@ -1,0 +1,11 @@
+# hoshi-build 配置（首选构建与验证入口）。
+# 完整配置说明见 https://github.com/Hoshivel/hoshi-build/blob/main/docs/config.md
+name: multistream
+type: go
+output: dist/
+
+go:
+  package: ./cmd/multistream
+
+dev:
+  port: 17863

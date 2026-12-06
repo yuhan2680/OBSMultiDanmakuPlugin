@@ -1,6 +1,8 @@
 module github.com/yuhan2680/OBSMultiDanmakuPlugin
 
-go 1.27.4
+go 1.26.11
+
+toolchain go1.27.4
 
 require (
 	github.com/abema/go-mp4 v1.7.4

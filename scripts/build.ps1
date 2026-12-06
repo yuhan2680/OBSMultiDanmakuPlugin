@@ -1,4 +1,6 @@
-# Requires the Go version pinned in go.mod. Compiled web assets are in git.
+# Preferred build entry: `hoshi build` via .hoshi-build.yaml (https://github.com/Hoshivel/hoshi-build).
+# This script is kept as a standalone Windows fallback when hoshi-build is not installed.
+# Requires a compatible Go toolchain from go.mod. Compiled web assets are in git.
 $ErrorActionPreference = 'Stop'
 $original = @{}
 foreach ($name in 'GOOS','GOARCH','CGO_ENABLED','GOAMD64') {

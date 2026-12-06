@@ -15,7 +15,7 @@
 
 ## 各项验收依据
 
-从 Git 暂存树导出一份独立源码，在新目录按发布选项重新构建，与 `dist/multistream.exe` 逐字节一致。[SHA-256 校验值](../dist/SHA256SUMS)
+从 Git 暂存树导出一份独立源码，在新目录按发布选项重新构建，与本次验收构建的 `dist/multistream.exe` 逐字节一致（SHA-256：`dbec19adf1e7e9297a653be0d324861c2f587bc7607c2843c70b3c262fdc90af`；预编译二进制与 `SHA256SUMS` 现由 GitHub Releases 自动构建发布，不再提交至 Git）。
 
 | 需求编号 | 已验证行为 | 待补证据 |
 | --- | --- | --- |

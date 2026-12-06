@@ -1,0 +1,78 @@
+name: Release
+
+# 仅在 GitHub 发布 Release 时触发，不监听普通 Git tag 推送。
+# published 同时涵盖正式版与预发布版（草稿不会触发）。
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.release.id }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-upload:
+    name: Build and Upload Binaries (hoshi-build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install hoshi-build
+        shell: bash
+        run: |
+          set -euo pipefail
+          go install github.com/hoshivel/hoshi-build/cmd/hoshi@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Verify and test with hoshi-build
+        shell: bash
+        run: |
+          set -euo pipefail
+          hoshi version
+          go mod verify
+          hoshi check
+          hoshi test
+
+      - name: Build multi-platform binaries with hoshi-build
+        shell: bash
+        run: |
+          set -euo pipefail
+          hoshi build -clean \
+            -target linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,windows/arm64
+
+          (
+            cd dist
+            export LC_ALL=C
+            binaries=()
+            for f in multistream-*; do
+              if [[ "${f}" == *.release.json ]]; then
+                continue
+              fi
+              binaries+=("${f}")
+            done
+            sha256sum "${binaries[@]}" > SHA256SUMS
+            cat SHA256SUMS
+          )
+
+      - name: Upload release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          gh release upload "${RELEASE_TAG}" dist/* --repo "${GITHUB_REPOSITORY}" --clobber
