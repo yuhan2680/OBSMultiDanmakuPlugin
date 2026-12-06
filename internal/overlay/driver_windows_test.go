@@ -267,3 +267,51 @@ func TestHiddenYouTubeGrantRevocation(t *testing.T) {
 		t.Fatal("private separate windows were not restored")
 	}
 }
+
+func TestHiddenMonitorSelection(t *testing.T) {
+	d := newWindows(chat.NewBuffer(), t.TempDir(), false)
+	m := &Manager{d}
+	defer m.Close()
+	displays := m.Status().Monitors
+	if len(displays) == 0 {
+		t.Skip("no monitor available")
+	}
+	for _, display := range displays {
+		if err := m.Set("twitch", Options{Open: true, Monitor: display.ID, Editable: true}); errors.Is(err, errProtection) {
+			t.Skip("capture exclusion unavailable")
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		if state := m.Status().Windows["twitch"]; !state.Open || state.Monitor != display.ID {
+			t.Fatalf("could not move private window to monitor %d", display.ID)
+		}
+		var measured int
+		d.mu.Lock()
+		err := d.dispatchLocked(func(d *desktop) {
+			h := d.windows["twitch"].hwnd
+			if v, _, _ := user.NewProc("IsWindowVisible").Call(h); v != 0 {
+				t.Error("test window visible")
+			}
+			if !hasAffinity(h, 0x11) {
+				t.Error("excluded state lost after selecting monitor")
+			}
+			measured = dpi(h)
+		})
+		d.mu.Unlock()
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("monitor %d accepted the hidden window at %d DPI", display.ID, measured)
+	}
+	t.Run("SwitchBetweenPhysicalOutputs", func(t *testing.T) {
+		if len(displays) < 2 {
+			t.Skip("one physical output; switching between physical outputs remains unverified")
+		}
+		if err := m.Set("twitch", Options{Open: true, Monitor: displays[0].ID}); err != nil {
+			t.Fatal(err)
+		}
+		if got := m.Status().Windows["twitch"]; got.Monitor != displays[0].ID || got.Editable {
+			t.Fatal("return to locked window on original monitor failed")
+		}
+	})
+}

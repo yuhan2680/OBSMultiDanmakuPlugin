@@ -56,10 +56,9 @@ func paintPrivateFixture(h uintptr) bool {
 	return ok != 0
 }
 
-// This is the only capturable input configured in the portable OBS instance.
-// Its exact title, class, executable, desktop and solid color are known in
-// advance. No display, real application, desktop audio or camera is selected.
-func solidFixture(t *testing.T, name, desktopName string, brushColor uintptr) uintptr {
+// The window and its background are entirely fixture-owned, including the
+// title, class and colors. Only the hosted experiment can request a display.
+func solidFixture(t *testing.T, name, desktopName string, brushColor uintptr, normalWindow bool) uintptr {
 	t.Helper()
 	u := windows.NewLazySystemDLL("user32.dll")
 	g := windows.NewLazySystemDLL("gdi32.dll")
@@ -127,12 +126,21 @@ func solidFixture(t *testing.T, name, desktopName string, brushColor uintptr) ui
 			return
 		}
 		defer u.NewProc("UnregisterClassW").Call(uintptr(unsafe.Pointer(cls.ClassName)), module)
-		h, _, _ := u.NewProc("CreateWindowExW").Call(0x80000, uintptr(unsafe.Pointer(cls.ClassName)), uintptr(unsafe.Pointer(toW(name))), 0x80000000, 4, 4, 256, 160, 0, 0, module, 0)
+		exStyle, style := uintptr(0x80000), uintptr(0x80000000)
+		if normalWindow {
+			// Start WGC's positive control with a normal desktop application
+			// window. The private transition below still creates the same
+			// layered surface as the production renderer.
+			exStyle, style = 0x40000, 0x00cf0000
+		}
+		h, _, _ := u.NewProc("CreateWindowExW").Call(exStyle, uintptr(unsafe.Pointer(cls.ClassName)), uintptr(unsafe.Pointer(toW(name))), style, 4, 4, 256, 160, 0, 0, module, 0)
 		if h == 0 {
 			ready <- 0
 			return
 		}
-		u.NewProc("SetLayeredWindowAttributes").Call(h, 0, 255, 2)
+		if !normalWindow {
+			u.NewProc("SetLayeredWindowAttributes").Call(h, 0, 255, 2)
+		}
 		u.NewProc("ShowWindow").Call(h, 8)
 		u.NewProc("InvalidateRect").Call(h, 0, 1)
 		u.NewProc("UpdateWindow").Call(h)
@@ -190,9 +198,9 @@ func runCapture(t *testing.T, exe string, backend captureBackend, hosted bool) {
 	}
 	var background uintptr
 	if backend.display {
-		background = solidFixture(t, name+"Background", name, 0x434343)
+		background = solidFixture(t, name+"Background", name, 0x434343, false)
 	}
-	h := solidFixture(t, name, name, 0xc04f21)
+	h := solidFixture(t, name, name, 0xc04f21, hosted && !backend.display)
 	if desktop != nil {
 		desktop.position(t, background, h)
 	}
@@ -216,10 +224,10 @@ func runCapture(t *testing.T, exe string, backend captureBackend, hosted bool) {
 		t.Fatal(e)
 	}
 	kind := "window_capture"
-	source["settings"] = map[string]any{"window": name + ":" + name + ":" + filepath.Base(own), "method": backend.method, "priority": 0, "cursor": false, "client_area": true, "capture_audio": false}
+	source["settings"] = map[string]any{"window": name + ":" + name + ":" + filepath.Base(own), "method": backend.method, "priority": 0, "cursor": false, "client_area": true, "capture_audio": false, "force_sdr": true}
 	if backend.display {
 		kind = "monitor_capture"
-		source["settings"] = map[string]any{"monitor_id": desktop.device, "method": backend.method, "capture_cursor": false}
+		source["settings"] = map[string]any{"monitor_id": desktop.device, "method": backend.method, "capture_cursor": false, "force_sdr": true}
 		desktop.check(t)
 	}
 	source["id"] = kind
@@ -247,6 +255,7 @@ func runCapture(t *testing.T, exe string, backend captureBackend, hosted bool) {
 	}
 	if client == nil {
 		if hosted {
+			logCaptureDecisions(t, dir)
 			t.Skip("OBS could not initialize a graphical frontend in this hosted session")
 		}
 		t.Fatal("isolated OBS did not start")
@@ -312,6 +321,7 @@ func runCapture(t *testing.T, exe string, backend captureBackend, hosted bool) {
 		time.Sleep(200 * time.Millisecond)
 	}
 	if allowed < 100 {
+		logCaptureDecisions(t, dir)
 		t.Skip("backend did not capture the blue synthetic control")
 	}
 	if backend.display && count(0x43, 0x43, 0x43) < 100 {
@@ -360,10 +370,10 @@ func runCapture(t *testing.T, exe string, backend captureBackend, hosted bool) {
 		time.Sleep(200 * time.Millisecond)
 	}
 	t.Logf("OBS %s synthetic color pixels allowed=%d, affinity-only=%d, private layered surface=%d, restored=%d", backend.name, allowed, excluded, private, restored)
+	if private != 0 {
+		t.Fatal("private layered window remained in the OBS fixture")
+	}
 	if restored < 100 {
 		t.Skip("positive control did not recover")
-	}
-	if private != 0 {
-		t.Error("private layered window remained in the OBS fixture")
 	}
 }

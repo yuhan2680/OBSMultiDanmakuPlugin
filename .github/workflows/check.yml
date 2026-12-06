@@ -72,10 +72,7 @@ jobs:
         run: go test -v -count=1 -run '^TestSystemBrowserRoundTrip$' ./cmd/multistream
       - name: Open a loopback page through Linux xdg-open
         if: runner.os == 'Linux'
-        env:
-          MULTISTREAM_TEST_SYSTEM_BROWSER: '1'
-          BROWSER: google-chrome
-        run: xvfb-run -a go test -v -count=1 -run '^TestSystemBrowserRoundTrip$' ./cmd/multistream
+        run: bash scripts/browserload/linux-desktop.sh
       - name: Verify loopback-only HTTP and RTMP from an independent network namespace
         if: runner.os == 'Linux'
         run: sudo python3 scripts/loopback_isolation.py --binary "$RUNNER_TEMP/multistream.exe"
@@ -94,6 +91,7 @@ jobs:
           git diff --exit-code -- internal/localui/notices.txt internal/localui/sbom.json
   windows-client:
     needs: test
+    if: ${{ !cancelled() }}
     runs-on: windows-11-arm
     timeout-minutes: 18
     steps:
