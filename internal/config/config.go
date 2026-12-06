@@ -1,0 +1,366 @@
+package config
+
+import (
+	"bytes"
+	"crypto/rand"
+	_ "embed"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/zalando/go-keyring"
+)
+
+//go:embed defaults.json
+var defaults []byte
+
+const Service = "OBSMultiDanmakuPlugin"
+const UIPort = 17863
+
+var IDs = []string{"youtube", "bilibili", "twitch"}
+var ErrVault = errors.New("系统凭据库不可用或凭据过长。可选择仅本次使用后重试")
+var ErrMissing = errors.New("请先在设置中填写凭据")
+
+type Target struct {
+	ID       string `json:"id"`
+	Label    string `json:"label"`
+	Enabled  bool   `json:"enabled"`
+	Room     string `json:"room"`
+	ClientID string `json:"clientID"`
+	AppID    string `json:"appID"`
+	Approved bool   `json:"approved"`
+}
+type Settings struct {
+	Version int      `json:"version"`
+	Port    int      `json:"port"`
+	Targets []Target `json:"targets"`
+}
+type file struct {
+	Settings
+	Refs    map[string]string `json:"credentialRefs,omitempty"`
+	Retired []string          `json:"retiredCredentialRefs,omitempty"`
+}
+
+func (s Settings) Get(id string) Target {
+	for _, t := range s.Targets {
+		if t.ID == id {
+			return t
+		}
+	}
+	return Target{}
+}
+
+var simpleID = regexp.MustCompile(`^[a-zA-Z0-9_.:-]{0,256}$`)
+var roomID = regexp.MustCompile(`^[a-zA-Z0-9_-]{0,128}$`)
+var digits = regexp.MustCompile(`^[0-9]*$`)
+
+func normalizeRoom(t *Target) {
+	if t.ID != "youtube" || !strings.HasPrefix(t.Room, "https://") {
+		return
+	}
+	u, err := url.Parse(t.Room)
+	if err != nil || u.User != nil {
+		return
+	}
+	switch u.Host {
+	case "www.youtube.com", "youtube.com", "m.youtube.com":
+		if u.Path == "/watch" {
+			t.Room = u.Query().Get("v")
+		} else if strings.HasPrefix(u.Path, "/live/") {
+			t.Room = strings.TrimPrefix(u.Path, "/live/")
+		}
+	case "youtu.be":
+		t.Room = strings.TrimPrefix(u.Path, "/")
+	}
+}
+func (s Settings) Validate() error {
+	if s.Version != 1 || s.Port < 1 || s.Port > 65535 || s.Port == UIPort || len(s.Targets) != len(IDs) {
+		return errors.New("设置版本、监听端口或目标数量无效")
+	}
+	seen := map[string]bool{}
+	for i := range s.Targets {
+		t := &s.Targets[i]
+		if !slices.Contains(IDs, t.ID) || seen[t.ID] {
+			return errors.New("平台标识重复或无效")
+		}
+		seen[t.ID] = true
+		normalizeRoom(t)
+		if strings.TrimSpace(t.Label) == "" || len(t.Label) > 100 || !simpleID.MatchString(t.ClientID) || !digits.MatchString(t.AppID) || len(t.AppID) > 19 || !roomID.MatchString(t.Room) || (t.ID == "bilibili" && !digits.MatchString(t.Room)) {
+			return errors.New("请检查平台名称、房间标识和应用 ID")
+		}
+	}
+	return nil
+}
+func SecretNames(id string) []string {
+	names := []string{"ingestURL", "streamKey"}
+	switch id {
+	case "youtube":
+		return append(names, "clientSecret", "token")
+	case "twitch":
+		return append(names, "token")
+	case "bilibili":
+		return append(names, "accessKey", "accessSecret", "identityCode")
+	}
+	return nil
+}
+
+func Random() string {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		panic("random source unavailable")
+	}
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+type vault interface {
+	Set(string, string, string) error
+	Get(string, string) (string, error)
+	Delete(string, string) error
+}
+type systemVault struct{}
+
+func (systemVault) Set(s, k, v string) error        { return keyring.Set(s, k, v) }
+func (systemVault) Get(s, k string) (string, error) { return keyring.Get(s, k) }
+func (systemVault) Delete(s, k string) error        { return keyring.Delete(s, k) }
+
+type Store struct {
+	mu     sync.Mutex
+	data   file
+	path   string
+	vault  vault
+	memory map[string]string
+}
+
+func Open(dir string, recoverFile bool) (*Store, error) {
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return nil, err
+	}
+	s := &Store{path: filepath.Join(dir, "settings.json"), vault: systemVault{}, memory: map[string]string{}}
+	b, err := os.ReadFile(s.path)
+	newFile := errors.Is(err, os.ErrNotExist)
+	if err != nil && !newFile {
+		return nil, err
+	}
+	if !newFile && recoverFile {
+		backup := s.path + "." + time.Now().Format("20060102-150405.0000000") + ".bak"
+		if err = os.Rename(s.path, backup); err != nil {
+			return nil, err
+		}
+		newFile = true
+	}
+	if newFile {
+		b = defaults
+	}
+	if err = decode(b, &s.data); err != nil || s.data.Validate() != nil {
+		return nil, errors.New("设置文件损坏或版本不兼容。运行 multistream.exe -recover-settings 备份原文件并恢复默认设置")
+	}
+	if s.data.Refs == nil {
+		s.data.Refs = map[string]string{}
+	}
+	for k, v := range s.data.Refs {
+		if !validKey(k) || !validRef(v) {
+			return nil, errors.New("凭据引用无效。可运行 -recover-settings 恢复配置")
+		}
+	}
+	current := map[string]bool{}
+	for _, ref := range s.data.Refs {
+		current[ref] = true
+	}
+	for _, ref := range s.data.Retired {
+		if !validRef(ref) || current[ref] {
+			return nil, errors.New("设置中的待清理凭据引用无效")
+		}
+	}
+	s.cleanup()
+	if newFile {
+		if err = s.write(s.data); err != nil {
+			return nil, err
+		}
+	}
+	return s, nil
+}
+func decode(b []byte, v any) error {
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	if err := d.Decode(v); err != nil {
+		return err
+	}
+	if d.Decode(new(any)) != io.EOF {
+		return errors.New("unexpected trailing data")
+	}
+	return nil
+}
+func validKey(k string) bool {
+	if k == "obs/key" {
+		return true
+	}
+	id, name, ok := strings.Cut(k, "/")
+	return ok && slices.Contains(SecretNames(id), name)
+}
+
+var refPattern = regexp.MustCompile(`^(disk|ram)-[a-zA-Z0-9_-]{43}$`)
+
+func validRef(v string) bool { return refPattern.MatchString(v) }
+
+func (s *Store) write(v file) error {
+	f, err := os.CreateTemp(filepath.Dir(s.path), ".settings-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	e := json.NewEncoder(f)
+	e.SetIndent("", "  ")
+	err = e.Encode(v)
+	if err == nil {
+		err = f.Sync()
+	}
+	closeErr := f.Close()
+	if err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	return os.Rename(f.Name(), s.path)
+}
+func (s *Store) Settings() Settings {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v := s.data.Settings
+	v.Targets = slices.Clone(v.Targets)
+	return v
+}
+func (s *Store) Get(k string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ref := s.data.Refs[k]
+	if ref == "" {
+		return "", ErrMissing
+	}
+	if strings.HasPrefix(ref, "ram-") {
+		if v := s.memory[ref]; v != "" {
+			return v, nil
+		}
+		return "", ErrMissing
+	}
+	v, err := s.vault.Get(Service, ref)
+	if errors.Is(err, keyring.ErrNotFound) {
+		return "", ErrMissing
+	}
+	if err != nil {
+		return "", ErrVault
+	}
+	return v, nil
+}
+func (s *Store) Has(k string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r := s.data.Refs[k]
+	return r != "" && (!strings.HasPrefix(r, "ram-") || s.memory[r] != "")
+}
+func (s *Store) Temporary(k string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return strings.HasPrefix(s.data.Refs[k], "ram-")
+}
+func (s *Store) erase(ref string) error {
+	if strings.HasPrefix(ref, "ram-") {
+		delete(s.memory, ref)
+		return nil
+	}
+	err := s.vault.Delete(Service, ref)
+	if errors.Is(err, keyring.ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
+// The active settings have already committed. Keep failed deletions in the
+// settings file so an unavailable vault cannot desynchronize running targets
+// from saved configuration. Deletion is idempotent across process restarts.
+func (s *Store) cleanup() {
+	if len(s.data.Retired) == 0 {
+		return
+	}
+	var remaining []string
+	for _, ref := range s.data.Retired {
+		if err := s.erase(ref); err != nil {
+			remaining = append(remaining, ref)
+		}
+	}
+	if len(remaining) > 0 {
+		slog.Warn("旧凭据仍在系统凭据库中，将在下次保存设置或启动时重试清理")
+	}
+	if len(remaining) != len(s.data.Retired) {
+		s.data.Retired = remaining
+		if err := s.write(s.data); err != nil {
+			slog.Warn("无法保存凭据清理进度，下次启动将重新检查")
+		}
+	}
+}
+
+// Update writes fresh immutable vault records before atomically replacing the
+// file that references them. Failed writes leave the prior configuration usable.
+func (s *Store) Update(settings *Settings, changes map[string]string, temporary bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.data
+	if settings != nil {
+		next.Settings = *settings
+		if err := next.Validate(); err != nil {
+			return err
+		}
+	}
+	next.Refs = make(map[string]string, len(s.data.Refs))
+	for k, v := range s.data.Refs {
+		next.Refs[k] = v
+	}
+	var created, old []string
+	for k, v := range changes {
+		if !validKey(k) || len(v) > 32768 {
+			return errors.New("无效的凭据字段或长度")
+		}
+	}
+	rollback := func() {
+		for _, r := range created {
+			_ = s.erase(r)
+		}
+	}
+	for k, v := range changes {
+		if r := next.Refs[k]; r != "" {
+			old = append(old, r)
+		}
+		if v == "" {
+			delete(next.Refs, k)
+			continue
+		}
+		ref := "disk-" + Random()
+		if temporary {
+			ref = "ram-" + Random()
+			s.memory[ref] = v
+		} else if err := s.vault.Set(Service, ref, v); err != nil {
+			rollback()
+			return ErrVault
+		}
+		created = append(created, ref)
+		next.Refs[k] = ref
+	}
+	next.Retired = append(slices.Clone(next.Retired), old...)
+	if err := s.write(next); err != nil {
+		rollback()
+		return errors.New("无法保存本机设置，请检查目录权限")
+	}
+	s.data = next
+	s.cleanup()
+	return nil
+}

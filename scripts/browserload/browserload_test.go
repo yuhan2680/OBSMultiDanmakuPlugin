@@ -1,0 +1,150 @@
+// Run on a desktop with MULTISTREAM_TEST_CHROME set to the absolute path of
+// Chrome or Edge: go test -v -count=1 ./scripts/browserload
+package browserload_test
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"sort"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/app"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/localui"
+)
+
+const count = 1000
+
+// The first animation callback runs before paint. Sample in the subsequent
+// animation frame, after the browser has had a chance to paint the new row.
+const probe = `
+const seen = new Set(), samples = [];
+let submitted = false;
+new MutationObserver((changes) => {
+  const batch = [];
+  for (const change of changes) {
+    for (const element of change.addedNodes) {
+      if (!element.classList?.contains("chat-msg")) continue;
+      const text = element.textContent.match(/fixture-(\d+)$/);
+      if (!text || seen.has(text[1])) continue;
+      seen.add(text[1]);
+      batch.push(Date.parse(element.querySelector("time").dateTime));
+    }
+  }
+  if (batch.length) requestAnimationFrame(() => requestAnimationFrame(() => {
+    const now = Date.now();
+    for (const published of batch) samples.push(now - published);
+    if (samples.length === 1000 && !submitted) {
+      submitted = true;
+      fetch("/test-result", {method:"POST",body:JSON.stringify(samples)});
+    }
+  }));
+}).observe(document.body, {childList:true, subtree:true});
+`
+
+func TestBrowserChatLoad(t *testing.T) {
+	chrome := os.Getenv("MULTISTREAM_TEST_CHROME")
+	if chrome == "" {
+		t.Skip("set MULTISTREAM_TEST_CHROME to run the optional browser benchmark")
+	}
+	store, err := config.Open(t.TempDir(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	controller := app.New(store, func(string) error { return nil })
+	defer controller.Close()
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := ln.Addr().String()
+	console := localui.New(controller, host, func() {})
+	subscribed := make(chan struct{}, 1)
+	result := make(chan []int, 1)
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != host {
+			http.Error(w, "wrong host", http.StatusForbidden)
+			return
+		}
+		switch r.URL.Path {
+		case "/test-start":
+			http.Redirect(w, r, console.BrowserURL(), http.StatusFound)
+		case "/":
+			// Use the actual embedded page and preserve its CSP and dependencies.
+			page := httptest.NewRecorder()
+			console.ServeHTTP(page, r)
+			for key, values := range page.Header() {
+				w.Header()[key] = values
+			}
+			fmt.Fprint(w, strings.Replace(page.Body.String(), "</head>", `<script defer src="/test-probe.js"></script></head>`, 1))
+		case "/test-probe.js":
+			w.Header().Set("Content-Type", "text/javascript")
+			fmt.Fprint(w, probe)
+		case "/test-result":
+			if r.Method != "POST" || r.Header.Get("Origin") != "http://"+host {
+				http.Error(w, "wrong origin", http.StatusForbidden)
+				return
+			}
+			var values []int
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 16000)).Decode(&values) == nil && len(values) == count {
+				select {
+				case result <- values:
+				default:
+				}
+			}
+			w.WriteHeader(http.StatusNoContent)
+		case "/api/events":
+			select {
+			case subscribed <- struct{}{}:
+			default:
+			}
+			console.ServeHTTP(w, r)
+		default:
+			console.ServeHTTP(w, r)
+		}
+	})
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: 3 * time.Second}
+	go server.Serve(ln)
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, chrome, "--headless", "--disable-gpu", "--disable-background-networking", "--no-first-run", "--disable-component-update", "--window-size=1280,1200", "--user-data-dir="+t.TempDir(), "http://"+host+"/test-start")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { cancel(); cmd.Wait() }()
+	select {
+	case <-subscribed:
+	case <-ctx.Done():
+		t.Fatal("browser did not subscribe")
+	}
+	start := time.Now()
+	for i := 0; i < count; i++ {
+		due := start.Add(time.Duration(i) * 10 * time.Millisecond)
+		time.Sleep(time.Until(due))
+		platform := config.IDs[i%len(config.IDs)]
+		controller.Events.Publish(chat.Event{Platform: platform, RoomID: "fixture", Kind: "message", AuthorName: "测试", EventID: strconv.Itoa(i), Text: "fixture-" + strconv.Itoa(i)})
+	}
+	elapsed := time.Since(start)
+	select {
+	case samples := <-result:
+		sort.Ints(samples)
+		p95 := samples[(95*count+99)/100-1]
+		t.Logf("%d messages, %.1f/s; receipt to post-paint opportunity p50=%dms p95=%dms max=%dms", count, float64(count-1)/elapsed.Seconds(), samples[count/2-1], p95, samples[count-1])
+		if p95 > 500 {
+			t.Fatalf("chat UI p95 exceeds 500 ms")
+		}
+	case <-ctx.Done():
+		t.Fatal("timed out waiting for all messages to render")
+	}
+}

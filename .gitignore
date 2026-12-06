@@ -1,0 +1,4 @@
+/multistream.exe
+/coverage.out
+node_modules/
+*.test.exe

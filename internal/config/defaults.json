@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "port": 1935,
+  "targets": [
+    {"id": "youtube", "label": "YouTube Live"},
+    {"id": "bilibili", "label": "哔哩哔哩直播"},
+    {"id": "twitch", "label": "Twitch"}
+  ]
+}

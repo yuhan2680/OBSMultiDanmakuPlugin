@@ -1,0 +1,272 @@
+package localui
+
+import (
+	"crypto/subtle"
+	"embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/app"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
+)
+
+//go:embed assets/*.html assets/*.css assets/*.js assets/icon.* notices.txt sbom.json
+var content embed.FS
+
+type Server struct {
+	app           *app.App
+	host          string
+	exit          func()
+	session, csrf string
+	mu            sync.Mutex
+	ticket        string
+	expires       time.Time
+	streams       chan struct{}
+}
+
+func New(a *app.App, host string, exit func()) *Server {
+	return &Server{app: a, host: host, exit: exit, session: config.Random(), csrf: config.Random(), streams: make(chan struct{}, 8)}
+}
+func (s *Server) BrowserURL() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ticket = config.Random()
+	s.expires = time.Now().Add(2 * time.Minute)
+	return "http://" + s.host + "/#token=" + s.ticket
+}
+func equal(a, b string) bool { return a != "" && subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
+func jsonOut(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+func fail(w http.ResponseWriter, status int, msg string) {
+	jsonOut(w, status, map[string]string{"error": msg})
+}
+func body(w http.ResponseWriter, r *http.Request, v any, optional bool) bool {
+	if optional && r.ContentLength == 0 {
+		return true
+	}
+	mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if mt != "application/json" {
+		fail(w, 415, "需要 JSON 请求")
+		return false
+	}
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 96<<10))
+	d.DisallowUnknownFields()
+	if err := d.Decode(v); err != nil || d.Decode(new(any)) != io.EOF {
+		fail(w, 400, "请求内容无效或过大")
+		return false
+	}
+	return true
+}
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h := w.Header()
+	h.Set("Cache-Control", "no-store")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("X-Frame-Options", "DENY")
+	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+	if r.Host != s.host {
+		fail(w, 403, "仅接受本机控制台请求")
+		return
+	}
+	p := r.URL.EscapedPath()
+	if r.Method == "GET" && (p == "/oauth/twitch" || p == "/oauth/youtube") {
+		q := r.URL.Query()
+		c := chat.Callback{Code: q.Get("code"), State: q.Get("state")}
+		if c.State == "" || len(c.State) > 1024 || len(c.Code) > 4096 || !s.app.Callback(strings.TrimPrefix(p, "/oauth/"), c) {
+			fail(w, 400, "授权回调已失效")
+			return
+		}
+		h.Set("Content-Type", "text/plain; charset=utf-8")
+		fmt.Fprint(w, "已收到平台回调，请回到本机控制台查看授权结果。")
+		return
+	}
+	origin := r.Header.Get("Origin")
+	if (origin != "" && origin != "http://"+s.host) || (r.Method != "GET" && origin != "http://"+s.host) || (strings.HasPrefix(p, "/api/") && r.Header.Get("Sec-Fetch-Site") == "cross-site") {
+		fail(w, 403, "来源校验失败")
+		return
+	}
+	if r.Method == "GET" && !strings.HasPrefix(p, "/api/") {
+		files := map[string]string{"/": "assets/index.html", "/app.js": "assets/app.js", "/app.css": "assets/app.css", "/style.css": "assets/style.css", "/icon.png": "assets/icon.png", "/icon.svg": "assets/icon.svg", "/licenses": "notices.txt", "/sbom": "sbom.json"}
+		f, ok := files[p]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		b, err := content.ReadFile(f)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		ty := map[string]string{"html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8", "js": "text/javascript; charset=utf-8", "png": "image/png", "svg": "image/svg+xml", "txt": "text/plain; charset=utf-8", "json": "application/json"}
+		h.Set("Content-Type", ty[f[strings.LastIndex(f, ".")+1:]])
+		w.Write(b)
+		return
+	}
+	if p == "/api/bootstrap" && r.Method == "POST" {
+		var in struct {
+			Token string `json:"token"`
+		}
+		if !body(w, r, &in, false) {
+			return
+		}
+		s.mu.Lock()
+		valid := equal(s.ticket, in.Token) && time.Now().Before(s.expires)
+		if valid {
+			s.ticket = ""
+		}
+		s.mu.Unlock()
+		if !valid {
+			fail(w, 401, "登录链接已使用或过期。请在程序窗口按回车重新打开控制台")
+			return
+		}
+		http.SetCookie(w, &http.Cookie{Name: "multistream_session", Value: s.session, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+		jsonOut(w, 200, map[string]string{"csrf": s.csrf})
+		return
+	}
+	cookie, err := r.Cookie("multistream_session")
+	if err != nil || !equal(cookie.Value, s.session) {
+		fail(w, 401, "请在程序窗口按回车打开已授权的控制台")
+		return
+	}
+	if r.Method == "GET" {
+		switch p {
+		case "/api/status":
+			jsonOut(w, 200, s.status())
+		case "/api/config":
+			jsonOut(w, 200, s.app.Form())
+		case "/api/events":
+			s.events(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+		return
+	}
+	if !equal(r.Header.Get("X-CSRF-Token"), s.csrf) {
+		fail(w, 403, "操作校验失败，请刷新控制台")
+		return
+	}
+	if p == "/api/config" && r.Method == "PUT" {
+		var f app.Form
+		if !body(w, r, &f, false) {
+			return
+		}
+		reply(w, s.app.Configure(f))
+		return
+	}
+	if r.Method != "POST" {
+		fail(w, 405, "不支持的操作")
+		return
+	}
+	var opts struct {
+		SessionOnly bool `json:"sessionOnly"`
+	}
+	if !body(w, r, &opts, true) {
+		return
+	}
+	switch p {
+	case "/api/ingest/rotate":
+		key, err := s.app.Rotate(opts.SessionOnly)
+		if err != nil {
+			reply(w, err)
+		} else {
+			jsonOut(w, 200, map[string]string{"key": key})
+		}
+		return
+	case "/api/session/start", "/api/session/stop":
+		reply(w, s.app.Session(strings.HasSuffix(p, "/start")))
+		return
+	case "/api/exit":
+		jsonOut(w, 200, struct{}{})
+		s.exit()
+		return
+	}
+	parts := strings.Split(strings.TrimPrefix(p, "/api/"), "/")
+	if len(parts) != 3 || !strings.HasPrefix(p, "/api/") || !slices.Contains(config.IDs, parts[1]) {
+		http.NotFound(w, r)
+		return
+	}
+	layer, id, action := parts[0], parts[1], parts[2]
+	switch {
+	case layer == "targets" && (action == "start" || action == "stop"):
+		err = s.app.Target(id, action == "start")
+	case layer == "chat" && slices.Contains([]string{"connect", "disconnect", "clear"}, action):
+		err = s.app.Chat(id, action, opts.SessionOnly)
+	case layer == "auth" && slices.Contains([]string{"begin", "device", "revoke"}, action):
+		err = s.app.Chat(id, action, opts.SessionOnly)
+	case layer == "secrets" && action == "clear":
+		err = s.app.ClearSecrets(id)
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	reply(w, err)
+}
+func reply(w http.ResponseWriter, err error) {
+	if err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	jsonOut(w, 200, struct{}{})
+}
+func (s *Server) status() map[string]any {
+	st := s.app.Status()
+	st["csrf"] = s.csrf
+	return st
+}
+func (s *Server) events(w http.ResponseWriter, r *http.Request) {
+	select {
+	case s.streams <- struct{}{}:
+		defer func() { <-s.streams }()
+	default:
+		fail(w, 429, "已达到控制台连接上限")
+		return
+	}
+	history, events, unsub := s.app.Events.Subscribe()
+	defer unsub()
+	rc := http.NewResponseController(w)
+	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+	send := func(name string, v any) error {
+		if err := rc.SetWriteDeadline(time.Now().Add(5 * time.Second)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+			return err
+		}
+		data, err := json.Marshal(v)
+		if err != nil {
+			return err
+		}
+		if _, err = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", name, data); err != nil {
+			return err
+		}
+		return rc.Flush()
+	}
+	if send("snapshot", history) != nil || send("status", s.status()) != nil {
+		return
+	}
+	t := time.NewTicker(time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case e, ok := <-events:
+			if !ok || send("chat", e) != nil {
+				return
+			}
+		case <-t.C:
+			if send("status", s.status()) != nil {
+				return
+			}
+		}
+	}
+}

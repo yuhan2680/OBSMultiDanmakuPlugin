@@ -1,0 +1,166 @@
+// Package oauth implements the installed-app PKCE flow shared by the chat clients.
+package oauth
+
+import (
+	"context"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
+	"golang.org/x/oauth2"
+)
+
+// The targets are fixed HTTPS provider endpoints. In particular, never replay
+// a token or authorization code at a location selected by a redirect response.
+var HTTP = &http.Client{
+	Timeout:       12 * time.Second,
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
+func clientContext(ctx context.Context) context.Context {
+	return context.WithValue(ctx, oauth2.HTTPClient, HTTP)
+}
+
+func Authorize(ctx context.Context, settings chat.Config, conf oauth2.Config, launch func(string) error, callbacks <-chan chat.Callback, opts ...oauth2.AuthCodeOption) error {
+	if conf.ClientID == "" {
+		return fmt.Errorf("请先填写 OAuth Client ID：%w", chat.ErrAction)
+	}
+	ctx, cancel := context.WithTimeout(clientContext(ctx), 5*time.Minute)
+	defer cancel()
+	state, verifier := oauth2.GenerateVerifier(), oauth2.GenerateVerifier()
+	opts = append(opts, oauth2.S256ChallengeOption(verifier))
+	if err := launch(conf.AuthCodeURL(state, opts...)); err != nil {
+		return errors.New("无法打开系统浏览器，请检查默认浏览器")
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return errors.New("授权已取消或超时，请重新授权")
+		case cb, ok := <-callbacks:
+			if !ok {
+				return errors.New("授权窗口已关闭")
+			}
+			if subtle.ConstantTimeCompare([]byte(state), []byte(cb.State)) != 1 {
+				continue
+			}
+			if cb.Code == "" {
+				return fmt.Errorf("授权未获同意，请重新授权：%w", chat.ErrAction)
+			}
+			token, err := conf.Exchange(ctx, cb.Code, oauth2.VerifierOption(verifier))
+			if err != nil {
+				return tokenError(err)
+			}
+			return Store(settings, token)
+		}
+	}
+}
+
+func Store(c chat.Config, t *oauth2.Token) error {
+	b, err := json.Marshal(t)
+	if err != nil || c.Save("token", string(b)) != nil {
+		return fmt.Errorf("无法保存 OAuth 凭据，请检查凭据库或选择仅本次使用：%w", chat.ErrAction)
+	}
+	return nil
+}
+
+func load(c chat.Config) (*oauth2.Token, error) {
+	var t oauth2.Token
+	if json.Unmarshal([]byte(c.Secret("token")), &t) != nil || t.AccessToken == "" {
+		return nil, fmt.Errorf("请在设置中先完成平台授权：%w", chat.ErrAction)
+	}
+	return &t, nil
+}
+
+func tokenError(err error) error {
+	var re *oauth2.RetrieveError
+	if errors.As(err, &re) && re.Response != nil && (re.Response.StatusCode == 400 || re.Response.StatusCode == 401 || re.Response.StatusCode == 403) {
+		return fmt.Errorf("授权已失效，请核对 OAuth 应用并重新授权：%w", chat.ErrAction)
+	}
+	return errors.New("暂时无法连接平台授权服务")
+}
+
+// Source serializes refresh requests and persists rotated refresh tokens before
+// returning an access token. Supplying a rejected token forces a single retry.
+type Source struct {
+	mu       sync.Mutex
+	Ctx      context.Context
+	Settings chat.Config
+	Config   oauth2.Config
+}
+
+func (s *Source) Token() (*oauth2.Token, error) { return s.Refresh("") }
+
+func (s *Source) Refresh(rejected string) (*oauth2.Token, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t, err := load(s.Settings)
+	if err != nil {
+		return nil, err
+	}
+	if t.Valid() && (rejected == "" || rejected != t.AccessToken) {
+		return t, nil
+	}
+	if t.RefreshToken == "" {
+		return nil, fmt.Errorf("令牌已到期，请重新授权：%w", chat.ErrAction)
+	}
+	t.Expiry = time.Unix(1, 0)
+	next, err := s.Config.TokenSource(clientContext(s.Ctx), t).Token()
+	if err != nil {
+		return nil, tokenError(err)
+	}
+	if next.RefreshToken == "" {
+		next.RefreshToken = t.RefreshToken
+	}
+	if err := Store(s.Settings, next); err != nil {
+		return nil, err
+	}
+	return next, nil
+}
+
+func Revoke(ctx context.Context, c chat.Config, endpoint string, refresh bool) error {
+	t, err := load(c)
+	if err != nil {
+		return c.Save("token", "")
+	}
+	value := t.AccessToken
+	form := url.Values{}
+	if refresh && t.RefreshToken != "" {
+		value = t.RefreshToken
+	}
+	if !refresh {
+		form.Set("client_id", c.ClientID)
+	}
+	form.Set("token", value)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
+	if err != nil {
+		return errors.New("无法创建撤销请求")
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := HTTP.Do(req)
+	if err != nil {
+		return errors.New("暂时无法连接平台以撤销授权")
+	}
+	defer resp.Body.Close()
+	// Google reports an expired or already revoked token as invalid_token.
+	// In this case its local record can also be cleared.
+	if refresh && resp.StatusCode == http.StatusBadRequest {
+		var status struct {
+			Error string `json:"error"`
+		}
+		if json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&status) == nil && status.Error == "invalid_token" {
+			return c.Save("token", "")
+		}
+	}
+	if resp.StatusCode != http.StatusOK {
+		return errors.New("平台未确认撤销，请在平台账户的应用权限中检查")
+	}
+	return c.Save("token", "")
+}

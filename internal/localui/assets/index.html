@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>多平台直播台</title>
+    <link rel="icon" href="/icon.png" />
+    <link rel="stylesheet" href="/app.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header class="mast">
+      <div class="mast-inner">
+        <div class="brand">
+          <img src="/icon.png" width="35" height="35" alt="" />
+          <h1>多平台直播台</h1>
+        </div>
+        <div class="top-tools">
+          <span class="connection" id="ui-connection">正在连接本机</span
+          ><a href="/licenses" target="_blank" rel="noreferrer">许可证</a
+          ><button id="exit" type="button" class="quiet">退出应用</button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <div id="notice" class="notice" role="status" hidden></div>
+      <section class="input-panel" aria-labelledby="input-heading">
+        <div class="input-name">
+          <h2 id="input-heading">OBS 输入</h2>
+          <strong id="input-state">读取中</strong><span id="input-error"></span>
+        </div>
+        <dl class="input-metrics">
+          <div>
+            <dt>编码</dt>
+            <dd id="input-codec">—</dd>
+          </div>
+          <div>
+            <dt>输入码率</dt>
+            <dd id="input-rate">—</dd>
+          </div>
+          <div>
+            <dt>持续时间</dt>
+            <dd id="input-uptime">—</dd>
+          </div>
+        </dl>
+        <div class="input-actions">
+          <button type="button" id="session" class="primary" disabled>
+            启动转推</button
+          ><button type="button" id="setup-obs" class="on-dark">
+            OBS 接入设置
+          </button>
+        </div>
+      </section>
+      <section class="destinations" aria-labelledby="dest-heading">
+        <div class="section-head">
+          <div>
+            <h2 id="dest-heading">推流目标</h2>
+            <p id="uplink">
+              在各平台的创作中心准备直播，并填入推流地址和密钥。
+            </p>
+          </div>
+        </div>
+        <div class="destination-table">
+          <div class="table-head dest-grid" aria-hidden="true">
+            <span>平台</span><span>输出状态</span><span>发送速率</span
+            ><span>累计发送</span><span>操作</span>
+          </div>
+          <div id="dest-list"></div>
+        </div>
+      </section>
+      <section class="chats" aria-labelledby="chat-heading">
+        <div class="section-head chat-head">
+          <div>
+            <h2 id="chat-heading">聊天与弹幕</h2>
+            <p>按平台查看本场消息，仅主播可见。</p>
+          </div>
+          <div class="chat-tools">
+            <label for="filter" class="sr-only">筛选平台</label
+            ><select id="filter">
+              <option value="all">全部平台</option>
+              <option value="youtube">YouTube</option>
+              <option value="bilibili">哔哩哔哩</option>
+              <option value="twitch">Twitch</option></select
+            ><button id="pause" type="button" aria-pressed="false">
+              暂停滚动
+            </button>
+          </div>
+        </div>
+        <div class="lanes" id="chat-lanes"></div>
+      </section>
+      <footer>
+        <span class="local-dot"></span>关闭此页面后，转推与弹幕连接将继续运行。
+      </footer>
+    </main>
+    <dialog id="settings">
+      <form id="settings-form">
+        <header class="dialog-head">
+          <h2 id="dialog-title">设置</h2>
+          <button type="button" id="close-settings" aria-label="关闭设置">
+            关闭
+          </button>
+        </header>
+        <div id="settings-body"></div>
+        <p id="settings-error" class="error" role="alert" hidden></p>
+        <div class="form-bar">
+          <button type="submit" id="save-settings" class="save">
+            保存设置
+          </button>
+        </div>
+      </form>
+    </dialog>
+    <noscript>请在浏览器中启用 JavaScript 以操作本地控制台。</noscript>
+  </body>
+</html>
