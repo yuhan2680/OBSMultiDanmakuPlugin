@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/app"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 )
 
@@ -40,6 +41,11 @@ func TestConsoleSession(t *testing.T) {
 	if req("GET", "/api/status", "", "", "").Code != 401 {
 		t.Fatal("status without session")
 	}
+	for _, path := range []string{"/api/diagnostics", "/api/profiles/export", "/api/chat/export", "/api/dock/ticket", "/api/obs/profile/write"} {
+		if req("POST", path, "{}", base, "").Code != 401 {
+			t.Fatal("unauthenticated access", path)
+		}
+	}
 	_, token, _ := strings.Cut(s.BrowserURL(), "#token=")
 	p := `{"token":"` + token + `"}`
 	if req("POST", "/api/bootstrap", p, "http://other.invalid", "").Code != 403 {
@@ -61,6 +67,20 @@ func TestConsoleSession(t *testing.T) {
 	if req("POST", "/api/ingest/rotate", "{}", base, "").Code != 403 {
 		t.Fatal("missing csrf")
 	}
+	for _, path := range []string{"/api/overlay/twitch", "/api/chat/export", "/api/platform/send", "/api/profiles/select", "/api/dock/ticket"} {
+		if req("POST", path, "{}", base, "").Code != 403 {
+			t.Fatal("accepted command without CSRF", path)
+		}
+	}
+	a.Events.Publish(chat.Event{Platform: "twitch", EventID: "event-1", AuthorName: "=operator", Text: "private fixture"})
+	a.Events.Publish(chat.Event{Platform: "youtube", EventID: "event-2", Text: "unrelated fixture"})
+	if req("POST", "/api/chat/export", `{"platform":"twitch","format":"csv"}`, base, boot.CSRF).Code != 400 {
+		t.Fatal("missing export consent")
+	}
+	w = req("POST", "/api/chat/export", `{"platform":"twitch","format":"csv","confirm":true}`, base, boot.CSRF)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "'=operator") || !strings.Contains(w.Body.String(), "private fixture") || strings.Contains(w.Body.String(), "unrelated fixture") {
+		t.Fatal("export escaping or platform isolation")
+	}
 	w = req("POST", "/api/ingest/rotate", `{"sessionOnly":true}`, base, boot.CSRF)
 	if w.Code != 200 {
 		t.Fatal(w.Body)
@@ -71,9 +91,9 @@ func TestConsoleSession(t *testing.T) {
 		t.Fatal("weak local key")
 	}
 	// Only generation discloses the new key, including across settings reloads.
-	for _, path := range []string{"/api/config", "/api/status"} {
+	for _, path := range []string{"/api/config", "/api/status", "/api/diagnostics", "/api/profiles/export"} {
 		w = req("GET", path, "", "", "")
-		if w.Code != 200 || strings.Contains(w.Body.String(), ingest.Key) {
+		if w.Code != 200 || strings.Contains(w.Body.String(), ingest.Key) || strings.Contains(w.Body.String(), "private fixture") {
 			t.Fatal(path)
 		}
 	}

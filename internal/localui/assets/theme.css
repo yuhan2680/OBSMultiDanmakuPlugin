@@ -1,0 +1,93 @@
+.top-tools {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.console-preference {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+.console-preference select {
+  padding: 0.3em 0.4em;
+}
+@media (max-width: 1200px) {
+  .console-preference > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 760px) {
+  .mast-inner {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-block: 0.6rem;
+  }
+  .top-tools {
+    justify-content: flex-start;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e8efe9;
+  --muted: #a8bbb1;
+  --line: #46584d;
+  --green: #b4e6bd;
+  --surface: #1c2922;
+  --base: #141b17;
+}
+[data-theme="dark"] .mast,
+[data-theme="dark"] dialog,
+[data-theme="dark"] .cv-batch-menu,
+[data-theme="dark"] .cv-batch > summary {
+  background: var(--surface);
+  border-color: var(--line);
+}
+[data-theme="dark"]
+  :is(button, select, input:not([type="checkbox"], [type="color"]), textarea) {
+  color: var(--ink);
+  background-color: #29372e;
+  border-color: #687b6d;
+}
+[data-theme="dark"] :is(button, select):hover:not(:disabled),
+[data-theme="dark"] .chat-tools [aria-pressed="true"] {
+  background-color: #365742;
+  color: #eafdee;
+}
+[data-theme="dark"] .table-head {
+  color: #c2d3c9;
+  background: #2b392f;
+}
+[data-theme="dark"] .input-actions .primary,
+[data-theme="dark"] .save {
+  background: #badfac;
+  color: #19281d;
+}
+[data-theme="dark"] .dest-warning {
+  color: #ffc1a1;
+}
+[data-theme="dark"] .notice,
+[data-theme="dark"] .error:not(:empty) {
+  color: #ffe2b6;
+  background: #473823;
+  border-color: #a18457;
+}
+[data-theme="dark"] .notice.ok {
+  color: #c9f8d0;
+  background: #243d2b;
+  border-color: #648d70;
+}
+:lang(en) .messages:empty::after {
+  content: "No messages yet";
+}
+:lang(en) .cv-stage:empty::after {
+  content: "Waiting for new messages";
+}
+:lang(zh-TW) .messages:empty::after {
+  content: "暫無訊息";
+}
+:lang(zh-TW) .cv-stage:empty::after {
+  content: "等待新彈幕";
+}

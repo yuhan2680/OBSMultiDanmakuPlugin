@@ -57,41 +57,41 @@ func videoID(s string) (string, error) {
 	return "", fmt.Errorf("请填写 YouTube 直播视频 ID 或直播链接：%w", chat.ErrAction)
 }
 
-func resolve(ctx context.Context, api *yt.Service, id string) (string, error) {
-	owners, err := api.Channels.List([]string{"id"}).Mine(true).MaxResults(50).Context(ctx).Do()
+func resolve(ctx context.Context, api *yt.Service, id string, publicOnly bool) (string, error) {
+	room, _, err := resolveSource(ctx, api, id, publicOnly)
+	return room, err
+}
+func resolveSource(ctx context.Context, api *yt.Service, id string, publicOnly bool) (room, channel string, err error) {
+	owners, err := ownedChannels(ctx, api)
 	if err != nil {
-		return "", restError(ctx, err)
+		return "", "", err
 	}
-	videos, err := api.Videos.List([]string{"snippet", "liveStreamingDetails"}).Id(id).Context(ctx).Do()
+	videos, err := api.Videos.List([]string{"snippet", "liveStreamingDetails", "status"}).Id(id).Context(ctx).Do()
 	if err != nil {
-		return "", restError(ctx, err)
+		return "", "", restError(ctx, err)
 	}
-	if len(videos.Items) != 1 || videos.Items[0] == nil || videos.Items[0].Snippet == nil {
-		return "", fmt.Errorf("未找到该直播视频，请检查视频 ID 和账户：%w", chat.ErrAction)
+	if len(videos.Items) != 1 || videos.Items[0] == nil || videos.Items[0].Id != id || videos.Items[0].Snippet == nil {
+		return "", "", fmt.Errorf("未找到该直播视频，请检查视频 ID 和账户：%w", chat.ErrAction)
 	}
 	video := videos.Items[0]
-	owned := false
-	for _, ch := range owners.Items {
-		if ch != nil && ch.Id != "" && ch.Id == video.Snippet.ChannelId {
-			owned = true
-			break
-		}
+	if !owners[video.Snippet.ChannelId] {
+		return "", "", fmt.Errorf("该视频不属于当前授权频道，请切换账户或视频：%w", chat.ErrAction)
 	}
-	if !owned {
-		return "", fmt.Errorf("该视频不属于当前授权频道，请切换账户或视频：%w", chat.ErrAction)
+	if publicOnly && (video.Status == nil || video.Status.PrivacyStatus != "public") {
+		return "", "", fmt.Errorf("公开 API Key 读取仅适用于授权频道的公开直播，请检查场次可见性：%w", chat.ErrAction)
 	}
 	d := video.LiveStreamingDetails
 	switch {
 	case d != nil && d.ActualEndTime != "":
-		return "", fmt.Errorf("直播已结束：%w", chat.ErrEnded)
+		return "", "", fmt.Errorf("直播已结束：%w", chat.ErrEnded)
 	case d != nil && d.ActiveLiveChatId != "":
-		return d.ActiveLiveChatId, nil
+		return d.ActiveLiveChatId, video.Snippet.ChannelId, nil
 	case video.Snippet.LiveBroadcastContent == "upcoming":
-		return "", fmt.Errorf("直播尚未开始，正在等待聊天室：%w", chat.ErrWaiting)
+		return "", "", fmt.Errorf("直播尚未开始，正在等待聊天室：%w", chat.ErrWaiting)
 	case d == nil && video.Snippet.LiveBroadcastContent != "live":
-		return "", fmt.Errorf("该视频没有直播聊天室：%w", chat.ErrAction)
+		return "", "", fmt.Errorf("该视频没有直播聊天室：%w", chat.ErrAction)
 	default:
-		return "", fmt.Errorf("聊天室不可用，请检查 YouTube Studio 直播聊天设置：%w", chat.ErrAction)
+		return "", "", fmt.Errorf("聊天室不可用，请检查 YouTube Studio 直播聊天设置：%w", chat.ErrAction)
 	}
 }
 
@@ -100,6 +100,12 @@ func restError(ctx context.Context, err error) error {
 	if errors.As(err, &e) {
 		limited := e.Code == 429
 		for _, detail := range e.Errors {
+			if detail.Reason == "liveChatEnded" {
+				return fmt.Errorf("YouTube 聊天已结束：%w", chat.ErrEnded)
+			}
+			if detail.Reason == "liveChatDisabled" {
+				return fmt.Errorf("请在 YouTube Studio 启用直播聊天：%w", chat.ErrAction)
+			}
 			if detail.Reason == "userRateLimitExceeded" || detail.Reason == "rateLimitExceeded" {
 				limited = true
 			}
@@ -127,6 +133,9 @@ func restError(ctx context.Context, err error) error {
 		if e.Code == 401 || e.Code == 403 {
 			return fmt.Errorf("请检查 YouTube Data API 权限并重新授权：%w", chat.ErrAction)
 		}
+		if e.Code == 400 || e.Code == 404 {
+			return fmt.Errorf("YouTube 拒绝了房间或续页参数，请检查直播状态后重新连接：%w", chat.ErrAction)
+		}
 	}
 	if errors.Is(err, chat.ErrAction) {
 		return fmt.Errorf("无法读取授权凭据，请检查凭据库并重新授权：%w", chat.ErrAction)
@@ -144,14 +153,10 @@ func (metadataTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return resp, err
 }
 
-func Run(ctx context.Context, c chat.Config, emit func(chat.Event), state func(string, string)) error {
-	id, err := videoID(c.Room)
-	if err != nil {
-		return err
-	}
+func authorizedAPI(ctx context.Context, c chat.Config) (*yt.Service, *oauth.Source, error) {
 	source := &oauth.Source{Ctx: ctx, Settings: c, Config: config(c)}
-	if _, err = source.Token(); err != nil {
-		return err
+	if _, err := source.Token(); err != nil {
+		return nil, nil, err
 	}
 	// The provided credentialed HTTP client suppresses redirects and bounds REST
 	// I/O. No discovery or metadata-server credentials are consulted.
@@ -159,29 +164,97 @@ func Run(ctx context.Context, c chat.Config, emit func(chat.Event), state func(s
 	client.Transport = &oauth2.Transport{Source: source, Base: metadataTransport{}}
 	api, err := yt.New(&client)
 	if err != nil {
-		return errors.New("无法初始化 YouTube 客户端")
+		return nil, nil, errors.New("无法初始化 YouTube 客户端")
 	}
-	room, err := resolve(ctx, api, id)
+	return api, source, nil
+}
+func Run(ctx context.Context, c chat.Config, emit func(chat.Event), state func(string, string)) error {
+	if c.Mode != "" && c.Mode != "official" {
+		return fmt.Errorf("当前项目缺少 YouTube 授权的网页聊天接口，请选择官方协议：%w", chat.ErrAction)
+	}
+	api, source, err := authorizedAPI(ctx, c)
 	if err != nil {
 		return err
+	}
+	// Only a reviewed distributor's client requests a fresh provider-bound
+	// credential before resolving channel ownership with that same credential.
+	verifiedClient := false
+	if c.VerifiedYouTubeSource != nil && !c.PublicAPIKey && chat.ReviewedMixClient(c.ClientID) {
+		if current, e := source.Token(); e == nil {
+			_, e = source.Refresh(current.AccessToken)
+			verifiedClient = e == nil
+		}
+	}
+	id, err := selectVideo(ctx, api, c.Room)
+	if err != nil {
+		return err
+	}
+	room, channel, err := resolveSource(ctx, api, id, c.PublicAPIKey)
+	if err != nil {
+		return err
+	}
+	if c.VerifiedYouTubeSource != nil {
+		c.VerifiedYouTubeSource(channel, id, verifiedClient)
+	}
+	auth := bearer(source)
+	if c.PublicAPIKey {
+		key := c.Secret("apiKey")
+		if key == "" || strings.ContainsAny(key, "\r\n") {
+			return fmt.Errorf("请填写用于公开直播聊天的 API Key：%w", chat.ErrAction)
+		}
+		client := *oauth.HTTP
+		client.Transport = apiKeyTransport{key: key}
+		api, err = yt.New(&client)
+		if err != nil {
+			return errors.New("无法初始化 YouTube 公开聊天客户端")
+		}
+		auth = func(ctx context.Context) (context.Context, error) {
+			return metadata.AppendToOutgoingContext(ctx, "x-goog-api-key", key), nil
+		}
 	}
 	conn, err := grpc.NewClient("dns:///youtube.googleapis.com:443", grpc.WithTransportCredentials(credentials.NewTLS(&tls.Config{MinVersion: tls.VersionTLS12})), grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(4<<20)))
 	if err != nil {
 		return errors.New("无法初始化 YouTube 聊天连接")
 	}
 	defer conn.Close()
-	return follow(ctx, pb.NewV3DataLiveChatMessageServiceClient(conn), source, id, room, emit, state)
+	var fallback func(string) error
+	if c.RESTFallback {
+		fallback = func(cursor string) error { return pollChat(ctx, api, id, room, cursor, emit, state) }
+	}
+	return follow(ctx, pb.NewV3DataLiveChatMessageServiceClient(conn), auth, id, room, emit, state, fallback)
 }
 
-func follow(ctx context.Context, client pb.V3DataLiveChatMessageServiceClient, source oauth2.TokenSource, video, room string, emit func(chat.Event), state func(string, string)) error {
+type apiKeyTransport struct{ key string }
+
+func (t apiKeyTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Scheme != "https" || !(r.URL.Hostname() == "youtube.googleapis.com" || r.URL.Hostname() == "www.googleapis.com") {
+		return nil, errors.New("公开聊天 API 地址无效")
+	}
+	request := r.Clone(r.Context())
+	request.Header.Set("X-Goog-Api-Key", t.key)
+	return (metadataTransport{}).RoundTrip(request)
+}
+
+type streamAuth func(context.Context) (context.Context, error)
+
+func bearer(s oauth2.TokenSource) streamAuth {
+	return func(ctx context.Context) (context.Context, error) {
+		token, err := s.Token()
+		if err != nil {
+			return nil, err
+		}
+		return metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+token.AccessToken), nil
+	}
+}
+func follow(ctx context.Context, client pb.V3DataLiveChatMessageServiceClient, auth streamAuth, video, room string, emit func(chat.Event), state func(string, string), fallback func(string) error) error {
 	request := &pb.LiveChatMessageListRequest{LiveChatId: proto.String(room), Part: []string{"id", "snippet", "authorDetails"}}
 	backoff := time.Second
 	for ctx.Err() == nil {
-		token, err := source.Token()
+		authCtx, err := auth(ctx)
 		if err != nil {
 			return err
 		}
-		rpc, cancel := context.WithTimeout(metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+token.AccessToken), 30*time.Second)
+		rpc, cancel := context.WithTimeout(authCtx, 30*time.Second)
 		start := time.Now()
 		stream, err := client.StreamList(rpc, request)
 		progress := false
@@ -198,30 +271,9 @@ func follow(ctx context.Context, client pb.V3DataLiveChatMessageServiceClient, s
 			}
 			ended := res.GetOfflineAt() != ""
 			for _, item := range res.GetItems() {
-				s := item.GetSnippet()
-				if s == nil {
-					continue
-				}
-				if s.GetType() == pb.LiveChatMessageSnippet_TypeWrapper_CHAT_ENDED_EVENT {
+				if grpcItem(item, video, room, emit) {
 					ended = true
-					continue
 				}
-				if item.GetId() == "" || s.GetLiveChatId() != "" && s.GetLiveChatId() != room {
-					continue
-				}
-				text, kind := s.GetDisplayMessage(), "unknown"
-				if s.GetType() == pb.LiveChatMessageSnippet_TypeWrapper_TEXT_MESSAGE_EVENT {
-					kind = "text"
-					if msg := s.GetTextMessageDetails().GetMessageText(); msg != "" {
-						text = msg
-					}
-				}
-				if text == "" {
-					continue
-				}
-				a := item.GetAuthorDetails()
-				published, _ := time.Parse(time.RFC3339Nano, s.GetPublishedAt())
-				emit(chat.Event{Platform: "youtube", RoomID: video, EventID: item.GetId(), Kind: kind, AuthorID: a.GetChannelId(), AuthorName: a.GetDisplayName(), Text: text, PublishedAt: published, ReceivedAt: time.Now().UTC()})
 			}
 			if ended {
 				cancel()
@@ -236,6 +288,7 @@ func follow(ctx context.Context, client pb.V3DataLiveChatMessageServiceClient, s
 		normal := errors.Is(err, io.EOF) || status.Code(err) == codes.DeadlineExceeded && progress
 		var minimumDelay time.Duration
 		if !normal {
+			restricted := false
 			for _, detail := range status.Convert(err).Details() {
 				switch d := detail.(type) {
 				case *errdetails.RetryInfo:
@@ -248,10 +301,24 @@ func follow(ctx context.Context, client pb.V3DataLiveChatMessageServiceClient, s
 						return fmt.Errorf("请在 YouTube Studio 中启用直播聊天：%w", chat.ErrAction)
 					case "quotaexceeded", "quota_exceeded":
 						return fmt.Errorf("YouTube API 配额不足，请在 Google Cloud 检查配额：%w", chat.ErrAction)
+					case "ratelimitexceeded", "userratelimitexceeded", "rate_limit_exceeded":
+						restricted = true
 					}
 				}
 			}
 			switch status.Code(err) {
+			case codes.Unavailable, codes.Unimplemented:
+				if fallback != nil && !restricted {
+					if minimumDelay > 0 {
+						select {
+						case <-ctx.Done():
+							return ctx.Err()
+						case <-time.After(minimumDelay):
+						}
+					}
+					state("CONNECTING", "gRPC 暂不可用，切换官方 REST 轮询")
+					return fallback(request.GetPageToken())
+				}
 			case codes.Unauthenticated, codes.PermissionDenied:
 				return fmt.Errorf("请检查直播聊天权限与配额并重新授权：%w", chat.ErrAction)
 			case codes.NotFound, codes.FailedPrecondition:

@@ -1,0 +1,320 @@
+.chat-head {
+  align-items: flex-start;
+}
+.chat-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.chat-tools input[type="search"] {
+  width: 11.5rem;
+  max-width: 100%;
+  font-size: 13px;
+}
+.cv-lanes {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+}
+.cv-lane {
+  min-width: 0;
+  flex-basis: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px var(--cv-border) var(--line);
+  border-radius: var(--cv-radius);
+  background: var(--cv-surface);
+  opacity: var(--cv-opacity);
+}
+.cv-lane .lane-head,
+.cv-lane .lane-actions,
+.cv-lane > .detail {
+  background: var(--surface);
+}
+.cv-lane > .detail:empty {
+  display: none;
+}
+.cv-lane .lane-actions {
+  justify-content: flex-start;
+  margin-top: auto;
+}
+.cv-lane .lane-head {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.cv-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.cv-msg,
+.cv-stage,
+.cv-preview {
+  font-family: var(--cv-font);
+  color: var(--cv-text);
+  font-size: var(--cv-size);
+  font-weight: var(--cv-weight);
+  line-height: var(--cv-line);
+  text-align: var(--cv-align);
+}
+.cv-msg {
+  padding: var(--cv-gap) 0;
+  border-color: color-mix(in srgb, var(--cv-text) 14%, transparent);
+}
+.cv-msg .message-meta {
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  color: var(--cv-time);
+  font-size: 0.78em;
+}
+.cv-msg time {
+  margin-left: auto;
+}
+.cv-msg .author,
+.cv-fly-item .author {
+  color: var(--cv-author);
+}
+.cv-msg .cv-body {
+  text-align: var(--cv-align);
+}
+.cv-source {
+  display: inline-block;
+  font-family: system-ui, sans-serif;
+  font-size: 0.82em;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.youtube .cv-source {
+  color: var(--cv-youtube);
+}
+.bilibili .cv-source {
+  color: var(--cv-bilibili);
+}
+.twitch .cv-source {
+  color: var(--cv-twitch);
+}
+.cv-count {
+  font-size: 0.8em;
+  margin-inline-start: 5px;
+  background: #dfebdc;
+  color: #254d30;
+  border-radius: 3px;
+  padding: 0 4px;
+}
+.cv-highlight {
+  border-inline-start: 3px solid #df9f24;
+  padding-inline-start: 7px;
+  background: color-mix(in srgb, #ffbd38 12%, transparent);
+}
+.cv-compact .cv-msg {
+  padding-block: 2px;
+}
+.cv-hide-showRoom .cv-room,
+.cv-hide-showTime .cv-msg time,
+.cv-hide-showHeader .lane-head,
+.cv-hide-showActions .lane-actions {
+  display: none;
+}
+.cv-outline .cv-body,
+.cv-outline .cv-fly-item {
+  -webkit-text-stroke: 0.45px currentColor;
+}
+.cv-textShadow .cv-body,
+.cv-textShadow .cv-fly-item {
+  text-shadow: 0 1px 2px #0009;
+}
+.cv-shadow .cv-lane,
+.cv-shadow.cv-preview {
+  box-shadow: 0 5px 16px #172b2530;
+}
+.cv-fly-item {
+  position: absolute;
+  left: 0;
+  max-width: 95%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: var(--cv-line);
+  padding: 2px 4px;
+  will-change: transform;
+  text-align: left;
+}
+.cv-fly-item .cv-source {
+  margin-right: 7px;
+}
+.cv-stage {
+  position: relative;
+  overflow: hidden;
+  display: none;
+  padding: 0;
+}
+.cv-flying .cv-stage {
+  display: block;
+}
+.cv-flying .cv-lane > .messages:not(.cv-stage) {
+  display: none;
+}
+.cv-stage:empty::after {
+  content: "等待新弹幕";
+  color: var(--cv-time);
+}
+.cv-lane .messages:empty::after {
+  color: var(--cv-time);
+}
+.cv-batch {
+  position: relative;
+  font-size: 13px;
+}
+.cv-batch > summary,
+.cv-advanced > summary {
+  cursor: pointer;
+}
+.cv-batch > summary {
+  padding: 7px 10px;
+  border: 1px solid #bac8bf;
+  background: #fff;
+  border-radius: 6px;
+}
+.cv-batch-menu {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  top: calc(100% + 4px);
+  background: #fff;
+  padding: 6px;
+  box-shadow: 0 4px 16px #172b2533;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  display: grid;
+  gap: 4px;
+  min-width: 105px;
+}
+.cv-settings {
+  width: min(690px, 94vw);
+}
+.cv-fields {
+  margin: 12px 0 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 0;
+}
+.cv-fields legend {
+  font-weight: 650;
+  padding: 0 6px;
+}
+.cv-layout-table {
+  display: grid;
+  gap: 6px;
+}
+.cv-layout-row,
+.cv-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.cv-layout-row .cv-check:first-child {
+  min-width: 7rem;
+}
+.cv-layout-row button,
+.cv-layout-row select {
+  font-size: 12px;
+  padding: 4px 8px;
+}
+.cv-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 3px 6px 3px 0;
+  font-size: 13px;
+}
+.cv-field {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  margin-block: 5px;
+}
+.cv-field input,
+.cv-field select {
+  min-width: 0;
+}
+.cv-field input[type="color"] {
+  width: 100%;
+  padding: 1px 4px;
+  height: 32px;
+}
+.cv-preview {
+  background: var(--cv-surface);
+  border: 1px var(--cv-border) var(--line);
+  opacity: var(--cv-opacity);
+  border-radius: var(--cv-radius);
+  margin: 10px 0;
+  padding: 4px 10px;
+  min-height: 50px;
+}
+.cv-style-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: 4px 12px;
+}
+.cv-advanced {
+  margin-block: 8px;
+}
+.cv-expiring {
+  transition: opacity 0.4s linear;
+  opacity: 0;
+}
+.cv-value {
+  color: var(--cv-text);
+  font-weight: 700;
+}
+.cv-emote {
+  height: 1.35em;
+  width: 1.75em;
+  object-fit: contain;
+  vertical-align: middle;
+}
+@keyframes cv-enter {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cv-animate .cv-msg {
+    animation: cv-enter 0.14s ease-out;
+  }
+}
+@media (max-width: 820px) {
+  .chat-head {
+    flex-direction: column;
+  }
+  .chat-tools {
+    justify-content: flex-start;
+  }
+  .cv-lanes {
+    flex-direction: column;
+  }
+  .cv-lane {
+    flex-basis: auto;
+  }
+  .cv-layout-row .cv-check:first-child {
+    min-width: 5rem;
+  }
+}
+
+.cv-attribution {
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 0.5rem 0.8rem;
+  border-bottom: 1px solid var(--line);
+}

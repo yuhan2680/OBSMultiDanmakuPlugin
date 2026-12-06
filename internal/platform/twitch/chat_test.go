@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +18,7 @@ import (
 )
 
 func TestHelixValidationOwnChannelAndSubscription(t *testing.T) {
+	var subscriptions []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer fixture" || r.Header.Get("Client-Id") != "app" {
 			t.Error("credentials missing")
@@ -29,7 +31,8 @@ func TestHelixValidationOwnChannelAndSubscription(t *testing.T) {
 		case "/eventsub/subscriptions":
 			var s subscription
 			err := json.NewDecoder(r.Body).Decode(&s)
-			if err != nil || r.Method != "POST" || s.Type != "channel.chat.message" || s.Version != "1" || s.Condition.User != "7" || s.Condition.Broadcaster != "7" || s.Transport.Method != "websocket" || s.Transport.SessionID != "ws1" {
+			subscriptions = append(subscriptions, s.Type)
+			if err != nil || r.Method != "POST" || s.Version != "1" || s.Condition.User != "7" || s.Condition.Broadcaster != "7" || s.Transport.Method != "websocket" || s.Transport.SessionID != "ws1" {
 				t.Error("subscription mismatch")
 			}
 			w.WriteHeader(http.StatusAccepted)
@@ -46,6 +49,9 @@ func TestHelixValidationOwnChannelAndSubscription(t *testing.T) {
 	}
 	if err = a.subscribe(t.Context(), u.ID, "ws1"); err != nil {
 		t.Fatal(err)
+	}
+	if !slices.Equal(subscriptions, []string{"channel.chat.message", "channel.chat.message_delete", "channel.chat.notification"}) {
+		t.Fatalf("subscriptions %v", subscriptions)
 	}
 	if _, err := a.owner(t.Context(), "other"); !errors.Is(err, chat.ErrAction) {
 		t.Fatal("foreign channel accepted")
@@ -125,6 +131,33 @@ func TestEventSubMigrationAndRevocation(t *testing.T) {
 	for _, u := range []string{"ws://eventsub.wss.twitch.tv", "wss://foo.twitch.tv.example.com", "wss://twitch.tv@host.example"} {
 		if validMigration(u) {
 			t.Fatalf("accepted migration %q", u)
+		}
+	}
+}
+
+func TestEventSubRichChat(t *testing.T) {
+	for _, tt := range []struct{ subscription, fields, kind, units, related string }{
+		{"channel.chat.message", `"message":{"text":"Nice Kappa", "fragments":[{"text":"Kappa","emote":{"id":"25"}}]},"badges":[{"set_id":"vip","id":"1"}],"cheer":{"bits":100},"reply":{"parent_message_id":"abc"}`, "cheer", "100 Bits", "abc"},
+		{"channel.chat.notification", `"notice_type":"shared_chat_sub","system_message":"Alice subscribed.","message":{"text":"Hi"}`, "subscription", "", ""},
+		{"channel.chat.message_delete", `"target_user_name":"Alice","target_user_id":"3"`, "deletion", "", "e1"},
+	} {
+		raw := fmt.Sprintf(`{"metadata":{"message_id":"delivery","subscription_type":%q},"payload":{"event":{"message_id":"e1","broadcaster_user_id":"7",%s}}}`, tt.subscription, tt.fields)
+		var m message
+		if err := json.Unmarshal([]byte(raw), &m); err != nil {
+			t.Fatal(err)
+		}
+		ev, ok := m.event(user{ID: "7", Login: "owner"})
+		if !ok || ev.Kind != tt.kind || ev.SourceUnits != tt.units || ev.RelatedID != tt.related {
+			t.Fatalf("%s: %#v", tt.subscription, ev)
+		}
+		if tt.kind == "cheer" && (ev.Emotes != "Kappa (25)" || ev.Badges != "vip/1") {
+			t.Fatal(ev)
+		}
+		if tt.kind == "deletion" && ev.EventID == ev.RelatedID {
+			t.Fatal("deletion collides with message")
+		}
+		if _, ok := m.event(user{ID: "99", Login: "other"}); ok {
+			t.Fatal("accepted foreign channel")
 		}
 	}
 }

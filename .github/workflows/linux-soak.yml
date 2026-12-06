@@ -1,0 +1,50 @@
+name: Low-spec Linux relay soak
+on:
+  workflow_dispatch:
+    inputs:
+      duration:
+        description: Workload duration (the short option also includes the throttled receiver)
+        type: choice
+        required: true
+        default: 150s
+        options: [150s, 4h]
+permissions:
+  contents: read
+jobs:
+  soak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 280
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build test programs and install the synthetic stream encoder
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get install -qy --no-install-recommends ffmpeg
+          go test -mod=readonly -trimpath -c -o "$RUNNER_TEMP/media.test" ./internal/media
+          go build -mod=readonly -trimpath -o "$RUNNER_TEMP/multistream" ./cmd/multistream
+      - name: Run with four CPUs, 8 GiB, no swap and only loopback
+        env:
+          DURATION: ${{ inputs.duration }}
+        run: |
+          set -eu
+          case "$DURATION" in 150s|4h) ;; *) exit 2 ;; esac
+          cpus=$(python3 -c 'import os; c=sorted(os.sched_getaffinity(0)); assert len(c)>=4; print(",".join(map(str,c[:4])))')
+          for workload in soak churn; do
+            sudo systemd-run --unit="multistream-$workload" --wait --pipe --collect \
+            --uid="$(id -u)" --gid="$(id -g)" --working-directory="$GITHUB_WORKSPACE" \
+            -p "AllowedCPUs=$cpus" -p CPUQuota=400% -p MemoryMax=8G -p MemorySwapMax=0 \
+            -p PrivateNetwork=yes -p KillMode=control-group -p RuntimeMaxSec=15300 \
+            --setenv="HOME=$HOME" /usr/bin/python3 scripts/soak-linux.py \
+            --mode cgroup --workload "$workload" --duration "$DURATION" --media "$RUNNER_TEMP/media.test" \
+            --app "$RUNNER_TEMP/multistream" --out "$RUNNER_TEMP/soak-results/$workload"
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: linux-soak-${{ inputs.duration }}
+          path: ${{ runner.temp }}/soak-results/
+          if-no-files-found: warn
+          retention-days: 14

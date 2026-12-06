@@ -29,3 +29,30 @@ func TestBufferIsolationAndBound(t *testing.T) {
 		t.Fatal("clear crossed platform boundary")
 	}
 }
+func TestRetractionIsScopedAndSuppressesReplay(t *testing.T) {
+	b := NewBuffer()
+	first := Event{Platform: "bilibili", RoomID: "R", EventID: "example", Kind: "super_chat", Text: "private-original", Amount: &Money{Decimal: "1.01", Currency: "CNY"}}
+	b.Publish(first)
+	other := first
+	other.RoomID = "S"
+	b.Publish(other)
+	_, reader, unsubscribe := b.Subscribe()
+	defer unsubscribe()
+	b.Publish(Event{Platform: "bilibili", RoomID: "R", Kind: "deletion", RelatedID: "example", Text: "已撤回"})
+	if _, ok := <-reader; ok {
+		t.Fatal("client did not receive a fresh snapshot")
+	}
+	b.Publish(first)
+	items, _, stop := b.Subscribe()
+	defer stop()
+	if len(items) != 2 || items[0].RoomID != "S" || items[0].Text != first.Text || items[1].Kind != "deletion" {
+		t.Fatal(items)
+	}
+	b.Clear("bilibili")
+	b.Publish(first)
+	items, _, stop = b.Subscribe()
+	defer stop()
+	if len(items) != 1 || items[0].Text != first.Text {
+		t.Fatal("clear retained stale tombstones")
+	}
+}

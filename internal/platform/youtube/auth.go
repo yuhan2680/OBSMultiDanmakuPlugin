@@ -16,7 +16,11 @@ import (
 )
 
 func config(c chat.Config) oauth2.Config {
-	return oauth2.Config{ClientID: c.ClientID, ClientSecret: c.Secret("clientSecret"), Endpoint: google.Endpoint, Scopes: []string{yt.YoutubeReadonlyScope}}
+	scope := yt.YoutubeReadonlyScope
+	if c.SendEnabled {
+		scope = yt.YoutubeForceSslScope
+	}
+	return oauth2.Config{ClientID: c.ClientID, ClientSecret: c.Secret("clientSecret"), Endpoint: google.Endpoint, Scopes: []string{scope}}
 }
 
 // Google Desktop OAuth accepts a bare loopback origin on an ephemeral port.

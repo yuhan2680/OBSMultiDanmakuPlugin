@@ -3,15 +3,83 @@ package media
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"testing"
 	"time"
 )
+
+// Each cycle stops three workers while their reconnect timers are pending,
+// then binds the exact same listener port again. All publications are local.
+func TestRelayChurn(t *testing.T) {
+	setting := os.Getenv("MULTISTREAM_CHURN")
+	if setting == "" {
+		t.Skip("set MULTISTREAM_CHURN to the number of restart cycles")
+	}
+	cycles, err := strconv.Atoi(setting)
+	if err != nil || cycles < 1 || cycles > 500 {
+		t.Fatal("MULTISTREAM_CHURN must be in 1..500")
+	}
+	e := New()
+	defer e.Stop()
+	e.dial = func(context.Context, string, string) (net.Conn, error) {
+		return nil, errors.New("fixture ingest offline")
+	}
+	outputs := map[string]string{"youtube": "rtmp://a.rtmp.youtube.com/live2", "twitch": "rtmp://test.live-video.net/app", "bilibili": "rtmp://test.bilivideo.com/live"}
+	for id, raw := range outputs {
+		if err := e.SetTarget(id, raw, "fixture", true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	port := unusedPort(t)
+	base := "rtmp://127.0.0.1:" + strconv.Itoa(port) + "/live"
+	before := runtime.NumGoroutine()
+	var maxHeap uint64
+	var totalRetries int
+	for cycle := range cycles {
+		if !t.Run(strconv.Itoa(cycle+1), func(t *testing.T) {
+			if err := e.Start(port, "test-key"); err != nil {
+				t.Fatal(err)
+			}
+			client, _, _, _ := startPublisher(t, base)
+			waitFor(t, func() bool {
+				stats := e.Status()
+				for id := range outputs {
+					out := stats.Targets[id]
+					if out.Retries < 2 || out.State != "RETRY_WAIT" {
+						return false
+					}
+				}
+				return true
+			})
+			for _, out := range e.Status().Targets {
+				totalRetries += out.Retries
+			}
+			e.Stop()
+			client.Close()
+			if e.Status().Input != "IDLE" {
+				t.Fatal("listener still active")
+			}
+		}) {
+			return
+		}
+		runtime.GC()
+		var memory runtime.MemStats
+		runtime.ReadMemStats(&memory)
+		maxHeap = max(maxHeap, memory.HeapAlloc)
+	}
+	waitFor(t, func() bool { return runtime.NumGoroutine() <= before+3 })
+	if maxHeap > 200<<20 {
+		t.Fatal("retained heap over budget")
+	}
+	t.Logf("cycles=%d retries=%d retained_heap_max_MiB=%.2f goroutines_before=%d after=%d", cycles, totalRetries, float64(maxHeap)/(1<<20), before, runtime.NumGoroutine())
+}
 
 // MULTISTREAM_SOAK=4h go test -run TestSoak -timeout 4h2m ./internal/media
 // A real-time FFmpeg publisher and a separate TCP connection for each receiver.
@@ -117,7 +185,10 @@ func TestSoak(t *testing.T) {
 	var lines string
 	for _, id := range []string{"youtube", "bilibili", "twitch"} {
 		out := endState.Targets[id]
-		lines += fmt.Sprintf(" %s=%d B/%d retries", id, out.BytesSent, out.Retries)
+		lines += fmt.Sprintf(" %s=%d B/%d retries/p95<=%dms", id, out.BytesSent, out.Retries, out.LatencyP95Ms)
+		if id != "bilibili" && out.LatencyP95Ms > 500 {
+			t.Fatalf("healthy destination %s exceeded media latency budget: %dms", id, out.LatencyP95Ms)
+		}
 	}
 	t.Logf("duration=%s throttle=60s source_avg=%.2f Mbps queue_sampled_max=%d B test_process_heap_sampled_max=%.1f MiB goroutines_before=%d after_stop=%d outputs%s",
 		duration, float64(bps)/float64(samples)/1e6, maxQueue, float64(heapMax)/(1<<20), routinesBefore, runtime.NumGoroutine(), lines)

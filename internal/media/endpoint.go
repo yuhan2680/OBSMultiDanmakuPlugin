@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 )
 
 var errEndpoint = errors.New("请输入该平台控制台提供的 RTMP(S) 推流地址和密钥")
@@ -17,6 +19,45 @@ var errPrivate = errors.New("推流目标必须解析到公网地址")
 func ValidateTarget(id, baseURL, key string) error {
 	_, err := targetURL(id, baseURL, key)
 	return err
+}
+
+// SplitIngest only operates on a freshly pasted value. A separately entered
+// key takes precedence over path guessing for providers with nested app paths.
+func SplitIngest(id, raw string, split bool) (base, key string, err error) {
+	raw = strings.TrimSpace(raw)
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", "", errEndpoint
+	}
+	path := u.EscapedPath()
+	idx := strings.LastIndex(path, "/")
+	tail := path[idx+1:]
+	decoded, _ := url.PathUnescape(tail)
+	template := id == "twitch" && decoded == "{stream_key}"
+	if template || split && idx > 0 && tail != "" {
+		if !template {
+			key = tail
+			if u.RawQuery != "" {
+				key += "?" + u.RawQuery
+				u.RawQuery = ""
+			}
+			u.ForceQuery = false
+		}
+		u.RawPath = path[:idx]
+		u.Path, err = url.PathUnescape(u.RawPath)
+		if err != nil {
+			return "", "", errEndpoint
+		}
+	}
+	base = u.String()
+	probe := key
+	if probe == "" {
+		probe = "validation"
+	}
+	if _, err = targetURL(id, base, probe); err != nil {
+		return "", "", err
+	}
+	return base, key, nil
 }
 
 func targetURL(id, base, key string) (*url.URL, error) {
@@ -52,7 +93,9 @@ func targetURL(id, base, key string) (*url.URL, error) {
 		}
 	case "generic":
 	default:
-		return nil, errEndpoint
+		if !config.IsCustomID(id) {
+			return nil, errEndpoint
+		}
 	}
 	if domain("localhost") {
 		return nil, errPrivate
@@ -100,8 +143,26 @@ func targetURL(id, base, key string) (*url.URL, error) {
 
 func publicIP(ip netip.Addr) bool {
 	ip = ip.Unmap()
-	return ip.IsGlobalUnicast() && !ip.IsPrivate() && !ip.IsLoopback() && !ip.IsLinkLocalUnicast()
+	if !ip.IsGlobalUnicast() || ip.IsPrivate() {
+		return false
+	}
+	for _, network := range nonPublic {
+		if network.Contains(ip) {
+			return false
+		}
+	}
+	return true
 }
+
+// IsGlobalUnicast also includes shared, reserved, documentation and transition
+// ranges. Restrict operator-supplied destinations to native public addresses.
+var nonPublic = func() []netip.Prefix {
+	var out []netip.Prefix
+	for _, s := range []string{"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4", "::/96", "64:ff9b::/96", "64:ff9b:1::/48", "100::/64", "2001::/32", "2001:db8::/32", "2002::/16"} {
+		out = append(out, netip.MustParsePrefix(s))
+	}
+	return out
+}()
 
 func dialPublic(ctx context.Context, network, address string) (net.Conn, error) {
 	host, port, err := net.SplitHostPort(address)

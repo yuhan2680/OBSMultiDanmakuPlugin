@@ -1,0 +1,44 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/media"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/youtube"
+)
+
+func (a *App) credentials(ctx context.Context, t config.Target, temporary bool) chat.Config {
+	return chat.Config{Room: t.Room, ClientID: t.ClientID, AppID: t.AppID, RESTFallback: t.RESTFallback, Mode: t.Mode, SendEnabled: t.SendEnabled, PublicAPIKey: t.PublicAPIKey, IngestAccess: t.IngestAccess, DirectReadApproved: t.DirectReadApproved, TokenMutex: a.tokens[t.ID],
+		Secret: func(n string) string { v, _ := a.store.Get(t.ID + "/" + n); return v },
+		Save: func(n, v string) error {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if n != "token" {
+				return errors.New("无效的凭据字段")
+			}
+			return a.store.Update(nil, map[string]string{t.ID + "/" + n: v}, temporary)
+		}}
+}
+func (a *App) Broadcasts(ctx context.Context) ([]youtube.Broadcast, error) {
+	a.op.Lock()
+	defer a.op.Unlock()
+	return youtube.Broadcasts(ctx, a.credentials(ctx, a.store.Settings().Get("youtube"), a.store.Temporary("youtube/token")))
+}
+
+func (a *App) adoptIngest(t config.Target, base, key string, sessionOnly bool) error {
+	if strings.TrimSpace(key) == "" {
+		return errors.New("平台没有返回可用推流密钥")
+	}
+	if err := media.ValidateTarget(t.ID, base, key); err != nil {
+		return err
+	}
+	if err := a.store.Update(nil, map[string]string{t.ID + "/ingestURL": base, t.ID + "/streamKey": key}, sessionOnly); err != nil {
+		return err
+	}
+	return a.applyTarget(t.ID, endpoint{base, key}, t.Enabled)
+}

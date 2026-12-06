@@ -252,6 +252,25 @@
     },
     {
       "type": "library",
+      "name": "github.com/godbus/dbus/v5",
+      "version": "v5.2.2",
+      "bom-ref": "github.com/godbus/dbus/v5@v5.2.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "go:module:h1",
+          "value": "h1:TUR3TgtSVDmjiXOgAAyaZbYmIeP3DPkld3jgKGV8mXQ="
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "github.com/google/s2a-go",
       "version": "v0.1.11",
       "bom-ref": "github.com/google/s2a-go@v0.1.11",
@@ -328,6 +347,30 @@
     },
     {
       "type": "library",
+      "name": "github.com/makiuchi-d/gozxing",
+      "version": "v0.1.1",
+      "bom-ref": "github.com/makiuchi-d/gozxing@v0.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        },
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "go:module:h1",
+          "value": "h1:xxqijhoedi+/lZlhINteGbywIrewVdVv2wl9r5O9S1I="
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "github.com/zalando/go-keyring",
       "version": "v0.2.8",
       "bom-ref": "github.com/zalando/go-keyring@v0.2.8",
@@ -348,8 +391,8 @@
     {
       "type": "library",
       "name": "go",
-      "version": "go1.27.4",
-      "bom-ref": "go@go1.27.4",
+      "version": "go1.26.11",
+      "bom-ref": "go@go1.26.11",
       "licenses": [
         {
           "license": {
@@ -589,6 +632,25 @@
         {
           "name": "go:module:h1",
           "value": "h1:YItdp/mQNGnsmrgpcdA5yQ3bnRxCfo/Tj/iByGW9GGo="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "golang.org/x/xerrors",
+      "version": "v0.0.0-20200804184101-5ec99f83aff1",
+      "bom-ref": "golang.org/x/xerrors@v0.0.0-20200804184101-5ec99f83aff1",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "go:module:h1",
+          "value": "h1:go1bK/D/BFZV2I8cIQd1NKEZ+0owSTG1fDTci4IqFcE="
         }
       ]
     },

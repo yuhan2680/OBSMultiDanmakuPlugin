@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"mime"
+	"net"
 	"net/http"
 	"slices"
 	"strings"
@@ -17,16 +18,50 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/app"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/desktop"
 )
 
-//go:embed assets/*.html assets/*.css assets/*.js assets/icon.* notices.txt sbom.json
+//go:embed assets/*.html assets/*.css assets/*.js assets/icon.* notices.txt privacy.md sbom.json
 var content embed.FS
+
+var staticFiles = map[string]string{
+	"/":                 "assets/index.html",
+	"/app.js":           "assets/app.js",
+	"/app.css":          "assets/app.css",
+	"/views.js":         "assets/views.js",
+	"/views.css":        "assets/views.css",
+	"/controls.js":      "assets/controls.js",
+	"/destinations.js":  "assets/destinations.js",
+	"/destinations.css": "assets/destinations.css",
+	"/emotes.js":        "assets/emotes.js",
+	"/i18n.js":          "assets/i18n.js",
+	"/locale-en.js":     "assets/locale-en.js",
+	"/locale-hant.js":   "assets/locale-hant.js",
+	"/theme.css":        "assets/theme.css",
+	"/icon.png":         "assets/icon.png",
+	"/privacy":          "privacy.md",
+	"/licenses":         "notices.txt",
+	"/sbom":             "sbom.json",
+}
+
+var contentTypes = map[string]string{
+	"html": "text/html; charset=utf-8",
+	"css":  "text/css; charset=utf-8",
+	"js":   "text/javascript; charset=utf-8",
+	"png":  "image/png",
+	"svg":  "image/svg+xml",
+	"md":   "text/plain; charset=utf-8",
+	"txt":  "text/plain; charset=utf-8",
+	"json": "application/json",
+}
 
 type Server struct {
 	app           *app.App
 	host          string
 	exit          func()
 	session, csrf string
+	cookieName    string
+	primary       bool
 	mu            sync.Mutex
 	ticket        string
 	expires       time.Time
@@ -34,7 +69,8 @@ type Server struct {
 }
 
 func New(a *app.App, host string, exit func()) *Server {
-	return &Server{app: a, host: host, exit: exit, session: config.Random(), csrf: config.Random(), streams: make(chan struct{}, 8)}
+	_, port, _ := net.SplitHostPort(host)
+	return &Server{app: a, host: host, exit: exit, primary: port == fmt.Sprint(config.UIPort), cookieName: "multistream_session_" + port, session: config.Random(), csrf: config.Random(), streams: make(chan struct{}, 8)}
 }
 func (s *Server) BrowserURL() string {
 	s.mu.Lock()
@@ -98,8 +134,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "GET" && !strings.HasPrefix(p, "/api/") {
-		files := map[string]string{"/": "assets/index.html", "/app.js": "assets/app.js", "/app.css": "assets/app.css", "/style.css": "assets/style.css", "/icon.png": "assets/icon.png", "/icon.svg": "assets/icon.svg", "/licenses": "notices.txt", "/sbom": "sbom.json"}
-		f, ok := files[p]
+		f, ok := staticFiles[p]
 		if !ok {
 			http.NotFound(w, r)
 			return
@@ -109,8 +144,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		ty := map[string]string{"html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8", "js": "text/javascript; charset=utf-8", "png": "image/png", "svg": "image/svg+xml", "txt": "text/plain; charset=utf-8", "json": "application/json"}
-		h.Set("Content-Type", ty[f[strings.LastIndex(f, ".")+1:]])
+		h.Set("Content-Type", contentTypes[f[strings.LastIndex(f, ".")+1:]])
 		w.Write(b)
 		return
 	}
@@ -131,16 +165,19 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(w, 401, "登录链接已使用或过期。请在程序窗口按回车重新打开控制台")
 			return
 		}
-		http.SetCookie(w, &http.Cookie{Name: "multistream_session", Value: s.session, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+		http.SetCookie(w, &http.Cookie{Name: s.cookieName, Value: s.session, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
 		jsonOut(w, 200, map[string]string{"csrf": s.csrf})
 		return
 	}
-	cookie, err := r.Cookie("multistream_session")
+	cookie, err := r.Cookie(s.cookieName)
 	if err != nil || !equal(cookie.Value, s.session) {
 		fail(w, 401, "请在程序窗口按回车打开已授权的控制台")
 		return
 	}
 	if r.Method == "GET" {
+		if s.emoteRead(w, p) {
+			return
+		}
 		switch p {
 		case "/api/status":
 			jsonOut(w, 200, s.status())
@@ -148,6 +185,23 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			jsonOut(w, 200, s.app.Form())
 		case "/api/events":
 			s.events(w, r)
+		case "/api/overlay":
+			jsonOut(w, 200, s.app.Overlay.Status())
+		case "/api/profiles":
+			jsonOut(w, 200, s.app.Profiles())
+		case "/api/desktop/startup":
+			if !s.primary {
+				jsonOut(w, 200, map[string]bool{"supported": false})
+				return
+			}
+			on, err := desktop.StartupEnabled()
+			jsonOut(w, 200, map[string]bool{"supported": err == nil, "enabled": on})
+		case "/api/profiles/export":
+			w.Header().Set("Content-Disposition", `attachment; filename="multistream-profile.json"`)
+			jsonOut(w, 200, s.app.ExportSettings())
+		case "/api/diagnostics":
+			w.Header().Set("Content-Disposition", `attachment; filename="multistream-diagnostics.json"`)
+			jsonOut(w, 200, s.app.Diagnostics())
 		default:
 			http.NotFound(w, r)
 		}
@@ -155,6 +209,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if !equal(r.Header.Get("X-CSRF-Token"), s.csrf) {
 		fail(w, 403, "操作校验失败，请刷新控制台")
+		return
+	}
+	if s.emoteCommand(w, r, p) || s.operatorCommand(w, r, p) || s.profileCommand(w, r, p) || s.destinationCommand(w, r, p) || s.sourceCommand(w, r, p) {
 		return
 	}
 	if p == "/api/config" && r.Method == "PUT" {
@@ -260,7 +317,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		case e, ok := <-events:
-			if !ok || send("chat", e) != nil {
+			if !ok || (e.MixSession != "" && e.MixSession != s.app.Events.MixSession()) || send("chat", e) != nil {
 				return
 			}
 		case <-t.C:

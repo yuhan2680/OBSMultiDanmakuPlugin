@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -32,11 +33,77 @@ type message struct {
 			Broadcaster string `json:"broadcaster_user_id"`
 			Chatter     string `json:"chatter_user_id"`
 			Name        string `json:"chatter_user_name"`
-			Message     struct {
-				Text string `json:"text"`
+			TargetName  string `json:"target_user_name"`
+			TargetID    string `json:"target_user_id"`
+			Notice      string `json:"notice_type"`
+			System      string `json:"system_message"`
+			Cheer       *struct {
+				Bits int64 `json:"bits"`
+			} `json:"cheer"`
+			Reply *struct {
+				Parent string `json:"parent_message_id"`
+			} `json:"reply"`
+			Badges []struct {
+				Set string `json:"set_id"`
+				ID  string `json:"id"`
+			} `json:"badges"`
+			Message struct {
+				Text      string `json:"text"`
+				Fragments []struct {
+					Text  string `json:"text"`
+					Emote *struct {
+						ID string `json:"id"`
+					} `json:"emote"`
+				} `json:"fragments"`
 			} `json:"message"`
 		} `json:"event"`
 	} `json:"payload"`
+}
+
+func (m message) event(owner user) (chat.Event, bool) {
+	ev := m.Payload.Event
+	if ev.Broadcaster != owner.ID || ev.ID == "" || len(ev.ID) > 512 || m.Metadata.ID == "" || len(m.Metadata.ID) > 512 {
+		return chat.Event{}, false
+	}
+	e := chat.Event{Platform: "twitch", RoomID: owner.Login, EventID: ev.ID, AuthorID: ev.Chatter, AuthorName: ev.Name, Text: ev.Message.Text, PublishedAt: m.Metadata.Timestamp}
+	switch m.Metadata.SubscriptionType {
+	case "channel.chat.message":
+		e.Kind = "text"
+		if ev.Cheer != nil && ev.Cheer.Bits > 0 {
+			e.Kind, e.SourceUnits = "cheer", strconv.FormatInt(ev.Cheer.Bits, 10)+" Bits"
+		}
+		if ev.Reply != nil {
+			e.RelatedID = ev.Reply.Parent
+		}
+	case "channel.chat.notification":
+		switch strings.TrimPrefix(ev.Notice, "shared_chat_") {
+		case "sub", "resub", "sub_gift", "community_sub_gift", "gift_paid_upgrade", "prime_paid_upgrade", "pay_it_forward":
+			e.Kind = "subscription"
+		case "raid", "unraid":
+			e.Kind = "raid"
+		default:
+			e.Kind = "notice"
+		}
+		e.Text = strings.TrimSpace(ev.System + " " + ev.Message.Text)
+	case "channel.chat.message_delete":
+		e.EventID, e.Kind, e.RelatedID = "delete:"+m.Metadata.ID, "deletion", ev.ID
+		e.AuthorID, e.AuthorName, e.Text = ev.TargetID, ev.TargetName, "消息已撤回"
+	default:
+		return chat.Event{}, false
+	}
+	var badges, emotes []string
+	for _, b := range ev.Badges {
+		if b.Set != "" && b.ID != "" {
+			badges = append(badges, b.Set+"/"+b.ID)
+		}
+	}
+	for _, f := range ev.Message.Fragments {
+		if f.Emote != nil && f.Emote.ID != "" {
+			emotes = append(emotes, f.Text+" ("+f.Emote.ID+")")
+		}
+	}
+	e.Badges, e.Emotes = strings.Join(badges, ", "), strings.Join(emotes, ", ")
+	return e, e.Text != ""
 }
 
 func read(ctx context.Context, conn *websocket.Conn, timeout time.Duration) (message, error) {
@@ -132,15 +199,18 @@ func events(ctx context.Context, first socket, owner user, migrate func(context.
 	seen := make(map[string]bool)
 	pos := 0
 	deliver := func(m message) {
-		ev := m.Payload.Event
-		if m.Metadata.SubscriptionType != "channel.chat.message" || ev.Broadcaster != owner.ID || ev.ID == "" || len(ev.ID) > 512 || m.Metadata.ID == "" || len(m.Metadata.ID) > 512 || ev.Message.Text == "" || seen[m.Metadata.ID] {
+		if seen[m.Metadata.ID] {
+			return
+		}
+		e, ok := m.event(owner)
+		if !ok {
 			return
 		}
 		delete(seen, ring[pos])
 		ring[pos] = m.Metadata.ID
 		pos = (pos + 1) % len(ring)
 		seen[m.Metadata.ID] = true
-		emit(chat.Event{Platform: "twitch", RoomID: owner.Login, EventID: ev.ID, Kind: "text", AuthorID: ev.Chatter, AuthorName: ev.Name, Text: ev.Message.Text, PublishedAt: m.Metadata.Timestamp, ReceivedAt: time.Now().UTC()})
+		emit(e)
 	}
 	for {
 		select {
@@ -199,10 +269,13 @@ func events(ctx context.Context, first socket, owner user, migrate func(context.
 	}
 }
 
+func newAPI(ctx context.Context, c chat.Config) api {
+	return api{clientID: c.ClientID, source: &oauth.Source{Ctx: ctx, Settings: c, Config: config(c)}, helix: "https://api.twitch.tv/helix", validateURL: idAPI + "/validate"}
+}
 func Run(ctx context.Context, c chat.Config, emit func(chat.Event), state func(string, string)) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	api := api{clientID: c.ClientID, source: &oauth.Source{Ctx: ctx, Settings: c, Config: config(c)}, helix: "https://api.twitch.tv/helix", validateURL: idAPI + "/validate"}
+	api := newAPI(ctx, c)
 	owner, err := api.owner(ctx, c.Room)
 	if err != nil {
 		return err

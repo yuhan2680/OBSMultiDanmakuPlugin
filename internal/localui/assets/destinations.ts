@@ -1,0 +1,356 @@
+namespace Destinations {
+  type TargetInfo = {
+    id: string;
+    label: string;
+    enabled: boolean;
+    hasURL: boolean;
+    hasKey: boolean;
+  };
+  type Health = Output & {
+    queueBytes?: number;
+    queueResets?: number;
+    latencyP95Ms?: number;
+    lastRetries?: string[];
+  };
+  type Chart = {
+    canvas: HTMLCanvasElement;
+    detail: HTMLElement;
+    legend: HTMLElement;
+    samples: number[];
+    stamp: number;
+    last?: Health;
+    alerted: number;
+  };
+  let targets: TargetInfo[] = [],
+    latest: Partial<Record<string, Health>> = {};
+  let listing: HTMLElement,
+    charts: HTMLElement,
+    panel: HTMLDetailsElement,
+    alerts: HTMLInputElement;
+  let editor: HTMLDialogElement,
+    section: HTMLElement,
+    audio: AudioContext | undefined;
+  const history = new Map<string, Chart>();
+
+  export function bindPaste(
+    id: string,
+    url: HTMLInputElement,
+    key: HTMLInputElement,
+  ) {
+    url.addEventListener("paste", async (event) => {
+      const raw = event.clipboardData?.getData("text").trim();
+      if (!raw || !/^rtmps?:\/\//i.test(raw)) return;
+      event.preventDefault();
+      url.value = raw;
+      const previous = key.value;
+      try {
+        const data = await http<{ base: string; key: string }>(
+          "/api/destinations/split",
+          "POST",
+          { id, url: raw },
+        );
+        if (!url.isConnected || url.value !== raw || key.value !== previous)
+          return;
+        url.value = data.base;
+        if (data.key) key.value = data.key;
+      } catch (err) {
+        problem(err);
+      }
+    });
+  }
+  function textbox(root: HTMLElement, title: string, password = false) {
+    const wrap = node("label", "field", title),
+      input = node("input");
+    input.type = password ? "password" : "text";
+    input.autocomplete = password ? "new-password" : "off";
+    input.maxLength = password ? 8192 : 100;
+    wrap.append(input);
+    root.append(wrap);
+    return input;
+  }
+  function choice(root: HTMLElement, title: string, checked = false) {
+    const wrap = node("label", "check"),
+      input = node("input");
+    input.type = "checkbox";
+    input.checked = checked;
+    wrap.append(input, document.createTextNode(title));
+    root.append(wrap);
+    return input;
+  }
+  function edit(t?: TargetInfo) {
+    const form = node("form", "custom-form"),
+      title = node(
+        "h2",
+        "",
+        "" + (t ? I18n.t("编辑推流目标") : I18n.t("添加推流目标")),
+      );
+    const name = textbox(form, I18n.t("目标名称"));
+    name.value = t?.label ?? "";
+    name.required = true;
+    const url = textbox(form, I18n.t("公网 RTMP(S) 地址或完整推流 URL"), true),
+      key = textbox(form, I18n.t("推流密钥"), true);
+    url.placeholder = t?.hasURL ? I18n.t("已保存 · 留空保留原值") : "rtmps://…";
+    key.placeholder = t?.hasKey
+      ? I18n.t("已保存 · 留空保留原值")
+      : I18n.t("单独填写或从完整 URL 提取");
+    bindPaste(t?.id ?? "generic", url, key);
+    const enable = choice(form, I18n.t("启用此目标"), t?.enabled),
+      temporary = choice(form, I18n.t("新凭据仅用于本次运行"));
+    const message = node("p", "error");
+    message.setAttribute("role", "alert");
+    const save = node("button", "save", I18n.t("保存"));
+    save.type = "submit";
+    const close = node("button", "", I18n.t("取消"));
+    close.type = "button";
+    close.onclick = () => editor.close();
+    const bar = node("div", "setting-actions");
+    bar.append(save, close);
+    form.append(message, bar);
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      save.disabled = true;
+      try {
+        await http("/api/destinations/save", "POST", {
+          id: t?.id ?? "",
+          label: name.value.trim(),
+          url: url.value,
+          key: key.value,
+          enabled: enable.checked,
+          sessionOnly: temporary.checked,
+        });
+        editor.close();
+        await reload();
+        await refresh();
+      } catch (err) {
+        message.textContent =
+          err instanceof Error ? err.message : I18n.t("保存失败");
+      } finally {
+        save.disabled = false;
+      }
+    };
+    editor.replaceChildren(title, form);
+    editor.showModal();
+  }
+  function enumerate() {
+    listing.replaceChildren();
+    for (const t of targets) {
+      const row = node("div", "custom-row"),
+        title = node("strong", "", t.label);
+      const state = node("span", "");
+      state.dataset.customState = t.id;
+      row.append(
+        title,
+        state,
+        button(t.enabled ? I18n.t("停用") : I18n.t("启用"), async () => {
+          await http("/api/destinations/save", "POST", {
+            id: t.id,
+            label: t.label,
+            enabled: !t.enabled,
+          });
+          await reload();
+        }),
+        button(I18n.t("设置"), async () => edit(t)),
+        button(I18n.t("删除"), async () => {
+          if (!confirm(I18n.t("删除此推流目标及其凭据？"))) return;
+          await http("/api/destinations/" + t.id, "DELETE", {});
+          await reload();
+        }),
+      );
+      listing.append(row);
+    }
+  }
+  function addChart(id: string, label: string) {
+    const article = node("article", "health-card"),
+      legend = node("h4", "", label);
+    const canvas = node("canvas", "bitrate-chart");
+    canvas.width = 420;
+    canvas.height = 48;
+    canvas.setAttribute("aria-label", label + I18n.t("最近输出码率"));
+    const detail = node("p", "help");
+    article.append(
+      legend,
+      canvas,
+      detail,
+      button(I18n.t("检查接入点"), async () => {
+        const r = await http<{ elapsedMs: number; tls: boolean }>(
+          "/api/destinations/" + id + "/probe",
+          "POST",
+          {},
+        );
+        notify(
+          label +
+            " · " +
+            (r.tls ? "RTMPS" : "RTMP") +
+            I18n.t(" 握手成功，耗时 ") +
+            r.elapsedMs +
+            " ms。",
+          true,
+        );
+      }),
+    );
+    charts.append(article);
+    const c = { canvas, legend, detail, samples: [], stamp: 0, alerted: 0 };
+    history.set(id, c);
+    return c;
+  }
+  function syncCharts() {
+    const list = [
+      ...platforms.map((id) => ({ id, label: names[id] })),
+      ...targets,
+    ];
+    for (const [id, c] of history) {
+      if (!list.some((t) => t.id === id)) {
+        c.canvas.parentElement?.remove();
+        history.delete(id);
+      }
+    }
+    for (const t of list) {
+      const c = history.get(t.id) ?? addChart(t.id, t.label);
+      c.legend.textContent = t.label;
+    }
+  }
+  async function reload() {
+    targets = await http<TargetInfo[]>("/api/destinations");
+    enumerate();
+    syncCharts();
+    status(latest);
+  }
+  function trace(chart: Chart) {
+    const c = chart.canvas.getContext("2d");
+    if (!c) return;
+    const w = chart.canvas.width,
+      h = chart.canvas.height,
+      peak = Math.max(1, ...chart.samples);
+    c.clearRect(0, 0, w, h);
+    c.beginPath();
+    c.lineWidth = 2;
+    c.strokeStyle = "#33998d";
+    for (let i = 0; i < chart.samples.length; i++) {
+      const x = ((120 - chart.samples.length + i) * w) / 119,
+        y = h - 2 - ((h - 4) * chart.samples[i]) / peak;
+      if (i === 0) c.moveTo(x, y);
+      else c.lineTo(x, y);
+    }
+    c.stroke();
+    chart.canvas.title = I18n.t("近两分钟峰值 ") + bitrate(peak);
+  }
+  function alertOperator(label: string) {
+    notify(label + I18n.t(" 推流中断或队列积压，请检查输出状态。"));
+    if ("Notification" in window && Notification.permission === "granted") {
+      try {
+        new Notification(label + I18n.t(" 推流告警"), {
+          body: I18n.t("请在本机直播台查看连接与队列状态。"),
+          tag: "multistream-" + label,
+        });
+      } catch {
+        /* Browser may suppress desktop notifications. */
+      }
+    }
+    if (audio?.state === "running") {
+      const tone = audio.createOscillator(),
+        gain = audio.createGain();
+      gain.gain.value = 0.08;
+      tone.frequency.value = 660;
+      tone.connect(gain);
+      gain.connect(audio.destination);
+      tone.start();
+      tone.stop(audio.currentTime + 0.12);
+    }
+  }
+  export function status(outputs: Partial<Record<string, Health>>) {
+    latest = outputs;
+    if (!listing) return;
+    for (const badge of listing.querySelectorAll<HTMLElement>(
+      "[data-custom-state]",
+    )) {
+      const s = outputs[badge.dataset.customState!];
+      badge.textContent = [
+        stateLabels[s?.state ?? "DISABLED"] ?? s?.state,
+        bitrate(s?.bitrate),
+        s?.plainRTMP ? I18n.t("明文 RTMP") : "",
+        I18n.t(s?.error ?? ""),
+      ]
+        .filter(Boolean)
+        .join(" · ");
+    }
+    const now = Date.now(),
+      sec = Math.floor(now / 1000);
+    for (const [id, c] of history) {
+      const s = outputs[id];
+      if (!s) continue;
+      if (c.stamp !== sec) {
+        c.stamp = sec;
+        c.samples.push(s.bitrate ?? 0);
+        if (c.samples.length > 120) c.samples.shift();
+        if (panel.open) trace(c);
+      }
+      const last = s.lastRetries?.length;
+      c.detail.textContent =
+        bitrate(s.bitrate) +
+        I18n.t(" · 队列 ") +
+        bytes(s.queueBytes ?? 0) +
+        I18n.t(" · 积压重置 ") +
+        (s.queueResets ?? 0) +
+        I18n.t(" 次 · 写出 P95 ≤ ") +
+        (s.latencyP95Ms ?? 0) +
+        " ms" +
+        (last
+          ? I18n.t(" · 近期重试 ") +
+            s
+              .lastRetries!.map((v) => new Date(v).toLocaleTimeString())
+              .join("、")
+          : "");
+      if (alerts.checked && c.last && now - c.alerted > 30000) {
+        const disconnected =
+          s.state !== c.last.state &&
+          (s.state === "RETRY_WAIT" || s.state === "ACTION_REQUIRED");
+        if (disconnected || (s.queueResets ?? 0) > (c.last.queueResets ?? 0)) {
+          alertOperator(c.legend.textContent ?? id);
+          c.alerted = now;
+        }
+      }
+      c.last = s;
+    }
+  }
+  export function enabledCount() {
+    return targets.filter((t) => t.enabled).length;
+  }
+  export async function init() {
+    section = document.querySelector<HTMLElement>(".destinations")!;
+    if (!section || listing) return;
+    listing = node("div", "custom-destinations");
+    const add = button(I18n.t("添加自定义目标"), async () => edit());
+    panel = node("details", "media-health");
+    panel.append(node("summary", "", I18n.t("推流健康与接入点检查")));
+    alerts = choice(
+      panel,
+      I18n.t("推流异常时播放提示音并使用已授权的桌面通知"),
+    );
+    alerts.onchange = async () => {
+      if (!alerts.checked) return;
+      try {
+        audio ??= new AudioContext();
+        await audio.resume();
+      } catch {
+        /* Text alerts remain available. */
+      }
+      if ("Notification" in window && Notification.permission === "default") {
+        try {
+          await Notification.requestPermission();
+        } catch {
+          /* OS notifications optional. */
+        }
+      }
+    };
+    charts = node("div", "health-grid");
+    panel.append(charts);
+    panel.ontoggle = () => {
+      if (panel.open) for (const c of history.values()) trace(c);
+    };
+    editor = node("dialog", "destination-editor");
+    editor.setAttribute("aria-label", I18n.t("推流目标设置"));
+    editor.onclose = () => editor.replaceChildren();
+    section.append(listing, add, panel, editor);
+    await reload();
+  }
+}

@@ -1,0 +1,37 @@
+# Windows 私有弹幕悬浮窗
+
+在本机控制台中选择平台并打开原生悬浮窗。YouTube、哔哩哔哩、Twitch 各有独立窗口。在「桌面悬浮窗」中可一键将哔哩哔哩和 Twitch 合并或拆分，各自的位置会保留。消息按本机接收顺序排列，每条保留平台标签，并优先显示平台提供的时间。清空平台聊天会同步更新相关窗口。普通发行版将 YouTube 单列。具有经审核的许可、匹配的 OAuth 客户端和已核实频道时，也可打开对应的私有 YouTube 混合分组。该类窗口强制排除采集，并在当前会话授权变更时关闭。
+
+## 游戏中使用
+
+- 打开后窗口处于锁定穿透状态。按 **Ctrl+Alt+F8** 可在可编辑和穿透之间切换所有已打开的窗口。若快捷键已被占用，可在控制台切换编辑模式。
+- 编辑时拖动标题行移动窗口，拖动边缘或四角调整大小，鼠标滚轮翻阅最近消息。基础主题保留 320 条，可单独选择显示器、主题、整体透明度与字号。
+- 从聊天分组打开悬浮窗会使用当前聊天视图样式。在悬浮窗设置中也可勾选「应用当前聊天视图样式」。颜色、字重、行距、边框、圆角、阴影、描边以及房间与时间显示选项一起生效。将背景不透明度设为 0 可保留文字并透出游戏画面。更改聊天视图样式后，点击「应用设置」更新该窗口。
+- 高级样式支持列表与飞屏。列表可调整对齐、淡出时间和保留上限（最多 1500 条）；飞屏按照实测文字宽度分配轨道，使用速度、行数与显示区域设置。轨道拥堵时间超过两秒时跳过该条动画，仍可在列表中查看。编辑模式向上滚动即可阅读历史。
+- 移动和调整后的大小按显示器和逻辑像素保存在用户设置目录下的 `overlay-geometry.json`。显示器断开后，再次打开窗口会选用可用显示器，并将窗口放回工作区内。该文件只包含设备名和窗口几何参数。
+- 便携版使用 Win32 TopMost，适合窗口化和无边框全屏游戏。独占全屏程序、其他置顶窗口及系统安全桌面的实际显示顺序取决于 Windows 和游戏。建议在所用游戏的无边框模式中验证。[Windows 窗口层级](https://learn.microsoft.com/en-us/windows/win32/winmsg/window-features)
+
+## 录制与隐私
+
+默认在显示内容前向系统请求排除采集并读回确认。需要 Windows 10 2004（内部版本 19041）或更高版本的合成桌面；无法确认时会关闭该窗口。系统 API 能约束支持它的采集路径，其效果与具体录屏软件和采集方式有关。开播前请在 OBS 对实际使用的显示器、窗口和游戏采集源分别录制一小段并回看。[Microsoft 显示关联 API](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowdisplayaffinity)
+
+Windows 11 Build 26300 与 OBS Studio 33.0.3 的独立桌面测试中，仅设置显示关联的普通 GDI 窗口在 OBS BitBlt 窗口采集里仍有内容。私有模式因此将文字绘制到独立的逐像素透明合成表面。实测 OBS 对照图中，允许采集时读到 10,240 个蓝色像素，切为私有表面后新显示的绿色像素为 0，恢复允许采集后读到 10,240 个绿色像素。采集器可能保留最后一个允许采集的画面。相同环境下，Windows Graphics Capture 无法在非输入桌面捕获对照窗口；该路径、显示器和游戏采集仍需在实际开播环境验证。
+
+选择允许采集后，录屏或直播可能包含该窗口中的用户名、消息和其他平台活动。请在确认直播内容和平台联播要求后使用。
+
+## 实现选型
+
+| 候选 | 评估 |
+| --- | --- |
+| Transparent Twitch Chat Overlay | GPL-3.0，提供窗口化游戏场景的透明 WPF 主播窗口。参考交互方式；集成整个应用需要额外的 .NET/WPF 应用栈。[项目与许可证](https://github.com/baffler/Transparent-Twitch-Chat-Overlay) |
+| StreamChatOverlay | MIT，使用 .NET 9/WPF 及自己的 Twitch/Kick 聊天连接。项目已有 Go 接收适配器。这里直接复用进程内聊天缓冲，避免重复平台登录与连接。[项目与许可证](https://github.com/uruskan/StreamChatOverlay) |
+| WebView2 合成窗口 | 可复用网页渲染，但需要管理本机 WebView2 Runtime 或随产品分发运行时。当前原生文字窗口使用系统 User32/GDI，继续支持 Go 单文件分发。[WebView2 分发说明](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution) |
+| UIAccess | Windows 将其用于辅助技术并施加签名、可信安装位置与部署策略要求。当前便携构建采用普通用户权限。若未来分发签名辅助功能版本，需要独立产品需求、受信任签名与受保护安装位置，并在真实 Windows 环境复核。[Microsoft 辅助技术安全模型](https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-securityoverview) |
+
+原生绘制通过 GDI 生成预乘透明度位图，再由 Windows 合成到单个窗口。窗口显示之前会读回排除采集标志。测试覆盖 PrintWindow 排除对照、透明像素、文字像素、双轨飞屏、分组布局恢复与点击穿透。不同 OBS 采集后端、独占全屏及不同 DPI 的物理多屏仍需现场验收。[Windows 分层窗口合成 API](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-updatelayeredwindow)
+
+```powershell
+go test -v -count=1 -run TestIsolatedCapturePixels ./internal/overlay
+$env:MULTISTREAM_TEST_OBS = 'C:\Program Files\obs-studio\bin\64bit\obs64.exe'
+go test -tags obscheck -v -count=1 -run TestStudioWindowCapture -timeout 3m ./scripts/obscheck
+```

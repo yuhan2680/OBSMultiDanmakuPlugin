@@ -81,7 +81,14 @@ func (s session) run(ctx context.Context, room string, emit func(chat.Event), st
 			}
 		}
 	}()
-	ws, err := s.dial(active, p.WebSocket.Links)
+	return s.receive(active, p.WebSocket.Links, []byte(p.WebSocket.Auth), func(body []byte) error { return handleEvent(body, p.Game.ID, actualRoom, emit) }, state)
+}
+
+func (s session) receive(ctx context.Context, links []string, auth []byte, event func([]byte) error, state func(string, string)) error {
+	active, cancel := context.WithCancelCause(ctx)
+	var workers sync.WaitGroup
+	defer func() { cancel(nil); workers.Wait() }()
+	ws, err := s.dial(active, links)
 	if err != nil {
 		if cause := context.Cause(active); cause != nil {
 			return cause
@@ -90,7 +97,7 @@ func (s session) run(ctx context.Context, room string, emit func(chat.Event), st
 	}
 	defer ws.CloseNow()
 	ws.SetReadLimit(maxWire)
-	if err = writePacket(active, ws, opAuth, []byte(p.WebSocket.Auth)); err != nil {
+	if err = writePacket(active, ws, opAuth, auth); err != nil {
 		return err
 	}
 	authenticated := false
@@ -143,7 +150,7 @@ func (s session) run(ctx context.Context, room string, emit func(chat.Event), st
 				if !authenticated {
 					return errFrame
 				}
-				return handleEvent(body, p.Game.ID, actualRoom, emit)
+				return event(body)
 			}
 			return nil
 		})
@@ -215,40 +222,108 @@ func (s session) dial(ctx context.Context, links []string) (*websocket.Conn, err
 }
 
 func handleEvent(body []byte, gameID, room string, emit func(chat.Event)) error {
-	var msg struct {
-		Cmd  string `json:"cmd"`
-		Data struct {
-			GameID string `json:"game_id"`
-			Room   int64  `json:"room_id"`
-			User   string `json:"uname"`
-			OpenID string `json:"open_id"`
-			Text   string `json:"msg"`
-			ID     string `json:"msg_id"`
-			Time   int64  `json:"timestamp"`
-		} `json:"data"`
+	var envelope struct {
+		Cmd  string
+		Data json.RawMessage
 	}
-	if json.Unmarshal(body, &msg) != nil {
+	if json.Unmarshal(body, &envelope) != nil {
 		return errFrame
 	}
-	d := msg.Data
+	switch envelope.Cmd {
+	case "LIVE_OPEN_PLATFORM_DM", "LIVE_OPEN_PLATFORM_SEND_GIFT", "LIVE_OPEN_PLATFORM_SUPER_CHAT", "LIVE_OPEN_PLATFORM_SUPER_CHAT_DEL",
+		"LIVE_OPEN_PLATFORM_GUARD", "LIVE_OPEN_PLATFORM_LIVE_START", "LIVE_OPEN_PLATFORM_LIVE_END", "LIVE_OPEN_PLATFORM_INTERACTION_END":
+	default:
+		return nil
+	}
+	var d struct {
+		GameID     string `json:"game_id"`
+		Room       int64  `json:"room_id"`
+		User       string `json:"uname"`
+		OpenID     string `json:"open_id"`
+		Text       string `json:"msg"`
+		ID         string `json:"msg_id"`
+		Time       int64  `json:"timestamp"`
+		Gift       string `json:"gift_name"`
+		Num        int64  `json:"gift_num"`
+		Price      int64
+		Paid       bool
+		Message    string
+		MessageID  int64   `json:"message_id"`
+		MessageIDs []int64 `json:"message_ids"`
+		RMB        int64
+		Guard      int    `json:"guard_level"`
+		Count      int64  `json:"guard_num"`
+		Unit       string `json:"guard_unit"`
+		UserInfo   struct {
+			Name   string `json:"uname"`
+			OpenID string `json:"open_id"`
+		} `json:"user_info"`
+	}
+	if json.Unmarshal(envelope.Data, &d) != nil {
+		return errFrame
+	}
 	if d.Room != 0 && strconv.FormatInt(d.Room, 10) != room {
 		return nil
 	}
-	switch msg.Cmd {
+	e := chat.Event{Platform: "bilibili", RoomID: room, EventID: d.ID, AuthorID: d.OpenID, AuthorName: d.User, ReceivedAt: time.Now().UTC()}
+	switch envelope.Cmd {
 	case "LIVE_OPEN_PLATFORM_INTERACTION_END":
 		if d.GameID == gameID {
 			return fmt.Errorf("%w：哔哩哔哩已结束本次互动场次", chat.ErrEnded)
 		}
+		return nil
 	case "LIVE_OPEN_PLATFORM_LIVE_END":
 		return fmt.Errorf("%w：哔哩哔哩直播已结束", chat.ErrEnded)
+	case "LIVE_OPEN_PLATFORM_LIVE_START":
+		e.Kind = "stream_start"
+		e.Text = "直播已开始"
 	case "LIVE_OPEN_PLATFORM_DM":
-		if d.Text == "" {
+		e.Kind = "message"
+		e.Text = d.Text
+	case "LIVE_OPEN_PLATFORM_SEND_GIFT":
+		if d.Gift == "" || d.Num <= 0 {
 			return nil
 		}
-		e := chat.Event{Platform: "bilibili", Kind: "message", RoomID: room, EventID: d.ID, AuthorID: d.OpenID, AuthorName: d.User, Text: d.Text, ReceivedAt: time.Now().UTC()}
-		if d.Time > 0 && d.Time <= 253402300799 {
-			e.PublishedAt = time.Unix(d.Time, 0).UTC()
+		e.Kind = "gift"
+		e.Text = d.Gift + " ×" + strconv.FormatInt(d.Num, 10)
+		if d.Paid && d.Price > 0 {
+			e.SourceUnits = strconv.FormatInt(d.Price, 10) + " 金瓜子/个"
 		}
+	case "LIVE_OPEN_PLATFORM_SUPER_CHAT":
+		e.Kind = "super_chat"
+		e.Text = d.Message
+		if d.MessageID > 0 {
+			e.EventID = "sc:" + strconv.FormatInt(d.MessageID, 10)
+		}
+		if d.RMB > 0 {
+			e.Amount = &chat.Money{Decimal: strconv.FormatInt(d.RMB, 10), Currency: "CNY"}
+		}
+	case "LIVE_OPEN_PLATFORM_GUARD":
+		e.Kind = "membership"
+		e.Text = guardName(d.Guard)
+		e.AuthorID, e.AuthorName = d.UserInfo.OpenID, d.UserInfo.Name
+		if d.Count > 0 {
+			e.SourceUnits = strconv.FormatInt(d.Count, 10) + " " + d.Unit
+		}
+	case "LIVE_OPEN_PLATFORM_SUPER_CHAT_DEL":
+		for _, id := range d.MessageIDs[:min(256, len(d.MessageIDs))] {
+			if id <= 0 {
+				continue
+			}
+			e.Kind = "deletion"
+			e.Text = "醒目留言已撤回"
+			e.RelatedID = "sc:" + strconv.FormatInt(id, 10)
+			if d.ID != "" {
+				e.EventID = d.ID + ":" + strconv.FormatInt(id, 10)
+			}
+			emit(e)
+		}
+		return nil
+	}
+	if d.Time > 0 && d.Time <= 253402300799 {
+		e.PublishedAt = time.Unix(d.Time, 0).UTC()
+	}
+	if e.Text != "" {
 		emit(e)
 	}
 	return nil

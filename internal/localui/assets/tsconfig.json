@@ -7,5 +7,14 @@
     "removeComments": false,
     "newLine": "lf"
   },
-  "files": ["app.ts"]
+  "files": [
+    "locale-en.ts",
+    "locale-hant.ts",
+    "i18n.ts",
+    "emotes.ts",
+    "app.ts",
+    "views.ts",
+    "controls.ts",
+    "destinations.ts"
+  ]
 }

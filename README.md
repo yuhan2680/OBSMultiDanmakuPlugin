@@ -1,10 +1,12 @@
 # OBS 多平台直播台
 
-将 OBS 的一路 H.264 / AAC-LC 推流转发到 YouTube Live、哔哩哔哩直播和 Twitch，在本机浏览器中分栏查看自己频道的聊天与弹幕。程序运行在 Windows x64，双击即可使用。OBS 通过「自定义」直播服务连接，无需安装 OBS DLL。
+将 OBS 的一路 H.264 / AAC-LC 转发到 YouTube Live、哔哩哔哩直播、Twitch 和自定义 RTMP(S) 目标。主播可以在浏览器、OBS Dock 或 Windows 桌面悬浮窗查看聊天。Windows、macOS 和 Linux 有各自的单文件构建，OBS 通过自定义直播服务接入。
 
 **当前为可测试的预览版。** 本机协议对端、浏览器与编码器的验证结果，以及仍需主播账号完成的实播项目，见[验收记录](docs/acceptance.md)。
 
 ## 下载与接入 OBS
+
+仓库有已发布版本时可直接下载成品。需要本轮源码对应的版本时，使用下方构建命令。
 
 1. 前往 [GitHub Releases](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/releases/latest) 下载对应平台的可执行文件（Windows x64 请下载 `multistream-windows-amd64.exe`）。发布文件为未签名程序，可用 PowerShell 命令 `Get-FileHash .\multistream-windows-amd64.exe -Algorithm SHA256`（Linux / macOS 可使用 `sha256sum` 或 `shasum -a 256`）与同版本 Release 页面提供的 `SHA256SUMS` 或对应 `.release.json` 描述子核对。
 2. 双击程序，在自动打开的「多平台直播台」选择 **OBS 接入设置**。生成本机推流密钥并复制。如果默认端口 1935 已占用，可先在这里修改并保存。
@@ -12,20 +14,34 @@
 4. 在各平台创作中心准备直播，打开直播台里对应的「设置」，输入平台推流地址与密钥并勾选启用。点击 **启动转推**，然后在 OBS 点击 **开始直播**。直播台显示「正在推流」后，请在各平台预览并按需手动开播。
 5. 在各平台设置中配置自己的频道和聊天授权，然后在对应聊天栏点击连接。每个平台可单独启停推流和聊天。各平台需要填写的字段见[平台接入指南](docs/platforms.md)。
 
+已有 OBS WebSocket v5 的用户可打开 **直播工具 → OBS 联动**，绑定本机 OBS，检查编码，一键写入推流地址和密钥。使用联动前先生成一次本机密钥。Dock 首次打开时粘贴一次性配对链接。[OBS 接入与备份](docs/obs.md)
+
 三路转推会实际占用三份上行带宽。例如 OBS 输入为 6 Mbps 时，三个目标合计约需 18 Mbps，再预留约 30% 的余量，建议有约 24 Mbps 的稳定上行。
 
 ## 运行与凭据
 
-- 关闭浏览器标签页后，程序继续转推。可在程序窗口按回车重新打开控制台。使用页面右上角「退出应用」或在程序窗口按 Ctrl+C 结束会话。
-- 本机控制台使用 `127.0.0.1:17863`，推流监听也只绑定 IPv4 回环地址。程序每次启动时均需手动开启转推。默认浏览器无法启动时，程序窗口会显示两分钟内有效的一次性链接。
-- 设置保存在 `%APPDATA%\OBSMultiDanmakuPlugin\settings.json`。完整平台推流地址、推流密钥、身份码和授权令牌默认存入当前用户的 Windows 凭据管理器。凭据库不可写或单条令牌过长时，可勾选「仅用于本次运行」后重试。
+- 关闭网页后，程序继续工作。Windows 可从托盘或再次双击程序打开控制台，`-minimized` 可最小化启动。在控制台点击「退出应用」或从托盘退出，会关闭连接并释放端口。[桌面操作](docs/desktop.md)
+- 默认控制台为 `127.0.0.1:17863`，RTMP 输入也只绑定本机。首次使用时手动开启转推。需要无人值守待命或聊天联动时，可在「直播工具 → 自动化与诊断」分别开启。默认浏览器启动失败时，可使用终端显示的两分钟一次性链接。
+- 默认方案保存在 Windows 的 `%APPDATA%\OBSMultiDanmakuPlugin\settings.json`。macOS 使用系统应用支持目录，Linux 使用 XDG 配置目录。各方案独立引用当前用户的 Windows 凭据管理器、macOS 钥匙串或 Linux Secret Service。系统凭据库暂不可用时，可勾选「仅用于本次运行」。
 - 原凭据不会回填到网页。空白的凭据字段会保留已存值。本机推流密钥只在生成后可复制，替换后需同步更新 OBS。平台设置提供清除凭据、撤销 OAuth 授权的操作。
-- 聊天只在本次进程内保存，三栏合计最多 5,000 条，支持筛选、暂停滚动与清空。此控制台供主播私用。请勿把它添加为 OBS 浏览器源或将聊天窗口采集进直播画面。
+- 最近 5,000 条事件保存在内存中。支持平台分栏、哔哩哔哩与 Twitch 私有合栏、关键词过滤、付费事件提醒、飞屏和系统本地 TTS。Windows 悬浮窗默认请求排除录屏，Ctrl+Alt+F8 切换穿透与编辑。开播前请在实际使用的采集源上核对预览。[悬浮窗与采集边界](docs/overlay.md)
+- 「直播工具 → 直播方案」可建立、切换和迁移方案，导出文件仅包含公开设置。聊天记录需要在「聊天操作」中选定平台并确认后才会下载。单独的「脱敏诊断」只含运行环境、状态和计数。
 - 设置损坏时，程序会停止启动并保留原文件。运行 `.\multistream.exe -recover-settings` 会先备份原配置，再创建默认配置。使用 `.\multistream.exe -no-browser` 可在命令窗口获取一次性入口。
+
+使用 `.\multistream.exe -ui-port 17864` 可与默认实例并行测试。该实例的设置存于 `instances/17864`，授权回调使用实际控制台端口。两个实例同时待命时应选择不同的 RTMP 输入端口。测试账号和可见范围的验收方法见[实播验收](docs/live-acceptance.md)。
+
+## 平台与输出
+
+| 平台或目标 | 可用功能 |
+| --- | --- |
+| YouTube | 授权频道的直播场次选择、gRPC 聊天、官方 REST 降级、付费和会员事件、手动发送及已绑定的推流信息。[YouTube 模式](docs/youtube-modes.md) |
+| Twitch | EventSub、只读 IRC、开播检测、单频道回复、授权读取推流密钥。[Twitch 聊天协议](docs/chat-protocols.md) |
+| 哔哩哔哩 | 获批开放平台互动场次与获准房间的只读 Web 连接，支持直播间核对、礼物、醒目留言与撤回。[哔哩哔哩聊天协议](docs/chat-protocols.md) |
+| 自定义 RTMP(S) | 最多八个额外公网目标，可粘贴完整签名 URL，手动测试握手，查看码率、队列、重连和写出延迟。[媒体监控](docs/media-targets.md) |
 
 ## 从源码构建
 
-需要 Go（`go.mod` 要求 Go 1.26.11 及以上，默认工具链 `go1.27.4`）。仓库已包含编译好的前端、protobuf 绑定、第三方声明与组件清单。
+需要 Go（`go.mod` 要求 Go 1.26.11 及以上，默认开发工具链 `go1.27.4`）。发布工具和生成组件清单使用同一份[版本固定文件](scripts/release-versions.json)。仓库已包含编译好的前端、protobuf 绑定、第三方声明与组件清单。
 
 ### 首选方式：使用 `hoshi-build`
 
@@ -33,7 +49,8 @@
 
 ```powershell
 # 安装 hoshi-build（也可从 Hoshivel/hoshi-build Releases 获取预编译二进制）
-go install github.com/hoshivel/hoshi-build/cmd/hoshi@latest
+$releaseTools = Get-Content -Raw scripts/release-versions.json | ConvertFrom-Json
+go install "github.com/hoshivel/hoshi-build/cmd/hoshi@$($releaseTools.hoshi)"
 
 hoshi check
 hoshi test
@@ -58,7 +75,7 @@ Get-FileHash .\dist\multistream.exe -Algorithm SHA256
 
 备选构建脚本使用 `CGO_ENABLED=0`、`-trimpath` 和 `-buildvcs=false`，输出 `dist/multistream.exe` 与 `dist/SHA256SUMS`。FFmpeg、Python、Node.js 和 Go 仅用于相应的开发或验收步骤。
 
-- 修改前端后，使用 TypeScript 5.9.3 执行 `npx --yes --package=typescript@5.9.3 tsc -p internal/localui/assets`，同时提交 `app.ts` 和生成的 `app.js`。
+- 修改前端后，使用 TypeScript 5.9.3 执行 `npx --yes --package=typescript@5.9.3 tsc -p internal/localui/assets`，同时提交 TypeScript 源文件和生成的 JavaScript。
 - 更新模块后，运行 `go mod tidy` 和 `python scripts/notices.py`，重新生成嵌入控制台的[第三方声明](internal/localui/notices.txt)和 [CycloneDX 组件清单](internal/localui/sbom.json)。在控制台也可打开「许可证」。
 - 更改 YouTube 协议时，请查阅 [protobuf 生成说明](proto/youtube/README.md)。本机对端测试、竞态检测、打包验证与压力测试命令见[验收记录](docs/acceptance.md)。
 

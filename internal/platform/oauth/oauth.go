@@ -99,8 +99,12 @@ type Source struct {
 func (s *Source) Token() (*oauth2.Token, error) { return s.Refresh("") }
 
 func (s *Source) Refresh(rejected string) (*oauth2.Token, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	guard := s.Settings.TokenMutex
+	if guard == nil {
+		guard = &s.mu
+	}
+	guard.Lock()
+	defer guard.Unlock()
 	t, err := load(s.Settings)
 	if err != nil {
 		return nil, err

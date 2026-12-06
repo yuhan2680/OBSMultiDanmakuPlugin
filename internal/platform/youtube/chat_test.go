@@ -87,7 +87,7 @@ func TestStreamReopensWithCursorAndEnds(t *testing.T) {
 	b := chat.NewBuffer()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	err = follow(ctx, pb.NewV3DataLiveChatMessageServiceClient(conn), oauth2.StaticTokenSource(&oauth2.Token{AccessToken: "fixture"}), "video", "chat", b.Publish, func(string, string) {})
+	err = follow(ctx, pb.NewV3DataLiveChatMessageServiceClient(conn), bearer(oauth2.StaticTokenSource(&oauth2.Token{AccessToken: "fixture"})), "video", "chat", b.Publish, func(string, string) {}, nil)
 	if !errors.Is(err, chat.ErrEnded) {
 		t.Fatal(err)
 	}
@@ -117,9 +117,9 @@ func TestVideoOwnershipAndInput(t *testing.T) {
 			fmt.Fprint(w, `{"items":[{"id":"mine"}]}`)
 		case "/youtube/v3/videos":
 			if r.URL.Query().Get("id") == "other" {
-				fmt.Fprint(w, `{"items":[{"snippet":{"channelId":"other"},"liveStreamingDetails":{"activeLiveChatId":"foreign"}}]}`)
+				fmt.Fprint(w, `{"items":[{"id":"other","snippet":{"channelId":"other"},"liveStreamingDetails":{"activeLiveChatId":"foreign"}}]}`)
 			} else {
-				fmt.Fprint(w, `{"items":[{"snippet":{"channelId":"mine"},"liveStreamingDetails":{"activeLiveChatId":"owned"}}]}`)
+				fmt.Fprint(w, `{"items":[{"id":"mine","snippet":{"channelId":"mine"},"liveStreamingDetails":{"activeLiveChatId":"owned"}}]}`)
 			}
 		default:
 			http.NotFound(w, r)
@@ -131,10 +131,12 @@ func TestVideoOwnershipAndInput(t *testing.T) {
 		t.Fatal(err)
 	}
 	api.BasePath = srv.URL + "/"
-	if room, err := resolve(t.Context(), api, "mine"); err != nil || room != "owned" {
-		t.Fatal(room, err)
+	if room, channel, err := resolveSource(t.Context(), api, "mine", false); err != nil || room != "owned" || channel != "mine" {
+		t.Fatal(room, channel, err)
 	}
-	if _, err := resolve(t.Context(), api, "other"); !errors.Is(err, chat.ErrAction) {
-		t.Fatal("foreign channel accepted")
+	for _, id := range []string{"other", "wrong-video"} {
+		if _, ch, err := resolveSource(t.Context(), api, id, false); !errors.Is(err, chat.ErrAction) || ch != "" {
+			t.Fatal("foreign source accepted")
+		}
 	}
 }

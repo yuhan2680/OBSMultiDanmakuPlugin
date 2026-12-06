@@ -141,6 +141,10 @@ func (e *Engine) supervise(ctx context.Context, t *target, w *outputWorker, f *s
 		}
 		t.status.State = "RETRY_WAIT"
 		t.status.Retries++
+		t.status.LastRetries = append(t.status.LastRetries, time.Now().UTC())
+		if len(t.status.LastRetries) > 8 {
+			t.status.LastRetries = t.status.LastRetries[1:]
+		}
 		e.mu.Unlock()
 		if time.Since(start) >= 30*time.Second {
 			failures = 0
@@ -287,7 +291,9 @@ func (e *Engine) publish(ctx context.Context, t *target, w *outputWorker, f *str
 		if t.worker == w {
 			delta := total - accounted
 			t.status.BytesSent += delta
-			t.rate.add(delta, time.Now())
+			now := time.Now()
+			t.rate.add(delta, now)
+			t.latency.add(now.Sub(p.received))
 			t.status.State = "PUBLISHING"
 			t.status.Error = ""
 		}

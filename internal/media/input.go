@@ -22,6 +22,18 @@ import (
 )
 
 var errFormat = errors.New("请在 OBS 选择单路 H.264 (AVC) 视频和单路 AAC-LC 音频")
+
+func unsupportedVideo(codec message.FourCC) error {
+	switch codec {
+	case message.FourCCHEVC:
+		return errors.New("检测到 Enhanced RTMP HEVC (H.265)，请在 OBS 输出设置选择 H.264 (AVC) 后重新推流")
+	case message.FourCCAV1:
+		return errors.New("检测到 Enhanced RTMP AV1，请在 OBS 输出设置选择 H.264 (AVC) 后重新推流")
+	default:
+		return errFormat
+	}
+}
+
 var errMedia = errors.New("OBS 编码数据或时间戳无效，请检查编码器后重新推流")
 
 type streamFormat struct {
@@ -31,6 +43,7 @@ type streamFormat struct {
 }
 
 type packet struct {
+	received    time.Time
 	video       [][]byte
 	audio       []byte
 	dts, offset time.Duration
@@ -330,17 +343,17 @@ func (d *decoder) decode(msg message.Message) (*packet, bool, error) {
 		return d.decode(m.Wrapped)
 	case *message.VideoExSequenceStart:
 		if m.FourCC != message.FourCCAVC {
-			return nil, false, errFormat
+			return nil, false, unsupportedVideo(m.FourCC)
 		}
 		return d.videoConfig(m.AVCConfig)
 	case *message.VideoExCodedFrames:
 		if m.FourCC != message.FourCCAVC {
-			return nil, false, errFormat
+			return nil, false, unsupportedVideo(m.FourCC)
 		}
 		return d.videoAU(m.Payload, m.DTS, m.PTSDelta)
 	case *message.VideoExFramesX:
 		if m.FourCC != message.FourCCAVC {
-			return nil, false, errFormat
+			return nil, false, unsupportedVideo(m.FourCC)
 		}
 		return d.videoAU(m.Payload, m.DTS, 0)
 	case *message.AudioExSequenceStart:

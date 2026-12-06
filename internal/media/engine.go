@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 	"net"
 	"net/url"
 	"strconv"
@@ -36,6 +37,7 @@ type session struct {
 }
 
 type target struct {
+	latency  latencyHistogram
 	endpoint *url.URL // nil means disabled
 	worker   *outputWorker
 	running  bool
@@ -54,12 +56,49 @@ type Status struct {
 }
 
 type TargetStatus struct {
-	State     string `json:"state"`
-	Error     string `json:"error,omitempty"`
-	BytesSent uint64 `json:"bytesSent"`
-	Bitrate   uint64 `json:"bitrate"`
-	Retries   int    `json:"retries"`
-	PlainRTMP bool   `json:"plainRTMP"`
+	QueueBytes   int         `json:"queueBytes"`
+	QueueResets  int         `json:"queueResets"`
+	LatencyP95Ms int64       `json:"latencyP95Ms"`
+	LastRetries  []time.Time `json:"lastRetries,omitempty"`
+	State        string      `json:"state"`
+	Error        string      `json:"error,omitempty"`
+	BytesSent    uint64      `json:"bytesSent"`
+	Bitrate      uint64      `json:"bitrate"`
+	Retries      int         `json:"retries"`
+	PlainRTMP    bool        `json:"plainRTMP"`
+}
+
+var latencyBounds = [...]int64{1, 2, 5, 10, 20, 50, 100, 250, 500, 1000, 2000, 5000}
+
+type latencyHistogram struct {
+	bins  [len(latencyBounds) + 1]uint64
+	total uint64
+	maxMs int64
+}
+
+func (h *latencyHistogram) add(d time.Duration) {
+	ms := (d.Nanoseconds() + 999999) / 1000000
+	i := 0
+	for i < len(latencyBounds) && ms > latencyBounds[i] {
+		i++
+	}
+	h.bins[i]++
+	h.total++
+	h.maxMs = max(h.maxMs, ms)
+}
+func (h *latencyHistogram) p95() int64 {
+	if h.total == 0 {
+		return 0
+	}
+	target := (h.total*95 + 99) / 100
+	var n uint64
+	for i, b := range latencyBounds {
+		n += h.bins[i]
+		if n >= target {
+			return b
+		}
+	}
+	return h.maxMs
 }
 
 type meter struct {
@@ -108,6 +147,14 @@ func (e *Engine) Status() Status {
 	for id, t := range e.targets {
 		ts := t.status
 		ts.Bitrate = t.rate.rate(now)
+		ts.LatencyP95Ms = t.latency.p95()
+		ts.LastRetries = append([]time.Time(nil), ts.LastRetries...)
+		if t.worker != nil && t.worker.queue != nil {
+			q := t.worker.queue
+			q.mu.Lock()
+			ts.QueueBytes = q.bytes
+			q.mu.Unlock()
+		}
 		s.Targets[id] = ts
 	}
 	return s
@@ -138,13 +185,21 @@ func (e *Engine) Start(port int, key string) error {
 }
 
 func (e *Engine) Stop() {
+	e.stop(false)
+}
+
+// StopIfUnpublished releases a standby listener only if a publisher has not
+// already claimed it, including the interval before the first decoded frame.
+func (e *Engine) StopIfUnpublished() bool { return e.stop(true) }
+
+func (e *Engine) stop(onlyStandby bool) bool {
 	e.lifecycle.Lock()
 	defer e.lifecycle.Unlock()
 	e.mu.Lock()
 	s := e.session
-	if s == nil {
+	if s == nil || (onlyStandby && s.claimed) {
 		e.mu.Unlock()
-		return
+		return false
 	}
 	e.session = nil
 	e.input = "STOPPING"
@@ -160,6 +215,7 @@ func (e *Engine) Stop() {
 	e.input = "IDLE"
 	e.inputError = ""
 	e.mu.Unlock()
+	return true
 }
 
 func (e *Engine) SetTarget(id, baseURL, key string, enabled bool) error {
@@ -175,7 +231,11 @@ func (e *Engine) SetTarget(id, baseURL, key string, enabled bool) error {
 	defer e.mu.Unlock()
 	t, ok := e.targets[id]
 	if !ok {
-		return errEndpoint
+		if !config.IsCustomID(id) || len(e.targets) >= 12 {
+			return errEndpoint
+		}
+		t = &target{status: TargetStatus{State: "DISABLED"}}
+		e.targets[id] = t
 	}
 	if u != nil && t.endpoint != nil && *u == *t.endpoint && t.status.State != "ACTION_REQUIRED" {
 		return nil
@@ -187,6 +247,20 @@ func (e *Engine) SetTarget(id, baseURL, key string, enabled bool) error {
 		e.startWorker(t)
 	}
 	return nil
+}
+
+// RemoveTarget invalidates queued media and pending callbacks before a custom
+// destination disappears from the operator's list.
+func (e *Engine) RemoveTarget(id string) {
+	if !config.IsCustomID(id) {
+		return
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if t := e.targets[id]; t != nil {
+		e.resetTarget(t)
+		delete(e.targets, id)
+	}
 }
 
 // resetTarget invalidates old callbacks by removing the worker before a new generation starts.
@@ -205,6 +279,7 @@ func (e *Engine) resetTarget(t *target) {
 		t.status.Error = t.blocked
 	}
 	t.rate = meter{}
+	t.latency = latencyHistogram{}
 }
 
 func (e *Engine) updateFormat(s *session, f *streamFormat, discontinuity bool) {
@@ -239,10 +314,12 @@ func (e *Engine) distribute(s *session, p packet) {
 	if e.session != s || e.format == nil {
 		return
 	}
-	e.inputRate.add(uint64(p.size), time.Now())
+	p.received = time.Now()
+	e.inputRate.add(uint64(p.size), p.received)
 	for _, t := range e.targets {
 		if w := t.worker; w != nil && w.queue != nil {
 			if !w.queue.offer(p) {
+				t.status.QueueResets++
 				w.abort(errQueueFull)
 				w.queue = nil
 			}

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -84,6 +85,10 @@ func (a *api) request(ctx context.Context, method, path string, body []byte, out
 type user struct{ ID, Login string }
 
 func (a *api) owner(ctx context.Context, room string) (user, error) {
+	return a.ownerScoped(ctx, room, chatScope)
+}
+
+func (a *api) ownerScoped(ctx context.Context, room, scope string) (user, error) {
 	var v struct {
 		ClientID string `json:"client_id"`
 		UserID   string `json:"user_id"`
@@ -92,8 +97,8 @@ func (a *api) owner(ctx context.Context, room string) (user, error) {
 	if err := a.request(ctx, http.MethodGet, a.validateURL, nil, &v); err != nil {
 		return user{}, err
 	}
-	if v.ClientID != a.clientID || v.UserID == "" || !slices.Contains(v.Scopes, chatScope) {
-		return user{}, fmt.Errorf("请用已配置的 Public 应用授权读取 Twitch 聊天：%w", chat.ErrAction)
+	if v.ClientID != a.clientID || v.UserID == "" || !slices.Contains(v.Scopes, scope) {
+		return user{}, fmt.Errorf("请用已配置的 Public 应用重新授权 Twitch 权限 %s：%w", scope, chat.ErrAction)
 	}
 	var users struct{ Data []user }
 	if err := a.request(ctx, http.MethodGet, a.helix+"/users", nil, &users); err != nil {
@@ -124,14 +129,48 @@ type subscription struct {
 }
 
 func (a *api) subscribe(ctx context.Context, userID, session string) error {
-	s := subscription{Type: "channel.chat.message", Version: "1"}
+	s := subscription{Version: "1"}
 	s.Condition.Broadcaster = userID
 	s.Condition.User = userID
 	s.Transport.Method = "websocket"
 	s.Transport.SessionID = session
-	b, err := json.Marshal(s)
-	if err != nil {
-		return errors.New("无法创建聊天订阅")
+	for _, kind := range []string{"channel.chat.message", "channel.chat.message_delete", "channel.chat.notification"} {
+		s.Type = kind
+		b, err := json.Marshal(s)
+		if err != nil {
+			return errors.New("无法创建聊天订阅")
+		}
+		if err := a.request(ctx, http.MethodPost, a.helix+"/eventsub/subscriptions", b, nil); err != nil {
+			return err
+		}
 	}
-	return a.request(ctx, http.MethodPost, a.helix+"/eventsub/subscriptions", b, nil)
+	return nil
+}
+
+// IsLive verifies the authorized broadcaster before querying their current stream.
+func IsLive(ctx context.Context, c chat.Config) (bool, error) {
+	a := newAPI(ctx, c)
+	u, err := a.ownerScoped(ctx, c.Room, scopeFor(c))
+	if err != nil {
+		return false, err
+	}
+	return a.live(ctx, u.ID)
+}
+func (a *api) live(ctx context.Context, id string) (bool, error) {
+	var result struct {
+		Data []struct {
+			UserID string `json:"user_id"`
+			Type   string `json:"type"`
+		}
+	}
+	err := a.request(ctx, http.MethodGet, a.helix+"/streams?user_id="+url.QueryEscape(id), nil, &result)
+	if err != nil {
+		return false, err
+	}
+	for _, stream := range result.Data {
+		if stream.UserID == id && stream.Type == "live" {
+			return true, nil
+		}
+	}
+	return false, nil
 }

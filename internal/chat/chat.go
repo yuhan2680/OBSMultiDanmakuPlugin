@@ -15,6 +15,14 @@ var ErrLimited = errors.New("平台限流")
 
 type Config struct {
 	Room, ClientID, AppID string
+	Mode                  string
+	SendEnabled           bool
+	PublicAPIKey          bool
+	IngestAccess          bool
+	DirectReadApproved    bool
+	TokenMutex            *sync.Mutex
+	RESTFallback          bool
+	VerifiedYouTubeSource func(channel, video string, verifiedClient bool)
 	Secret                func(string) string
 	Save                  func(string, string) error
 }
@@ -31,6 +39,18 @@ type Event struct {
 	Text        string    `json:"text"`
 	PublishedAt time.Time `json:"publishedAt,omitzero"`
 	ReceivedAt  time.Time `json:"receivedAt"`
+	Amount      *Money    `json:"amount,omitempty"`
+	SourceUnits string    `json:"sourceUnits,omitempty"`
+	RelatedID   string    `json:"relatedID,omitempty"`
+	Badges      string    `json:"badges,omitempty"`
+	Emotes      string    `json:"emotes,omitempty"`
+	MixSession  string    `json:"mixSession,omitempty"`
+}
+
+// Decimal is the exact source-denominated amount, never a binary float.
+type Money struct {
+	Decimal  string `json:"decimal"`
+	Currency string `json:"currency"`
 }
 
 const Limit = 5000
@@ -42,15 +62,19 @@ func (e Event) key() identity { return identity{e.Platform, e.RoomID, e.EventID}
 // Buffer serializes snapshot/subscription with publication. Slow browsers
 // reconnect for a new snapshot without holding up an adapter.
 type Buffer struct {
-	mu          sync.Mutex
-	ring        [Limit]Event
-	first, size int
-	seen        map[identity]struct{}
-	readers     map[chan Event]struct{}
+	mu                   sync.Mutex
+	ring                 [Limit]Event
+	first, size          int
+	seen                 map[identity]struct{}
+	retracted            map[identity]int
+	readers              map[chan Event]struct{}
+	mixSession, mixVideo string
+	mixUntil             time.Time
+	mixTimer             *time.Timer
 }
 
 func NewBuffer() *Buffer {
-	return &Buffer{seen: make(map[identity]struct{}), readers: make(map[chan Event]struct{})}
+	return &Buffer{seen: make(map[identity]struct{}), retracted: make(map[identity]int), readers: make(map[chan Event]struct{})}
 }
 
 func clip(s string, limit int) string {
@@ -64,21 +88,51 @@ func clip(s string, limit int) string {
 }
 
 func (b *Buffer) Publish(e Event) {
-	if len(e.EventID) > 512 || len(e.RoomID) > 512 || len(e.AuthorID) > 512 {
+	if len(e.EventID) > 512 || len(e.RoomID) > 512 || len(e.AuthorID) > 512 || len(e.RelatedID) > 512 {
 		return
 	}
 	e.AuthorName = clip(e.AuthorName, 512)
 	e.Text = clip(e.Text, 4096)
-	e.ReceivedAt = time.Now().UTC()
+	e.SourceUnits = clip(e.SourceUnits, 256)
+	e.Badges = clip(e.Badges, 512)
+	e.Emotes = clip(e.Emotes, 512)
+	if e.Amount != nil {
+		m := *e.Amount
+		if len(m.Currency) > 16 || len(m.Decimal) > 64 {
+			e.Amount = nil
+		} else {
+			e.Amount = &m
+		}
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if _, ok := b.seen[e.key()]; e.EventID != "" && ok {
+	e.ReceivedAt = time.Now().UTC()
+	e.MixSession = ""
+	if e.Platform == "youtube" && e.RoomID == b.mixVideo && e.ReceivedAt.Before(b.mixUntil) {
+		e.MixSession = b.mixSession
+	}
+	if _, ok := b.seen[e.key()]; e.EventID != "" && (ok || b.retracted[e.key()] > 0) {
 		return
 	}
 	if b.size == Limit {
-		delete(b.seen, b.ring[b.first].key())
+		b.forget(b.ring[b.first])
 		b.first = (b.first + 1) % Limit
 		b.size--
+	}
+	redraw := false
+	if e.Kind == "deletion" && e.RelatedID != "" {
+		target := identity{e.Platform, e.RoomID, e.RelatedID}
+		b.retracted[target]++
+		if _, ok := b.seen[target]; ok {
+			for i := 0; i < b.size; i++ {
+				prior := &b.ring[(i+b.first)%Limit]
+				if prior.key() == target {
+					*prior = Event{Platform: e.Platform, RoomID: e.RoomID, EventID: e.RelatedID, Kind: "redacted"}
+					redraw = true
+					break
+				}
+			}
+		}
 	}
 	b.ring[(b.first+b.size)%Limit] = e
 	b.size++
@@ -86,6 +140,11 @@ func (b *Buffer) Publish(e Event) {
 		b.seen[e.key()] = struct{}{}
 	}
 	for ch := range b.readers {
+		if redraw {
+			close(ch)
+			delete(b.readers, ch)
+			continue
+		}
 		select {
 		case ch <- e:
 		default:
@@ -98,23 +157,53 @@ func (b *Buffer) Publish(e Event) {
 func (b *Buffer) Subscribe() ([]Event, <-chan Event, func()) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	h := make([]Event, b.size)
-	for i := range h {
-		h[i] = b.ring[(i+b.first)%Limit]
+	h := make([]Event, 0, b.size)
+	for i := 0; i < b.size; i++ {
+		e := b.ring[(i+b.first)%Limit]
+		if e.Kind != "redacted" {
+			h = append(h, e)
+		}
 	}
 	ch := make(chan Event, 128)
 	b.readers[ch] = struct{}{}
 	return h, ch, func() { b.mu.Lock(); delete(b.readers, ch); b.mu.Unlock() }
 }
 
+func (b *Buffer) forget(e Event) {
+	delete(b.seen, e.key())
+	if e.Kind == "deletion" && e.RelatedID != "" {
+		key := identity{e.Platform, e.RoomID, e.RelatedID}
+		b.retracted[key]--
+		if b.retracted[key] <= 0 {
+			delete(b.retracted, key)
+		}
+	}
+}
 func (b *Buffer) Clear(platform string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	b.clearLocked(platform)
+}
+func (b *Buffer) clearLocked(platform string) {
+	b.removeLocked(func(e Event) bool { return e.Platform == platform }, true)
+}
+
+// Remove old YouTube API data even when the application remains open in a quiet room.
+func (b *Buffer) ExpireYouTube(now time.Time) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	cutoff := now.Add(-29 * 24 * time.Hour)
+	if b.size == 0 || b.ring[b.first].ReceivedAt.After(cutoff) {
+		return
+	}
+	b.removeLocked(func(e Event) bool { return e.Platform == "youtube" && !e.ReceivedAt.After(cutoff) }, false)
+}
+func (b *Buffer) removeLocked(remove func(Event) bool, forceSnapshot bool) {
 	n := 0
 	for i := 0; i < b.size; i++ {
 		e := b.ring[(i+b.first)%Limit]
-		if e.Platform == platform {
-			delete(b.seen, e.key())
+		if remove(e) {
+			b.forget(e)
 			continue
 		}
 		b.ring[(n+b.first)%Limit] = e
@@ -123,8 +212,17 @@ func (b *Buffer) Clear(platform string) {
 	for i := n; i < b.size; i++ {
 		b.ring[(i+b.first)%Limit] = Event{}
 	}
+	if b.size == n && !forceSnapshot {
+		return
+	}
 	b.size = n
 	for ch := range b.readers {
+		for len(ch) > 0 {
+			select {
+			case <-ch:
+			default:
+			}
+		}
 		close(ch)
 		delete(b.readers, ch)
 	}

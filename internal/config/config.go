@@ -32,18 +32,39 @@ var ErrVault = errors.New("系统凭据库不可用或凭据过长。可选择�
 var ErrMissing = errors.New("请先在设置中填写凭据")
 
 type Target struct {
-	ID       string `json:"id"`
-	Label    string `json:"label"`
-	Enabled  bool   `json:"enabled"`
-	Room     string `json:"room"`
-	ClientID string `json:"clientID"`
-	AppID    string `json:"appID"`
-	Approved bool   `json:"approved"`
+	ID                 string `json:"id"`
+	Label              string `json:"label"`
+	Enabled            bool   `json:"enabled"`
+	Room               string `json:"room"`
+	ClientID           string `json:"clientID"`
+	AppID              string `json:"appID"`
+	Approved           bool   `json:"approved"`
+	DirectReadApproved bool   `json:"directReadApproved,omitempty"`
+	RESTFallback       bool   `json:"restFallback,omitempty"`
+	Mode               string `json:"mode,omitempty"`
+	SendEnabled        bool   `json:"sendEnabled,omitempty"`
+	PublicAPIKey       bool   `json:"publicAPIKey,omitempty"`
+	AutoLive           bool   `json:"autoLive,omitempty"`
+	IngestAccess       bool   `json:"ingestAccess,omitempty"`
+}
+type CustomTarget struct {
+	ID      string `json:"id"`
+	Label   string `json:"label"`
+	Enabled bool   `json:"enabled"`
 }
 type Settings struct {
-	Version int      `json:"version"`
-	Port    int      `json:"port"`
-	Targets []Target `json:"targets"`
+	Version    int            `json:"version"`
+	Port       int            `json:"port"`
+	Targets    []Target       `json:"targets"`
+	Automation Automation     `json:"automation,omitzero"`
+	Custom     []CustomTarget `json:"custom,omitempty"`
+}
+
+// Zero values preserve manual startup for existing installations.
+type Automation struct {
+	ArmOnLaunch bool `json:"armOnLaunch"`
+	ChatOnArm   bool `json:"chatOnArm"`
+	ChatOnInput bool `json:"chatOnInput"`
 }
 type file struct {
 	Settings
@@ -63,6 +84,9 @@ func (s Settings) Get(id string) Target {
 var simpleID = regexp.MustCompile(`^[a-zA-Z0-9_.:-]{0,256}$`)
 var roomID = regexp.MustCompile(`^[a-zA-Z0-9_-]{0,128}$`)
 var digits = regexp.MustCompile(`^[0-9]*$`)
+var customID = regexp.MustCompile(`^rtmp-[A-Za-z0-9_-]{12}$`)
+
+func IsCustomID(id string) bool { return customID.MatchString(id) }
 
 func normalizeRoom(t *Target) {
 	if t.ID != "youtube" || !strings.HasPrefix(t.Room, "https://") {
@@ -88,13 +112,31 @@ func (s Settings) Validate() error {
 		return errors.New("设置版本、监听端口或目标数量无效")
 	}
 	seen := map[string]bool{}
+	if len(s.Custom) > 8 {
+		return errors.New("自定义推流目标最多八个")
+	}
+	for _, t := range s.Custom {
+		if !IsCustomID(t.ID) || seen[t.ID] || !validName(t.Label) {
+			return errors.New("自定义目标的标识或名称无效")
+		}
+		seen[t.ID] = true
+	}
 	for i := range s.Targets {
 		t := &s.Targets[i]
 		if !slices.Contains(IDs, t.ID) || seen[t.ID] {
 			return errors.New("平台标识重复或无效")
 		}
 		seen[t.ID] = true
+		if t.Mode != "" && t.Mode != "official" && !((t.ID == "twitch" && t.Mode == "irc") || (t.ID == "bilibili" && t.Mode == "web")) {
+			return errors.New("该平台不支持所选聊天协议")
+		}
 		normalizeRoom(t)
+		if t.AutoLive && t.ID == "bilibili" && t.Mode == "web" && strings.TrimSpace(t.Room) == "" {
+			return errors.New("自动等待哔哩哔哩开播需要直播间号")
+		}
+		if t.AutoLive && t.ID == "twitch" && t.Mode == "irc" && t.ClientID == "" {
+			return errors.New("自动检测 Twitch 开播需要主播 OAuth 授权，访客 IRC 可手动连接")
+		}
 		if strings.TrimSpace(t.Label) == "" || len(t.Label) > 100 || !simpleID.MatchString(t.ClientID) || !digits.MatchString(t.AppID) || len(t.AppID) > 19 || !roomID.MatchString(t.Room) || (t.ID == "bilibili" && !digits.MatchString(t.Room)) {
 			return errors.New("请检查平台名称、房间标识和应用 ID")
 		}
@@ -103,13 +145,16 @@ func (s Settings) Validate() error {
 }
 func SecretNames(id string) []string {
 	names := []string{"ingestURL", "streamKey"}
+	if IsCustomID(id) {
+		return names
+	}
 	switch id {
 	case "youtube":
-		return append(names, "clientSecret", "token")
+		return append(names, "clientSecret", "token", "apiKey")
 	case "twitch":
 		return append(names, "token")
 	case "bilibili":
-		return append(names, "accessKey", "accessSecret", "identityCode")
+		return append(names, "accessKey", "accessSecret", "identityCode", "webEndpoint", "webToken")
 	}
 	return nil
 }
@@ -134,26 +179,53 @@ func (systemVault) Get(s, k string) (string, error) { return keyring.Get(s, k) }
 func (systemVault) Delete(s, k string) error        { return keyring.Delete(s, k) }
 
 type Store struct {
-	mu     sync.Mutex
-	data   file
-	path   string
-	vault  vault
-	memory map[string]string
+	mu       sync.Mutex
+	root     string
+	profiles Profiles
+	data     file
+	path     string
+	vault    vault
+	memory   map[string]string
 }
+
+func (s *Store) Directory() string { return s.root }
 
 func Open(dir string, recoverFile bool) (*Store, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, err
 	}
-	s := &Store{path: filepath.Join(dir, "settings.json"), vault: systemVault{}, memory: map[string]string{}}
+	p, err := loadProfiles(dir)
+	if err != nil && recoverFile {
+		if err := backupFile(filepath.Join(dir, "profiles.json")); err != nil {
+			return nil, err
+		}
+		p, err = loadProfiles(dir)
+	}
+	if err != nil {
+		return nil, err
+	}
+	path := profilePath(dir, p.Active)
+	if p.Active != "default" && !recoverFile {
+		if _, err := os.Stat(path); err != nil {
+			return nil, errors.New("当前直播方案文件丢失或不可读，请恢复该文件或使用 -recover-settings")
+		}
+	}
+	s, err := openFile(path, recoverFile, systemVault{})
+	if err == nil {
+		s.root = dir
+		s.profiles = p
+	}
+	return s, err
+}
+func openFile(path string, recoverFile bool, v vault) (*Store, error) {
+	s := &Store{path: path, vault: v, memory: map[string]string{}}
 	b, err := os.ReadFile(s.path)
 	newFile := errors.Is(err, os.ErrNotExist)
 	if err != nil && !newFile {
 		return nil, err
 	}
 	if !newFile && recoverFile {
-		backup := s.path + "." + time.Now().Format("20060102-150405.0000000") + ".bak"
-		if err = os.Rename(s.path, backup); err != nil {
+		if err = backupFile(s.path); err != nil {
 			return nil, err
 		}
 		newFile = true
@@ -189,6 +261,10 @@ func Open(dir string, recoverFile bool) (*Store, error) {
 	}
 	return s, nil
 }
+
+func backupFile(path string) error {
+	return os.Rename(path, path+"."+time.Now().Format("20060102-150405.0000000")+".bak")
+}
 func decode(b []byte, v any) error {
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.DisallowUnknownFields()
@@ -213,7 +289,10 @@ var refPattern = regexp.MustCompile(`^(disk|ram)-[a-zA-Z0-9_-]{43}$`)
 func validRef(v string) bool { return refPattern.MatchString(v) }
 
 func (s *Store) write(v file) error {
-	f, err := os.CreateTemp(filepath.Dir(s.path), ".settings-*")
+	return writeJSON(s.path, v)
+}
+func writeJSON(path string, v any) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".settings-*")
 	if err != nil {
 		return err
 	}
@@ -231,13 +310,14 @@ func (s *Store) write(v file) error {
 	if closeErr != nil {
 		return closeErr
 	}
-	return os.Rename(f.Name(), s.path)
+	return os.Rename(f.Name(), path)
 }
 func (s *Store) Settings() Settings {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v := s.data.Settings
 	v.Targets = slices.Clone(v.Targets)
+	v.Custom = slices.Clone(v.Custom)
 	return v
 }
 func (s *Store) Get(k string) (string, error) {

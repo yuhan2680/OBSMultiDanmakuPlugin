@@ -35,7 +35,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          go install github.com/hoshivel/hoshi-build/cmd/hoshi@latest
+          hoshi_version="$(jq -r .hoshi scripts/release-versions.json)"
+          go install "github.com/hoshivel/hoshi-build/cmd/hoshi@$hoshi_version"
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       - name: Verify and test with hoshi-build

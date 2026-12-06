@@ -1,8 +1,30 @@
 # 预览版验收记录
 
-2026-12-07 在 Windows 11 家庭版 x64（10.0.26300）、Intel Core i9-14900HX、32 个逻辑处理器、31.7 GiB 内存上执行。Go 1.27.4，FFmpeg 9.0.2，MediaMTX 1.22.1。网络测试使用回环接口，不向真实平台发布。
+## 本轮 TODO 验收（2026-12-07）
 
-## 已测结果
+| 项目 | 本轮直接观测 |
+| --- | --- |
+| 真实 OBS | Windows 11 x64、OBS Studio 33.0.3。使用临时便携 Profile、仅有合成媒体源的场景与本机 RTMP 输入。连续两场收到 H.264 / AAC-LC，实收约 546 / 537 kbps。OBS Chromium Dock 经鉴权 SSE 看到了两轮接入及回到待命。已测本机配置写入、绑定所有权及手动停止，应用关闭样本 12 毫秒。[可复现的实机测试](obs.md) |
+| 跨虚拟机访问 | Ubuntu 24.04 来宾通过 QEMU 用户态 NAT 访问 Windows 宿主的实际 WLAN IPv4。来宾成功读取同一接口上临时正对照端口的固定响应，访问应用的 HTTP 和 RTMP 端口均超时。Windows 宿主的回环访问两项均成功，访问自己的非回环地址两项均超时。测试结束后收回临时端口。该结果覆盖一台独立 VM 到宿主的路径。 |
+| Windows 悬浮与采集 | 读回 `WDA_EXCLUDEFROMCAPTURE=0x11`。在专用桌面用 OBS 33.0.3 的 BitBlt 窗口采集目标 HWND，普通绘制单靠标志仍能采到 10,240 个目标色像素。切换到预乘分层绘制后，默认私有模式为 0，显式恢复采集后为 10,240。WGC、真实游戏采集与显示器采集需要相应后端的正对照。[采集测试与边界](overlay.md) |
+| 浏览器 | Windows Chrome、三平台 1,000 个合成事件，100 条/秒，本机接收到两次动画回调的 P50 为 26 毫秒、P95 为 34 毫秒。另验证三种语言/主题切换、私有聊天分组、OBS 二维码图片和 YouTube 原生弹出聊天入口。 |
+| 异常重连与启停 | 在同一 RTMP 端口完成 60 次启动、发布与停止。每轮三个本地模拟输出都经历至少两次失败重试，共计 360 次。Go 协程数从 2 回到 2，强制 GC 后的采样堆峰值为 0.54 MiB。64 次进程采样中工作集最多 13.62 MiB，句柄首个样本 136、末个和最高样本均为 148。 |
+| 凭据、迁移和导出 | Windows 凭据管理器、按方案隔离的引用、撤权后的清理、旧方案写请求拒绝、带签名 URL 替换旧密钥、仅导出选定平台、CSV 公式转义、脱敏诊断、一次性配对与 CSRF 均有回归测试。 |
+| 打包与许可 | 用官方 MakeAppx 打包和解包未签名 MSIX，解出的 EXE 哈希与输入一致。发布方受信任签名与时间戳的验证需发布者证书。[Windows 分发](windows-package.md) |
+
+### 依赖与发布审核
+
+`scripts/notices.py` 枚举 Windows、Linux、macOS 的 amd64 和 arm64 发布依赖，对每个链接模块收集许可证文本，遇到未识别许可会报错。本轮生成的清单含 38 个组件，包括 Go 运行时、YouTube 协议文件、Windows 凭据库、Linux D-Bus 和离线二维码解码器。已识别许可证包括 MIT、ISC、BSD-2-Clause、BSD-3-Clause 和 Apache-2.0。二维码解码器同时附 Apache-2.0 与 MIT 声明。对外分发还需保留 GPLv3 对应源码及第三方通知，并由发行者核对实际账号的 B 站应用批准、Google OAuth 与可用展示范围。Twitch 联播条款已单独核对。[组件版本与来源](../internal/localui/sbom.json) · [许可证全文](../internal/localui/notices.txt) · [平台接入与联播](platforms.md)
+
+### 实播与性能门禁
+
+真实 OBS 的本机接入、三个本地媒体对端及各平台协议样本均有独立证据。三平台原生播放器画面/声音、真实房间收发及平台侧退出计时仍需同一场获准的测试直播。账户就绪、直播可见范围与测试结果请按[实播验收](live-acceptance.md)记录。
+
+## 基础版历史记录
+
+以下结果属于上一轮单文件构建，保留作回归基线。测试硬件为 Windows 11 家庭版 x64（10.0.26300）、Intel Core i9-14900HX、32 个逻辑处理器、31.7 GiB 内存。Go 1.27.4，FFmpeg 9.0.2，MediaMTX 1.22.1。
+
+### 基础版已测结果
 
 | 项目 | 条件与观测 |
 | --- | --- |
@@ -13,7 +35,7 @@
 | 持久化 | 验证 Windows 凭据管理器实际写入、重新打开设置后读取、清除旧记录。覆盖凭据库写入失败、会话凭据随进程失效、配置损坏保留和显式恢复。 |
 | 工具检查 | `go mod verify`、`go vet ./...`、`go test ./...` 与 Windows 开发环境的 `go test -race ./...` 通过。govulncheck v1.10.0 在源码可达路径与 Windows 成品二进制中均未报告已知漏洞。 |
 
-## 各项验收依据
+### 基础版各项验收依据
 
 从 Git 暂存树导出一份独立源码，在新目录按发布选项重新构建，与本次验收构建的 `dist/multistream.exe` 逐字节一致（SHA-256：`dbec19adf1e7e9297a653be0d324861c2f587bc7607c2843c70b3c262fdc90af`；预编译二进制与 `SHA256SUMS` 现由 GitHub Releases 自动构建发布，不再提交至 Git）。
 
@@ -44,7 +66,7 @@ go test -race -count=1 ./...
 python scripts/smoke.py dist/multistream.exe
 ```
 
-以下命令使用开发机上的 Chrome 和 MediaMTX 做额外的本地测试。测试进程为模拟对端使用临时目录和回环端口；执行单文件冒烟测试前请退出已运行的直播台，以释放固定的控制台端口。
+以下命令使用开发机上的 Chrome 和 MediaMTX 进行本地测试。单文件冒烟使用空的用户配置目录和系统分配的回环端口，可以与已运行的控制台并行。
 
 ```powershell
 $env:MULTISTREAM_TEST_CHROME = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
@@ -55,4 +77,4 @@ $env:MULTISTREAM_SOAK = '2m30s'
 go test -v -count=1 -run '^TestSoak$' -timeout 5m ./internal/media
 ```
 
-进行四小时验收时，将 `MULTISTREAM_SOAK` 设为 `4h`，将 Go 测试的 `-timeout` 设为 `4h2m`，并用性能监视器记录工作集、句柄数和 CPU 趋势。
+Windows 四小时验收可运行 `.\scripts\soak-windows.ps1 -Duration 4h`，重连启停测试可运行 `.\scripts\soak-windows.ps1 -ChurnCycles 60`。两个命令会分别生成临时采样目录，包含逐秒 CPU、工作集、句柄、线程数和 Go 测试日志。

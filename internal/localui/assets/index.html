@@ -7,6 +7,16 @@
     <title>多平台直播台</title>
     <link rel="icon" href="/icon.png" />
     <link rel="stylesheet" href="/app.css" />
+    <link rel="stylesheet" href="/views.css" />
+    <link rel="stylesheet" href="/destinations.css" />
+    <link rel="stylesheet" href="/theme.css" />
+    <script src="/locale-en.js" defer></script>
+    <script src="/locale-hant.js" defer></script>
+    <script src="/i18n.js" defer></script>
+    <script src="/emotes.js" defer></script>
+    <script src="/views.js" defer></script>
+    <script src="/destinations.js" defer></script>
+    <script src="/controls.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
   <body>
@@ -73,19 +83,9 @@
         <div class="section-head chat-head">
           <div>
             <h2 id="chat-heading">聊天与弹幕</h2>
-            <p>按平台查看本场消息，仅主播可见。</p>
+            <p>本机私有视图 · 仅供主播监控。</p>
           </div>
-          <div class="chat-tools">
-            <label for="filter" class="sr-only">筛选平台</label
-            ><select id="filter">
-              <option value="all">全部平台</option>
-              <option value="youtube">YouTube</option>
-              <option value="bilibili">哔哩哔哩</option>
-              <option value="twitch">Twitch</option></select
-            ><button id="pause" type="button" aria-pressed="false">
-              暂停滚动
-            </button>
-          </div>
+          <div class="chat-tools"></div>
         </div>
         <div class="lanes" id="chat-lanes"></div>
       </section>

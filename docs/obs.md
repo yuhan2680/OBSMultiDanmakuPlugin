@@ -1,0 +1,40 @@
+# 绑定本机 OBS Studio
+
+在 OBS Studio 28 或更新版本中，打开「工具 → WebSocket 服务器设置」，启用服务并设置密码。在直播台的 OBS 接入设置中输入 OBS 显示的端口（默认 4455）与密码。WebSocket 端口负责控制，RTMP 端口（默认 1935）接收 OBS 的音视频。连接二维码中也包含 OBS WebSocket 密码，请仅在本机配对界面使用。[OBS 远程控制指南](https://obsproject.com/kb/remote-control-guide)
+
+也可以在 OBS 的连接信息窗口保存或截取二维码，在直播台「直播工具 → OBS 联动」选择这张 PNG / JPEG 图片，或直接粘贴 `obsws://` 内容。图片上限 4 MiB、约 840 万像素，在本机内存中解码。识别成功后会填入端口和密码，点击「绑定 OBS」才发起连接。二维码显示局域网 IP 时会先核对该地址属于本机，控制连接始终使用 `127.0.0.1`。
+
+1. 先读出编码检查结果。标准 v5 接口可以读取当前 Profile 的输出模式、直播视频编码器和音频编码器。对于高级输出，直播台在标准配置目录的 Profile 名称和编码器均匹配时，读取已保存的 `keyint_sec`。无法读出时会提示在 OBS 高级输出的直播设置中核实 2 秒关键帧。实际 H.264 / AAC-LC 格式在接入推流后验证。
+2. 在直播台生成本机推流密钥。确认 OBS 已停止推流后，使用写入设置操作，将当前 OBS Profile 的直播服务切换为「自定义」，服务器设为直播台的本机 RTMP 地址。已有直播平台配置会被替换。需要保留独立直播配置时，可先在 OBS 的「配置文件」菜单复制当前 Profile。
+3. 勾选推流联动并绑定后，直播台提前监听本机 RTMP 端口。OBS 停播后，当前输出结束，监听端口继续待命，可直接在 OBS 再次开始直播。解除绑定会释放由该绑定打开的空闲监听；已在收流或由主播手动开启的监听会继续运行。在直播台手动停止转推也会关闭该绑定的自动联动。需要恢复时重新勾选并绑定即可。[obs-websocket v5 协议及事件](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md)
+
+## Windows 离线配置向导
+
+关闭 OBS 后，可预览当前 Windows 用户的活动 Profile 并确认写入。向导在 `%APPDATA%\obs-studio` 内查找 `user.ini`（旧版使用 `global.ini`）与活动的 `basic\profiles` 子目录。自定义位置、无法识别的配置和损坏的服务文件会提示改用 WebSocket。OBS 运行期间应使用在线设置。
+
+向导会在同一 Profile 目录保存原 `service.json` 的逐字节备份，文件名为 `service.multistream-*.bak`，并原子替换直播服务设置。备份可能包含原平台推流密钥，应留在自己的 OBS 目录中。若要恢复，请退出 OBS，将对应备份复制为该目录下的 `service.json`。OBS 配置文件原本没有 `service.json` 时将新建文件。
+
+## OBS 自定义浏览器停靠窗口
+
+OBS 带浏览器组件的版本可通过「停靠窗口 → 自定义浏览器停靠窗口」打开直播台。名称可填「多平台直播台」。停靠窗口属于 OBS 自己的浏览器会话，需要单独完成本机控制台登录；请勿将私有控制台添加为场景里的浏览器源。
+
+在已登录的直播台打开「直播工具 → OBS 联动」，复制本机控制台地址，填入 OBS 自定义停靠窗口 URL。再从同一处复制一次性配对链接，粘贴到 OBS 停靠窗口的登录表单。链接有效期为两分钟。直播台进程重启后，重新生成链接登录即可。也可用一次性链接作为停靠窗口首次打开的地址，登录后保存固定的本机控制台地址。
+
+## Windows 实机回归
+
+在安装有 OBS Studio 33 x64、带图形会话的 Windows 上，从项目根目录运行以下 PowerShell 命令。请将第一行换成实际程序路径，并保持 Windows 防火墙开启。
+
+```powershell
+$env:MULTISTREAM_TEST_OBS = 'C:\Program Files\obs-studio\bin\64bit\obs64.exe'
+go test -count=1 -v -tags obscheck ./scripts/obscheck
+```
+
+测试将官方运行库复制到临时目录，建立独立的便携 Profile、私有桌面与唯一场景。它在推流前核对输入只有仓库里的纯色画面和正弦音，检查实际 H.264 / AAC-LC 接收、编码参数、推流启停事件、节目预览像素，以及 Chromium Dock 的已认证 SSE 数据。测试结束后关闭本次 OBS 与子进程并清理目录。
+
+Windows 上已用 OBS Studio 33.0.3 在一次绑定中连续开停两场。OBS Dock 依次收到了包含实时码率和停播待命状态的 SSE，实测约 546 和 537 kb/s，节目预览通过 160 × 90 深蓝像素校验。测试覆盖重新绑定、解除绑定、已有手动待命、显式停止联动及应用退出的 10 秒上限。控制客户端、推流和控制台均通过 IPv4 回环。OBS 自带的 WebSocket 服务器使用其原生 IPv4 通配监听，测试为其生成临时端口和随机口令，沿用现有防火墙策略。
+
+## 与其他多路推流插件共存
+
+OBS WebSocket 的 `SetStreamServiceSettings` 操作针对 OBS 当前主直播服务。`obs-multi-rtmp` 另外维护自己的推流目标与 `obs-multi-rtmp.json`。迁移某个目标时可在直播台设置中手动配置该平台，然后停止插件中的相同目标，避免两个发布者同时占用平台串流密钥。读取第三方配置可能涉及明文凭据，不应上传到问题单或公开日志。
+
+目前沿用 OBS 内置 v5 接口和自定义 Dock。引入原生 Dock DLL 或调用第三方 `CallVendorRequest` 前，需要与具体插件版本核对已注册的方法、凭据格式、架构和 OBS ABI。上游标准接口中没有可用于导出全部插件目标的通用方法。[第三方插件源码](https://github.com/sorayuki/obs-multi-rtmp) · [目标配置实现](https://github.com/sorayuki/obs-multi-rtmp/blob/master/src/output-config.cpp)

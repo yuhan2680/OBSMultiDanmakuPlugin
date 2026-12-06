@@ -1,23 +1,27 @@
 "use strict";
 const platforms = ["youtube", "bilibili", "twitch"];
-const names = { youtube: "YouTube", bilibili: "哔哩哔哩", twitch: "Twitch" };
+const names = {
+    youtube: "YouTube",
+    bilibili: I18n.t("哔哩哔哩"),
+    twitch: "Twitch",
+};
 const marks = { youtube: "YT", bilibili: "BL", twitch: "TW" };
 const stateLabels = {
-    IDLE: "未启动",
-    LISTENING: "等待 OBS 接入",
-    RECEIVING: "正在接收",
-    WAITING_FOR_INPUT: "等待输入",
-    DISABLED: "已停用",
-    CONNECTING: "连接中",
-    PUBLISHING: "正在推流",
-    RETRY_WAIT: "等待重连",
-    ACTION_REQUIRED: "需要处理",
-    STOPPING: "正在停止",
-    DISCONNECTED: "未连接",
-    CONNECTED: "已连接",
-    AUTHORIZING: "正在授权",
-    ENDED: "已结束",
-    STOPPED: "已停止",
+    IDLE: I18n.t("未启动"),
+    LISTENING: I18n.t("等待 OBS 接入"),
+    RECEIVING: I18n.t("正在接收"),
+    WAITING_FOR_INPUT: I18n.t("等待输入"),
+    DISABLED: I18n.t("已停用"),
+    CONNECTING: I18n.t("连接中"),
+    PUBLISHING: I18n.t("正在推流"),
+    RETRY_WAIT: I18n.t("等待重连"),
+    ACTION_REQUIRED: I18n.t("需要处理"),
+    STOPPING: I18n.t("正在停止"),
+    DISCONNECTED: I18n.t("未连接"),
+    CONNECTED: I18n.t("已连接"),
+    AUTHORIZING: I18n.t("正在授权"),
+    ENDED: I18n.t("已结束"),
+    STOPPED: I18n.t("已停止"),
 };
 const el = (id) => document.getElementById(id);
 function node(tag, cls = "", content = "") {
@@ -29,7 +33,7 @@ function node(tag, cls = "", content = "") {
 }
 const form = el("settings-form"), dialog = el("settings");
 let csrf = "", cfg, statusData, source;
-let editing = "obs", paused = false, sessionOnly = false;
+let editing = "obs", sessionOnly = false;
 let noticeTimer;
 function notify(message, ok = false) {
     const n = el("notice");
@@ -43,7 +47,7 @@ function notify(message, ok = false) {
         }, 7000);
 }
 function problem(err) {
-    const msg = err instanceof Error ? err.message : "操作失败，请检查连接后重试。";
+    const msg = err instanceof Error ? err.message : I18n.t("操作失败，请检查连接后重试。");
     if (dialog.open) {
         const p = el("settings-error");
         p.hidden = false;
@@ -55,7 +59,10 @@ function problem(err) {
 async function http(path, method = "GET", payload) {
     const headers = {};
     if (method !== "GET") {
-        headers["Content-Type"] = "application/json";
+        if (path.startsWith("/api/emotes/"))
+            headers["X-Emote-Session"] = EmotePacks.session;
+        headers["Content-Type"] =
+            payload instanceof Blob ? payload.type : "application/json";
         if (csrf)
             headers["X-CSRF-Token"] = csrf;
     }
@@ -66,11 +73,15 @@ async function http(path, method = "GET", payload) {
             credentials: "same-origin",
             cache: "no-store",
             headers,
-            body: method === "GET" ? undefined : JSON.stringify(payload ?? {}),
+            body: method === "GET"
+                ? undefined
+                : payload instanceof Blob
+                    ? payload
+                    : JSON.stringify(payload ?? {}),
         });
     }
     catch {
-        throw new Error("无法连接本地直播台，请检查应用是否正在运行。");
+        throw new Error(I18n.t("无法连接本地直播台，请检查应用是否正在运行。"));
     }
     const raw = await resp.text();
     let result;
@@ -78,13 +89,13 @@ async function http(path, method = "GET", payload) {
         result = raw ? JSON.parse(raw) : {};
     }
     catch {
-        throw new Error("本地服务返回了无效响应。");
+        throw new Error(I18n.t("本地服务返回了无效响应。"));
     }
     if (!resp.ok)
-        throw new Error(result.error ||
+        throw new Error(I18n.t(result.error || "") ||
             (resp.status === 401
-                ? "会话已过期，请从应用重新打开控制台。"
-                : `操作失败（HTTP ${resp.status}）`));
+                ? I18n.t("会话已过期，请从应用重新打开控制台。")
+                : I18n.f("操作失败（HTTP {0}）", resp.status)));
     return result;
 }
 function action(b, fn) {
@@ -172,31 +183,13 @@ function createRows() {
         const output = node("div");
         output.append(idNode("span", p + "-output"), idNode("small", p + "-retry", "detail"), idNode("small", p + "-media-error", "dest-warning"));
         const actions = node("div", "dest-actions");
-        actions.append(button("设置", async () => openSettings(p)), button("启用", async () => {
+        actions.append(button(I18n.t("设置"), async () => openSettings(p)), button(I18n.t("启用"), async () => {
             const target = cfg.targets.find((x) => x.id === p);
             await http(`/api/targets/${p}/${target.enabled ? "stop" : "start"}`, "POST");
             await refresh();
         }, p + "-toggle"));
         row.append(sourceName(p, true), output, idNode("span", p + "-rate", "metric dst-rate"), idNode("span", p + "-bytes", "metric dst-bytes"), actions);
         el("dest-list").append(row);
-        const lane = node("article", "lane " + p);
-        lane.id = p + "-lane";
-        const header = node("div", "lane-head");
-        header.append(sourceName(p, false), idNode("span", p + "-chat"));
-        const messages = idNode("div", p + "-messages", "messages");
-        messages.tabIndex = 0;
-        messages.setAttribute("aria-label", names[p] + "聊天消息");
-        const controls = node("div", "lane-actions");
-        controls.append(button("连接聊天", async () => {
-            const s = statusData.chats?.[p]?.state?.toUpperCase() ?? "DISCONNECTED";
-            await http(`/api/chat/${p}/${canConnect(s) ? "connect" : "disconnect"}`, "POST", { sessionOnly });
-            await refresh();
-        }, p + "-connect"), button("清空消息", async () => {
-            await http(`/api/chat/${p}/clear`, "POST");
-            messages.replaceChildren();
-        }));
-        lane.append(header, idNode("div", p + "-chat-detail", "detail"), messages, controls);
-        el("chat-lanes").append(lane);
     }
 }
 function canConnect(s) {
@@ -210,19 +203,26 @@ function canConnect(s) {
     ].includes(s);
 }
 function render(s) {
+    if (cfg && cfg.profileID !== s.profileID) {
+        EmotePacks.session = "";
+        EmotePacks.setItems([]);
+        ChatViews.snapshot([]);
+        location.reload();
+        return;
+    }
     statusData = s;
     if (s.csrf)
         csrf = s.csrf;
     const input = s.input;
     el("input-state").textContent = labelState(input.state || "IDLE");
-    el("input-error").textContent = input.error || "";
+    el("input-error").textContent = I18n.t(input.error || "");
     el("input-codec").textContent = input.codec || "—";
     el("input-rate").textContent = bitrate(input.bitrate);
     el("input-uptime").textContent = duration(input.uptime);
     const session = el("session");
     session.disabled = false;
-    session.textContent = s.armed ? "停止转推" : "启动转推";
-    let enabled = 0;
+    session.textContent = s.armed ? I18n.t("停止转推") : I18n.t("启动转推");
+    let enabled = Destinations.enabledCount();
     for (const t of cfg.targets) {
         const p = t.id;
         if (!platforms.includes(p))
@@ -230,41 +230,50 @@ function render(s) {
         if (t.enabled)
             enabled++;
         const out = s.outputs?.[p], chat = s.chats?.[p];
-        el(p + "-label").textContent = t.label || names[p];
-        const configured = t.has?.ingestURL ? "推流地址已保存" : "待设置推流地址";
+        const defaultLabel = {
+            youtube: "YouTube Live",
+            bilibili: "哔哩哔哩直播",
+            twitch: "Twitch",
+        }[p];
+        el(p + "-label").textContent =
+            t.label && t.label !== defaultLabel ? t.label : I18n.t(defaultLabel);
+        const configured = t.has?.ingestURL
+            ? I18n.t("推流地址已保存")
+            : I18n.t("待设置推流地址");
         el(p + "-configured").textContent =
-            (t.label && t.label !== names[p] ? names[p] + " · " : "") + configured;
+            (t.label && t.label !== defaultLabel ? names[p] + " · " : "") +
+                configured;
         pill(el(p + "-output"), out?.state ?? "DISABLED");
         el(p + "-retry").textContent = out?.retries
-            ? `已重试 ${out.retries} 次`
+            ? I18n.f("已重试 {0} 次", out.retries)
             : "";
         el(p + "-media-error").textContent = [
-            out?.error,
-            out?.plainRTMP ? "明文 RTMP 连接" : "",
+            I18n.t(out?.error || ""),
+            out?.plainRTMP ? I18n.t("明文 RTMP 连接") : "",
         ]
             .filter(Boolean)
             .join(" · ");
         el(p + "-rate").textContent = bitrate(out?.bitrate);
         el(p + "-bytes").textContent = bytes(out?.bytesSent ?? 0);
-        el(p + "-toggle").textContent = t.enabled ? "停用" : "启用";
+        el(p + "-toggle").textContent = t.enabled ? I18n.t("停用") : I18n.t("启用");
         const ch = chat?.state || "DISCONNECTED";
-        pill(el(p + "-chat"), ch);
-        el(p + "-chat-detail").textContent = chat?.detail || "";
-        el(p + "-connect").textContent = canConnect(ch.toUpperCase())
-            ? "连接聊天"
-            : "断开聊天";
         if (dialog.open && editing === p) {
             const authState = el("auth-status");
             if (authState)
-                authState.textContent = [labelState(ch), chat?.detail]
+                authState.textContent = [labelState(ch), I18n.t(chat?.detail || "")]
                     .filter(Boolean)
                     .join(" · ");
         }
     }
     el("uplink").textContent =
         input.bitrate > 0 && enabled > 0
-            ? `${enabled} 路输出预计占用 ${bitrate(input.bitrate * enabled)} 上行，建议可用上行至少 ${bitrate(input.bitrate * enabled * 1.3)}。`
-            : "6 Mbps × 3 路输出约需 18 Mbps 上行，建议预留至 24 Mbps。各平台的开播状态请在创作中心确认。";
+            ? I18n.f("{0} 路输出预计占用 {1} 上行，建议可用上行至少 {2}。", enabled, bitrate(input.bitrate * enabled), bitrate(input.bitrate * enabled * 1.3))
+            : I18n.t("6 Mbps × 3 路输出约需 18 Mbps 上行，建议预留至 24 Mbps。各平台的开播状态请在创作中心确认。");
+    ChatViews.emoteSession(s.emoteSession);
+    ChatViews.mixCapability(s.youtubeMixSession, s.youtubeMixUntil);
+    ChatViews.status(s.chats);
+    OperatorControls.update(s);
+    Destinations.status(s.outputs);
 }
 async function refresh() {
     const [c, s] = await Promise.all([
@@ -274,63 +283,55 @@ async function refresh() {
     cfg = c;
     render(s);
 }
-const clock = new Intl.DateTimeFormat(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-});
-function appendEvent(e) {
-    if (!platforms.includes(e.platform))
-        return;
-    const list = el(e.platform + "-messages"), row = node("div", "chat-msg"), meta = node("div", "message-meta");
-    const ts = new Date(e.receivedAt), time = node("time", "", isNaN(ts.valueOf()) ? "" : clock.format(ts));
-    time.dateTime = e.receivedAt;
-    time.title = e.receivedAt;
-    meta.append(node("span", "", e.roomID || names[e.platform]), time);
-    const text = node("div");
-    text.append(node("span", "author", e.authorName || "匿名"), document.createTextNode(e.text || ""));
-    row.append(meta, text);
-    list.append(row);
-    if (list.childElementCount > 1666)
-        list.firstElementChild?.remove();
-    if (!paused)
-        scheduleScroll();
-}
-let scrollPending = false;
-function scheduleScroll() {
-    if (scrollPending)
-        return;
-    scrollPending = true;
-    requestAnimationFrame(() => {
-        scrollPending = false;
-        if (paused)
-            return;
-        for (const p of platforms) {
-            const n = el(p + "-messages");
-            n.scrollTop = n.scrollHeight;
-        }
-    });
-}
 function listen() {
     source = new EventSource("/api/events");
     source.onopen = () => {
         el("ui-connection").className = "connection online";
-        el("ui-connection").textContent = "本机已连接";
+        el("ui-connection").textContent = I18n.t("本机已连接");
     };
     source.onerror = () => {
+        ChatViews.transportLost();
         el("ui-connection").className = "connection stale";
-        el("ui-connection").textContent = "连接中断 · 等待重连";
+        el("ui-connection").textContent = I18n.t("连接中断 · 等待重连");
     };
     source.addEventListener("snapshot", (e) => {
         const history = JSON.parse(e.data);
-        for (const p of platforms)
-            el(p + "-messages").replaceChildren();
         if (Array.isArray(history))
-            history.forEach(appendEvent);
+            ChatViews.snapshot(history);
     });
-    source.addEventListener("chat", (e) => appendEvent(JSON.parse(e.data)));
+    source.addEventListener("chat", (e) => ChatViews.append(JSON.parse(e.data)));
     source.addEventListener("status", (e) => render(JSON.parse(e.data)));
+}
+function youtubeChatPopout(raw) {
+    const valid = (value) => /^[a-zA-Z0-9_-]{11}$/.test(value);
+    let id = raw.trim();
+    if (!valid(id)) {
+        let url;
+        try {
+            url = new URL(id);
+        }
+        catch {
+            return "";
+        }
+        if (url.protocol !== "https:" || url.username || url.password || url.port)
+            return "";
+        const path = url.pathname.replace(/^\/|\/$/g, "");
+        if (url.hostname === "youtu.be")
+            id = path;
+        else if (["www.youtube.com", "youtube.com", "m.youtube.com"].includes(url.hostname)) {
+            if (path === "watch")
+                id = url.searchParams.get("v") ?? "";
+            else if (path.startsWith("live/"))
+                id = path.slice(5);
+            else
+                return "";
+        }
+        else
+            return "";
+    }
+    return valid(id)
+        ? "https://www.youtube.com/live_chat?is_popout=1&v=" + id
+        : "";
 }
 function field(root, name, title, value = "", hint = "", type = "text") {
     const lab = node("label", "field", title), input = node("input");
@@ -367,10 +368,10 @@ function input(name) {
 async function copy(value) {
     try {
         await navigator.clipboard.writeText(value);
-        notify("已复制到剪贴板。", true);
+        notify(I18n.t("已复制到剪贴板。"), true);
     }
     catch {
-        throw new Error("浏览器未允许复制，请选中内容后手动复制。");
+        throw new Error(I18n.t("浏览器未允许复制，请选中内容后手动复制。"));
     }
 }
 function copyRow(root, title, value, masked = false) {
@@ -378,9 +379,9 @@ function copyRow(root, title, value, masked = false) {
     field.type = masked ? "password" : "text";
     field.readOnly = true;
     field.value = value;
-    const b = button("复制", async () => {
+    const b = button(I18n.t("复制"), async () => {
         await copy(field.value);
-        b.textContent = "已复制";
+        b.textContent = I18n.t("已复制");
     });
     b.disabled = !value;
     row.append(field, b);
@@ -389,32 +390,32 @@ function copyRow(root, title, value, masked = false) {
     return { field, b };
 }
 function buildOBS(root) {
-    el("dialog-title").textContent = "OBS 接入设置";
-    root.append(node("p", "help", "在 OBS 的「设置 → 直播」选择「自定义」服务，使用下方服务器和本地推流密钥。视频选择 H.264，音频选择 AAC-LC，建议关键帧间隔 2 秒。"));
-    copyRow(root, "服务器", statusData.obsURL);
-    const { field: key, b } = copyRow(root, "本地推流密钥", "", true);
-    key.placeholder = "已隐藏，重新生成后可复制";
-    const generate = button("生成并替换密钥", async () => {
-        if (!confirm("生成新密钥后，OBS 需更新推流密钥。继续生成？"))
+    el("dialog-title").textContent = I18n.t("OBS 接入设置");
+    root.append(node("p", "help", I18n.t("在 OBS 的「设置 → 直播」选择「自定义」服务，使用下方服务器和本地推流密钥。视频选择 H.264，音频选择 AAC-LC，建议关键帧间隔 2 秒。")));
+    copyRow(root, I18n.t("服务器"), statusData.obsURL);
+    const { field: key, b } = copyRow(root, I18n.t("本地推流密钥"), "", true);
+    key.placeholder = I18n.t("已隐藏，重新生成后可复制");
+    const generate = button(I18n.t("生成并替换密钥"), async () => {
+        if (!confirm(I18n.t("生成新密钥后，OBS 需更新推流密钥。继续生成？")))
             return;
         const r = await http("/api/ingest/rotate", "POST", {
             sessionOnly: input("sessionOnly").checked,
         });
         key.value = r.key;
         b.disabled = false;
-        b.textContent = "复制";
+        b.textContent = I18n.t("复制");
         key.placeholder = "";
-        generate.textContent = "重新生成密钥";
+        generate.textContent = I18n.t("重新生成密钥");
     });
-    root.append(generate, node("p", "help", "新密钥仅在本次打开设置时可复制。"));
-    const port = field(root, "port", "本地接入端口", String(cfg.port), "修改端口前请停止转推。", "number");
+    root.append(generate, node("p", "help", I18n.t("新密钥仅在本次打开设置时可复制。")));
+    const port = field(root, "port", I18n.t("本地接入端口"), String(cfg.port), I18n.t("修改端口前请停止转推。"), "number");
     port.min = "1";
     port.max = "65535";
     port.required = true;
-    checkbox(root, "sessionOnly", "新密钥仅用于本次运行", sessionOnly);
+    checkbox(root, "sessionOnly", I18n.t("新密钥仅用于本次运行"), sessionOnly);
 }
 const secrets = {
-    youtube: ["ingestURL", "streamKey", "clientSecret"],
+    youtube: ["ingestURL", "streamKey", "clientSecret", "apiKey"],
     twitch: ["ingestURL", "streamKey"],
     bilibili: [
         "ingestURL",
@@ -422,14 +423,22 @@ const secrets = {
         "accessKey",
         "accessSecret",
         "identityCode",
+        "webToken",
+        "webEndpoint",
     ],
 };
 function secretField(block, t, key, title, hint = "") {
     const f = field(block, key, title, "", hint, "password");
-    f.placeholder = t.has?.[key] ? "已保存 · 留空保留原值" : "尚未设置";
+    f.placeholder = t.has?.[key]
+        ? I18n.t("已保存 · 留空保留原值")
+        : I18n.t("尚未设置");
 }
 async function saveSettings() {
     const latest = await http("/api/config");
+    if (cfg.profileID !== latest.profileID) {
+        location.reload();
+        throw new Error(I18n.t("当前直播方案已更改，请重新打开设置"));
+    }
     sessionOnly = input("sessionOnly").checked;
     latest.sessionOnly = sessionOnly;
     if (editing === "obs")
@@ -439,6 +448,18 @@ async function saveSettings() {
         t.label = input("label").value.trim();
         t.enabled = input("enabled").checked;
         t.room = input("room").value.trim();
+        t.mode = el("protocol-mode")?.value || "official";
+        t.autoLive = input("autoLive").checked;
+        if (editing !== "youtube")
+            t.directReadApproved = input("directReadApproved").checked;
+        if (editing !== "bilibili") {
+            t.sendEnabled = input("sendEnabled").checked;
+            t.ingestAccess = input("ingestAccess").checked;
+        }
+        if (editing === "youtube") {
+            t.restFallback = input("restFallback").checked;
+            t.publicAPIKey = input("publicAPIKey").checked;
+        }
         if (editing === "bilibili") {
             t.appID = input("appID").value.trim();
             t.approved = input("approved").checked;
@@ -447,7 +468,7 @@ async function saveSettings() {
             t.clientID = input("clientID").value.trim();
         t.secrets = {};
         for (const name of secrets[editing]) {
-            const value = input(name).value;
+            const value = input(name)?.value;
             if (value)
                 t.secrets[name] = value;
         }
@@ -458,57 +479,166 @@ async function saveSettings() {
 async function authorize(p, device = false) {
     await saveSettings();
     // Remove submitted passwords from the form after saving, including when the OAuth flow fails.
-    for (const name of secrets[p])
-        input(name).value = "";
+    for (const name of secrets[p]) {
+        const box = input(name);
+        if (box)
+            box.value = "";
+    }
     await http(`/api/auth/${p}/${device ? "device" : "begin"}`, "POST", {
         sessionOnly,
     });
-    el("auth-info").textContent = "请在系统浏览器中完成平台授权。";
+    el("auth-info").textContent = I18n.t("请在系统浏览器中完成平台授权。");
 }
 function buildTarget(root, p) {
     const t = cfg.targets.find((x) => x.id === p);
-    el("dialog-title").textContent = names[p] + " 设置";
-    const media = group(root, "推流");
-    field(media, "label", "显示名称", t.label || names[p]);
-    checkbox(media, "enabled", "启动转推时启用此目标", t.enabled);
-    secretField(media, t, "ingestURL", "平台推流地址", "从该平台创作中心复制 RTMP 或 RTMPS 地址。");
-    secretField(media, t, "streamKey", "平台推流密钥");
-    const chat = group(root, "弹幕与聊天");
+    el("dialog-title").textContent = names[p] + I18n.t(" 设置");
+    const media = group(root, I18n.t("推流"));
+    field(media, "label", I18n.t("显示名称"), t.label || names[p]);
+    checkbox(media, "enabled", I18n.t("启动转推时启用此目标"), t.enabled);
+    secretField(media, t, "ingestURL", I18n.t("平台推流地址"), I18n.t("从该平台创作中心复制 RTMP 或 RTMPS 地址。"));
+    secretField(media, t, "streamKey", I18n.t("平台推流密钥"));
+    Destinations.bindPaste(p, input("ingestURL"), input("streamKey"));
+    const chat = group(root, I18n.t("弹幕与聊天"));
+    const mode = node("select");
+    mode.id = "protocol-mode";
+    for (const protocol of t.protocols) {
+        const op = node("option", "", I18n.t(protocol.label));
+        op.value = protocol.id;
+        mode.append(op);
+    }
+    mode.value = t.mode || "official";
+    const modeField = node("label", "field", I18n.t("接入协议"));
+    modeField.append(mode);
+    chat.append(modeField);
+    const protocolHint = node("p", "help", I18n.t("只读直连可见的字段取决于房间权限。平台拒绝连接时，请核对授权或手动选择官方协议。"));
+    chat.append(protocolHint);
+    const syncProtocol = () => {
+        protocolHint.hidden = mode.value === "official";
+    };
+    mode.addEventListener("change", syncProtocol);
+    checkbox(chat, "autoLive", I18n.t("自动等待自己频道开播并连接聊天"), !!t.autoLive);
+    if (p !== "youtube") {
+        const direct = checkbox(chat, "directReadApproved", p === "twitch"
+            ? I18n.t("访客 IRC：我已取得 Twitch 对此客户端匿名读取该频道的事先书面许可。")
+            : I18n.t("Web 直连或开播查询：我已取得哔哩哔哩对本客户端读取该房间数据的书面许可。"), !!t.directReadApproved);
+        const showDirect = () => {
+            direct.parentElement.hidden = mode.value === "official";
+        };
+        mode.addEventListener("change", showDirect);
+        chat.addEventListener("input", (e) => {
+            if (e.target.name === "room")
+                direct.checked = false;
+        });
+        showDirect();
+    }
+    syncProtocol();
     if (p === "bilibili") {
-        field(chat, "room", "直播间号", t.room, "选填。填写后将核对主播身份码授权的直播间。");
-        field(chat, "appID", "开放平台应用 ID", t.appID);
+        field(chat, "room", I18n.t("直播间号"), t.room, I18n.t("选填。填写后将核对主播身份码授权的直播间。"));
+        field(chat, "appID", I18n.t("开放平台应用 ID"), t.appID);
         secretField(chat, t, "accessKey", "Access Key ID");
         secretField(chat, t, "accessSecret", "Access Key Secret");
-        secretField(chat, t, "identityCode", "主播身份码");
-        const getCode = node("a", "help", "去哔哩哔哩获取主播身份码");
+        secretField(chat, t, "identityCode", I18n.t("主播身份码"));
+        secretField(chat, t, "webEndpoint", I18n.t("获准直连的 WSS 地址（可选）"));
+        secretField(chat, t, "webToken", I18n.t("配套的短期房间令牌（可选）"));
+        const getCode = node("a", "help", I18n.t("去哔哩哔哩获取主播身份码"));
         getCode.href = "https://play-live.bilibili.com/";
         getCode.target = "_blank";
         getCode.rel = "noreferrer";
         chat.append(getCode);
-        checkbox(chat, "approved", "我已获哔哩哔哩批准以客户端模式使用此个人项目的凭据并接收弹幕。", t.approved);
+        const approved = checkbox(chat, "approved", I18n.t("我的开放平台应用已获准在个人客户端接入该主播的直播间。"), t.approved);
+        const showOfficial = () => {
+            approved.parentElement.hidden = mode.value === "web";
+        };
+        mode.addEventListener("change", showOfficial);
+        showOfficial();
     }
     else {
-        field(chat, "room", p === "youtube" ? "直播视频 ID 或链接" : "自己的 Twitch 频道", t.room);
-        field(chat, "clientID", p === "youtube" ? "Google 桌面应用客户端 ID" : "Twitch 公开客户端 ID", t.clientID);
+        const room = field(chat, "room", p === "youtube"
+            ? I18n.t("直播视频 ID 或链接")
+            : I18n.t("自己的 Twitch 频道"), t.room);
+        field(chat, "clientID", p === "youtube"
+            ? I18n.t("Google 桌面应用客户端 ID")
+            : I18n.t("Twitch 公开客户端 ID"), t.clientID);
         if (p === "youtube")
-            secretField(chat, t, "clientSecret", "Google 桌面应用客户端密钥");
+            secretField(chat, t, "clientSecret", I18n.t("Google 桌面应用客户端密钥"));
+        checkbox(chat, "sendEnabled", I18n.t("允许我主动发送聊天（需重新授权）"), !!t.sendEnabled);
+        checkbox(chat, "ingestAccess", I18n.t("允许读取本频道的推流接入点与密钥"), !!t.ingestAccess);
+        if (p === "youtube") {
+            const popout = node("a", "", I18n.t("在 YouTube 打开原生聊天"));
+            popout.target = "_blank";
+            popout.rel = "noopener noreferrer";
+            popout.referrerPolicy = "no-referrer";
+            const updatePopout = () => {
+                const url = youtubeChatPopout(room.value);
+                if (url)
+                    popout.href = url;
+                else
+                    popout.removeAttribute("href");
+                popout.hidden = !url;
+            };
+            room.addEventListener("input", updatePopout);
+            updatePopout();
+            chat.append(popout);
+            checkbox(chat, "restFallback", I18n.t("gRPC 不可用时改用官方 REST 轮询"), !!t.restFallback);
+            checkbox(chat, "publicAPIKey", I18n.t("公开自有直播使用项目 API Key 读取（仍核对 OAuth 归属）"), !!t.publicAPIKey);
+            secretField(chat, t, "apiKey", "Google API Key");
+            chat.append(button(I18n.t("查找我的直播场次"), async () => {
+                await saveSettings();
+                const list = await http("/api/youtube/broadcasts", "POST");
+                if (!list?.length)
+                    throw new Error(I18n.t("没有找到正在直播或预约的场次"));
+                chat.querySelector(".broadcast-picker")?.remove();
+                const picker = node("div", "broadcast-picker"), box = node("select");
+                for (const show of list) {
+                    const o = node("option", "", show.title + " · " + show.status);
+                    o.value = show.id;
+                    box.append(o);
+                }
+                picker.append(box, button(I18n.t("使用此场次"), async () => {
+                    room.value = box.value;
+                    updatePopout();
+                    await saveSettings();
+                    picker.remove();
+                }));
+                chat.append(picker);
+            }));
+        }
+        chat.append(button(I18n.t("从平台读取推流信息"), async () => {
+            if (!input("ingestAccess").checked)
+                throw new Error(I18n.t("请先勾选允许读取推流信息"));
+            if (!confirm(I18n.t("使用该平台为本频道返回的推流地址和密钥替换已保存的凭据？")))
+                return;
+            await saveSettings();
+            await http("/api/platform/ingest", "POST", {
+                platform: p,
+                video: input("room").value,
+                sessionOnly,
+            });
+            await refresh();
+            openSettings(p);
+        }));
     }
-    checkbox(root, "sessionOnly", "新输入的凭据和授权令牌仅用于本次运行", sessionOnly);
+    checkbox(root, "sessionOnly", I18n.t("新输入的凭据和授权令牌仅用于本次运行"), sessionOnly);
     const actions = node("div", "setting-actions");
+    const privacy = node("a", "help", I18n.t("本机数据使用与撤销授权"));
+    privacy.href = "/privacy";
+    privacy.target = "_blank";
+    privacy.rel = "noreferrer";
+    chat.append(privacy);
     if (p !== "bilibili") {
-        actions.append(button("保存并授权", async () => authorize(p)));
+        actions.append(button(I18n.t("保存并授权"), async () => authorize(p)));
         if (p === "twitch")
-            actions.append(button("设备码授权", async () => authorize(p, true)));
-        actions.append(button("撤销授权", async () => {
-            if (!confirm("撤销此平台的聊天授权？"))
+            actions.append(button(I18n.t("设备码授权"), async () => authorize(p, true)));
+        actions.append(button(I18n.t("撤销授权"), async () => {
+            if (!confirm(I18n.t("撤销此平台的聊天授权？")))
                 return;
             await http(`/api/auth/${p}/revoke`, "POST");
             await refresh();
             openSettings(p);
         }));
     }
-    actions.append(button("清除此平台凭据", async () => {
-        if (!confirm("清除此平台已保存的推流和聊天凭据？"))
+    actions.append(button(I18n.t("清除此平台凭据"), async () => {
+        if (!confirm(I18n.t("清除此平台已保存的推流和聊天凭据？")))
             return;
         await http(`/api/secrets/${p}/clear`, "POST");
         await refresh();
@@ -540,7 +670,7 @@ form.addEventListener("submit", async (e) => {
     try {
         await saveSettings();
         dialog.close();
-        notify("设置已保存。", true);
+        notify(I18n.t("设置已保存。"), true);
     }
     catch (err) {
         problem(err);
@@ -549,29 +679,37 @@ form.addEventListener("submit", async (e) => {
         b.disabled = false;
     }
 });
-el("filter").addEventListener("change", (e) => {
-    const filter = e.target.value;
-    for (const p of platforms)
-        el(p + "-lane").hidden = filter !== "all" && p !== filter;
-    if (!paused)
-        scheduleScroll();
-});
-el("pause").addEventListener("click", () => {
-    paused = !paused;
-    el("pause").setAttribute("aria-pressed", String(paused));
-    el("pause").textContent = paused ? "恢复滚动" : "暂停滚动";
-    if (!paused)
-        scheduleScroll();
-});
 async function boot() {
     const fragment = new URLSearchParams(location.hash.slice(1));
     const token = fragment.get("token");
     if (location.hash)
         history.replaceState(null, "", location.pathname);
-    if (token)
-        csrf = (await http("/api/bootstrap", "POST", { token }))
-            .csrf;
+    if (token) {
+        try {
+            csrf = (await http("/api/bootstrap", "POST", { token }))
+                .csrf;
+        }
+        catch (e) {
+            dockPairing();
+            throw e;
+        }
+    }
+    else {
+        const auth = await fetch("/api/status", {
+            credentials: "same-origin",
+            cache: "no-store",
+        });
+        if (auth.status === 401) {
+            dockPairing();
+            return;
+        }
+        if (!auth.ok)
+            throw new Error(I18n.t("本机控制台暂时不可用"));
+    }
     createRows();
+    ChatViews.mount(el("chat-lanes"), document.querySelector(".chat-tools"), async (id, op) => {
+        await http(`/api/chat/${id}/${op}`, "POST", { sessionOnly });
+    }, refresh, problem);
     await refresh();
     listen();
     action(el("setup-obs"), async () => openSettings("obs"));
@@ -580,16 +718,46 @@ async function boot() {
         await refresh();
     });
     action(el("exit"), async () => {
-        if (!confirm("退出直播台并停止所有转推和弹幕连接？"))
+        if (!confirm(I18n.t("退出直播台并停止所有转推和弹幕连接？")))
             return;
         await http("/api/exit", "POST");
         source?.close();
         document
             .querySelectorAll("button,select")
             .forEach((n) => (n.disabled = true));
-        el("ui-connection").textContent = "已退出";
+        el("ui-connection").textContent = I18n.t("已退出");
         el("ui-connection").className = "connection";
-        notify("直播台已退出，可以关闭此页面。", true);
+        notify(I18n.t("直播台已退出，可以关闭此页面。"), true);
     });
+    OperatorControls.mount();
+    await Destinations.init();
+}
+function dockPairing() {
+    if (el("dock-pair"))
+        return;
+    const box = node("form", "group");
+    box.id = "dock-pair";
+    const text = field(box, "ticket", I18n.t("本机控制台配对链接"), "", I18n.t("在已登录的直播工具 → OBS 联动中复制一次性配对链接。"), "password");
+    const submit = node("button", "save", I18n.t("配对此窗口"));
+    submit.type = "submit";
+    box.append(submit);
+    document.querySelector("main")?.prepend(box);
+    box.onsubmit = async (e) => {
+        e.preventDefault();
+        try {
+            const url = new URL(text.value);
+            if (url.origin !== location.origin || url.pathname !== "/")
+                throw new Error(I18n.t("请使用本机控制台生成的配对链接"));
+            const value = new URLSearchParams(url.hash.slice(1)).get("token");
+            text.value = "";
+            if (!value)
+                throw new Error(I18n.t("链接缺少一次性配对码"));
+            await http("/api/bootstrap", "POST", { token: value });
+            location.reload();
+        }
+        catch (err) {
+            problem(err);
+        }
+    };
 }
 boot().catch(problem);

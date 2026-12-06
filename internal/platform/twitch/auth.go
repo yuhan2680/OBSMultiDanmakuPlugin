@@ -19,8 +19,25 @@ import (
 const idAPI = "https://id.twitch.tv/oauth2"
 const chatScope = "user:read:chat"
 
+func scopeFor(c chat.Config) string {
+	if c.Mode == "irc" {
+		return "chat:read"
+	}
+	return chatScope
+}
+
+func scopes(c chat.Config) []string {
+	v := []string{scopeFor(c)}
+	if c.SendEnabled {
+		v = append(v, "user:write:chat")
+	}
+	if c.IngestAccess {
+		v = append(v, "channel:read:stream_key")
+	}
+	return v
+}
 func config(c chat.Config) oauth2.Config {
-	return oauth2.Config{ClientID: c.ClientID, Scopes: []string{chatScope}, Endpoint: oauth2.Endpoint{AuthURL: idAPI + "/authorize", TokenURL: idAPI + "/token", AuthStyle: oauth2.AuthStyleInParams}}
+	return oauth2.Config{ClientID: c.ClientID, Scopes: scopes(c), Endpoint: oauth2.Endpoint{AuthURL: idAPI + "/authorize", TokenURL: idAPI + "/token", AuthStyle: oauth2.AuthStyleInParams}}
 }
 
 func Authorize(ctx context.Context, c chat.Config, redirect string, launch func(string) error, callbacks <-chan chat.Callback) error {
@@ -74,7 +91,7 @@ func AuthorizeDevice(ctx context.Context, c chat.Config, _ string, launch func(s
 	if c.ClientID == "" {
 		return fmt.Errorf("请先填写 Twitch Public Client ID：%w", chat.ErrAction)
 	}
-	form := url.Values{"client_id": {c.ClientID}, "scopes": {chatScope}}
+	form := url.Values{"client_id": {c.ClientID}, "scopes": {strings.Join(scopes(c), " ")}}
 	d, status, err := devicePost(ctx, "/device", form)
 	if err != nil {
 		return err

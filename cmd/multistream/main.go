@@ -12,10 +12,12 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/app"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/desktop"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/localui"
 )
 
@@ -26,50 +28,134 @@ func main() {
 	}
 }
 func run() error {
+	uiPort := flag.Int("ui-port", config.UIPort, "本机控制台端口，其他端口使用独立的实例目录，0 由系统分配")
 	noBrowser := flag.Bool("no-browser", false, "在终端显示一次性控制台链接")
+	minimized := flag.Bool("minimized", false, "仅在 Windows 系统托盘启动")
+	noTray := flag.Bool("no-tray", false, "在 Windows 使用终端，不添加托盘图标")
+	autostart := flag.String("autostart", "", "Windows 登录时启动：on / off / status")
 	recoverSettings := flag.Bool("recover-settings", false, "备份现有设置文件，使用安全默认值")
 	flag.Parse()
-	addr := fmt.Sprintf("127.0.0.1:%d", config.UIPort)
-	listener, err := net.Listen("tcp4", addr)
-	if err != nil {
-		return fmt.Errorf("无法启动控制台，端口 %d 已占用。如果程序已运行，请在原程序窗口按回车重新打开控制台", config.UIPort)
+	if *uiPort < 0 || *uiPort > 65535 {
+		return errors.New("控制台端口范围为 0 至 65535")
 	}
-	defer listener.Close()
+	if *autostart != "" {
+		if *uiPort != config.UIPort {
+			return errors.New("登录启动选项仅适用于默认控制台实例")
+		}
+		return startupCommand(*autostart)
+	}
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		return errors.New("无法确定当前用户的配置目录")
 	}
-	store, err := config.Open(filepath.Join(dir, config.Service), *recoverSettings)
+	dir = filepath.Join(dir, config.Service)
+	addr := fmt.Sprintf("127.0.0.1:%d", *uiPort)
+	listener, err := net.Listen("tcp4", addr)
+	if *uiPort != config.UIPort {
+		port := *uiPort
+		if err == nil {
+			port = listener.Addr().(*net.TCPAddr).Port
+		}
+		dir = filepath.Join(dir, "instances", strconv.Itoa(port))
+	}
+	if err != nil {
+		if !*recoverSettings {
+			// A second double-click may overlap the first process's initialization.
+			for range 6 {
+				if desktop.Activate(dir) {
+					fmt.Println("已通知正在运行的直播台打开控制台。")
+					return nil
+				}
+				time.Sleep(80 * time.Millisecond)
+			}
+		}
+		return fmt.Errorf("无法启动控制台，端口 %d 已占用。请检查占用程序，恢复设置前请先退出当前实例", *uiPort)
+	}
+	defer listener.Close()
+	store, err := config.Open(dir, *recoverSettings)
 	if err != nil {
 		return err
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	controller := app.New(store, openBrowser)
+	addr = listener.Addr().String()
+	controller := app.NewAtPort(store, openBrowser, listener.Addr().(*net.TCPAddr).Port)
+	if store.Settings().Automation.ArmOnLaunch {
+		if err := controller.Session(true); err != nil {
+			fmt.Fprintln(os.Stderr, "自动待命未启动：", err)
+		}
+	}
 	ui := localui.New(controller, addr, stop)
 	server := &http.Server{Handler: ui, ReadTimeout: 10 * time.Second, ReadHeaderTimeout: 4 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10,
 		BaseContext: func(net.Listener) context.Context { return ctx }, ErrorLog: log.New(os.Stderr, "HTTP: ", 0)}
 	result := make(chan error, 1)
 	go func() { result <- server.Serve(listener) }()
-	browse := func() {
+	browse := func(interactive bool) {
 		u := ui.BrowserURL()
-		if *noBrowser || openBrowser(u) != nil {
+		if (!interactive && *noBrowser) || openBrowser(u) != nil {
 			fmt.Println("请在本机浏览器打开此一次性链接（两分钟内有效）：")
 			fmt.Println(u)
 		}
 	}
+	activate, closeActivation, activationErr := desktop.ListenActivation(dir)
+	if activationErr == nil {
+		defer closeActivation()
+	} else {
+		fmt.Fprintln(os.Stderr, "单实例唤起不可用：", activationErr)
+	}
+	var tray *desktop.Tray
+	var trayCommands <-chan desktop.Command
+	if !*noTray && !*noBrowser {
+		t, e := desktop.StartTray()
+		if e == nil {
+			tray = t
+			trayCommands = tray.Commands
+			defer tray.Close()
+		} else if !errors.Is(e, desktop.ErrUnavailable) {
+			fmt.Fprintln(os.Stderr, "系统托盘不可用：", e)
+		}
+	}
 	fmt.Println("多平台直播控制台 · 关闭浏览器后程序继续运行。按回车重新打开控制台，按 Ctrl+C 退出。")
-	browse()
+	if *minimized && tray != nil {
+		desktop.HideOwnConsole()
+	} else {
+		browse(false)
+	}
 	go func() {
 		sc := bufio.NewScanner(os.Stdin)
 		for sc.Scan() && ctx.Err() == nil {
-			browse()
+			browse(false)
 		}
 	}()
-	select {
-	case <-ctx.Done():
-	case err = <-result:
-		stop()
+	actions := desktopActions{app: controller, browse: func() { browse(true) }, exit: stop}
+	var raised time.Time
+running:
+	for {
+		select {
+		case <-ctx.Done():
+			break running
+		case err = <-result:
+			stop()
+			break running
+		case _, ok := <-activate:
+			if !ok {
+				activate = nil
+				continue
+			}
+			if time.Since(raised) > time.Second {
+				browse(false)
+				raised = time.Now()
+			}
+		case command, ok := <-trayCommands:
+			if !ok {
+				trayCommands = nil
+				continue
+			}
+			if failure := actions.handle(command); failure != nil {
+				fmt.Fprintln(os.Stderr, failure)
+				tray.NotifyError(failure.Error())
+			}
+		}
 	}
 	done := make(chan struct{})
 	go func() {

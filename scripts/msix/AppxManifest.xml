@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap rescap">
+  <Identity Name="yuhan2680.OBSMultiDanmakuPlugin" Version="1.0.0.0"
+    Publisher="CN=MultistreamLocalPreview" ProcessorArchitecture="x64"/>
+  <Properties>
+    <DisplayName>OBS Multi Danmaku</DisplayName>
+    <PublisherDisplayName>OBSMultiDanmakuPlugin</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0"/>
+  </Dependencies>
+  <Resources><Resource Language="zh-CN"/></Resources>
+  <Applications>
+    <Application Id="Multistream" Executable="multistream.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="OBS Multi Danmaku" Description="Local multi-platform live chat and stream relay"
+        BackgroundColor="transparent" Square44x44Logo="Assets\SmallLogo.png" Square150x150Logo="Assets\TileLogo.png"/>
+    </Application>
+  </Applications>
+  <Capabilities><rescap:Capability Name="runFullTrust"/></Capabilities>
+</Package>

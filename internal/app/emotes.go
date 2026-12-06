@@ -1,0 +1,27 @@
+package app
+
+import (
+	"context"
+	"errors"
+
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/emotes"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/twitch"
+)
+
+// Both operator commands and a completed OAuth exchange invalidate old readers.
+func (a *App) resetEmotes() {
+	a.emoteCache.Swap(emotes.New()).Close()
+}
+func (a *App) EmoteCache() *emotes.Cache {
+	a.op.Lock()
+	defer a.op.Unlock()
+	return a.emoteCache.Load()
+}
+func (a *App) TwitchGlobalEmotes(ctx context.Context, cache *emotes.Cache) ([]emotes.Item, error) {
+	a.op.Lock()
+	defer a.op.Unlock()
+	if a.emoteCache.Load() != cache {
+		return nil, errors.New("当前直播方案已更改，请重新打开设置")
+	}
+	return twitch.GlobalEmotes(ctx, a.credentials(ctx, a.store.Settings().Get("twitch"), a.store.Temporary("twitch/token")))
+}

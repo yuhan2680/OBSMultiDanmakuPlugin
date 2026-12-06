@@ -1,0 +1,379 @@
+// Package emotes downloads whole opt-in public packs to a bounded memory cache.
+// Chat reception and image reads never initiate remote requests.
+package emotes
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"image"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
+	"io"
+	"net/http"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+	"unicode"
+	"unicode/utf8"
+)
+
+type Item struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Provider string `json:"provider,omitempty"`
+}
+type Asset struct {
+	Data []byte
+	MIME string
+}
+type Result struct {
+	Items   []Item `json:"items"`
+	Skipped int    `json:"skipped"`
+}
+type collection struct {
+	items  []Item
+	images map[string]Asset
+}
+type Cache struct {
+	Session string
+	ctx     context.Context
+	stop    context.CancelFunc
+	mu      sync.Mutex
+	packs   map[string]collection
+	next    map[string]time.Time
+	busy    bool
+	client  *http.Client
+}
+
+var idPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,96}$`)
+var unavailable = errors.New("表情服务目前不可用")
+var limited = errors.New("请求受限，请稍后再试")
+var denied = errors.New("表情服务拒绝访问")
+
+type retryLimit struct{ until time.Time }
+
+func (e *retryLimit) Error() string { return limited.Error() }
+func (e *retryLimit) Unwrap() error { return limited }
+
+const maxItems = 192
+const maxPackBytes = 8 << 20
+const maxImage = 160 << 10
+
+func New() *Cache {
+	ctx, stop := context.WithCancel(context.Background())
+	return &Cache{
+		Session: rand.Text(),
+		ctx:     ctx,
+		stop:    stop,
+		packs:   map[string]collection{},
+		next:    map[string]time.Time{},
+		client: &http.Client{
+			Timeout:       8 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+	}
+}
+
+func (c *Cache) Close() {
+	c.stop()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	clear(c.packs)
+}
+func (c *Cache) list() []Item {
+	var out = []Item{}
+	for _, src := range []string{"twitch", "7tv", "bttv", "ffz", "bilibili-local", "youtube-local", "twitch-local"} {
+		out = append(out, c.packs[src].items...)
+	}
+	return out
+}
+func (c *Cache) Items() []Item {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.list()
+}
+func (c *Cache) Image(src, id string) (Asset, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	a, ok := c.packs[src].images[id]
+	return a, ok
+}
+func (c *Cache) Clear() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.busy {
+		return errors.New("请等待当前表情同步完成")
+	}
+	clear(c.packs)
+	return nil
+}
+
+func validName(name string) bool {
+	return name != "" && len(name) <= 96 && utf8.ValidString(name) && strings.IndexFunc(name, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) < 0
+}
+
+// Import associates an operator's image with one exact code on one platform.
+func (c *Cache) Import(platform, name string, data []byte) ([]Item, error) {
+	if !slices.Contains([]string{"youtube", "bilibili", "twitch"}, platform) || !validName(name) || len(data) > 64<<10 {
+		return nil, errors.New("本机表情须使用有效代码和 64 KiB 以内的位图")
+	}
+	asset, ok := raster(data)
+	if !ok {
+		return nil, errors.New("本机表情须使用有效代码和 64 KiB 以内的位图")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.ctx.Err() != nil {
+		return nil, errors.New("当前直播方案已更改，请重新打开设置")
+	}
+	if c.busy {
+		return nil, errors.New("请等待当前表情同步完成")
+	}
+	src := platform + "-local"
+	pack := c.packs[src]
+	if pack.images == nil {
+		pack.images = map[string]Asset{}
+	}
+	// A code replacement overwrites its prior bytes and entry atomically.
+	hash := sha256.Sum256([]byte(name))
+	id := hex.EncodeToString(hash[:12])
+	item := Item{Provider: src, ID: id, Name: name}
+	if _, exists := pack.images[id]; !exists {
+		if len(pack.items) >= 64 {
+			return nil, errors.New("每个平台最多导入 64 个本机表情")
+		}
+		pack.items = append(pack.items, item)
+	}
+	pack.images[id] = asset
+	c.packs[src] = pack
+	return c.list(), nil
+}
+func (c *Cache) get(ctx context.Context, dest string, limit int) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, dest, nil)
+	if err != nil {
+		return nil, unavailable
+	}
+	res, err := c.client.Do(req)
+	if err != nil {
+		return nil, unavailable
+	}
+	defer res.Body.Close()
+	switch res.StatusCode {
+	case http.StatusOK:
+	case http.StatusTooManyRequests:
+		wait := res.Header.Get("Retry-After")
+		until, _ := http.ParseTime(wait)
+		if seconds, err := strconv.ParseUint(wait, 10, 31); err == nil {
+			until = time.Now().Add(time.Duration(seconds) * time.Second)
+		}
+		return nil, &retryLimit{until}
+	case http.StatusForbidden, http.StatusUnauthorized:
+		return nil, denied
+	default:
+		return nil, unavailable
+	}
+	b, err := io.ReadAll(io.LimitReader(res.Body, int64(limit)+1))
+	if err != nil || len(b) > limit {
+		return nil, unavailable
+	}
+	return b, nil
+}
+func (c *Cache) manifest(ctx context.Context, src string, twitch func(context.Context) ([]Item, error)) ([]Item, error) {
+	if src == "twitch" {
+		return twitch(ctx)
+	}
+	endpoint := map[string]string{"7tv": "https://7tv.io/v3/emote-sets/global", "bttv": "https://api.betterttv.net/3/cached/emotes/global", "ffz": "https://api.frankerfacez.com/v1/set/global"}[src]
+	raw, err := c.get(ctx, endpoint, 4<<20)
+	if err != nil {
+		return nil, err
+	}
+	var out []Item
+	switch src {
+	case "7tv":
+		var r struct{ Emotes []Item }
+		if json.Unmarshal(raw, &r) != nil {
+			return nil, unavailable
+		}
+		out = r.Emotes
+	case "bttv":
+		var r []struct {
+			ID, Code string
+			Modifier bool
+		}
+		if json.Unmarshal(raw, &r) != nil {
+			return nil, unavailable
+		}
+		for _, e := range r {
+			if !e.Modifier {
+				out = append(out, Item{ID: e.ID, Name: e.Code})
+			}
+		}
+	case "ffz":
+		var r struct {
+			Default []int `json:"default_sets"`
+			Sets    map[string]struct {
+				Emoticons []struct {
+					ID     int
+					Name   string
+					Hidden bool
+				}
+			}
+		}
+		if json.Unmarshal(raw, &r) != nil {
+			return nil, unavailable
+		}
+		for _, set := range r.Default {
+			for _, e := range r.Sets[strconv.Itoa(set)].Emoticons {
+				if !e.Hidden && e.ID > 0 {
+					out = append(out, Item{ID: strconv.Itoa(e.ID), Name: e.Name})
+				}
+			}
+		}
+	}
+	if len(out) == 0 {
+		return nil, unavailable
+	}
+	return out, nil
+}
+func imageURL(src, id string) string {
+	// No URLs or hosts from returned manifests are used.
+	switch src {
+	case "7tv":
+		return "https://cdn.7tv.app/emote/" + id + "/1x.webp"
+	case "bttv":
+		return "https://cdn.betterttv.net/emote/" + id + "/1x"
+	case "ffz":
+		return "https://cdn.frankerfacez.com/emote/" + id + "/1"
+	case "twitch":
+		return "https://static-cdn.jtvnw.net/emoticons/v2/" + id + "/static/dark/1.0"
+	}
+	return ""
+}
+func raster(b []byte) (Asset, bool) {
+	m := http.DetectContentType(b)
+	var w, h int
+	switch m {
+	case "image/png", "image/jpeg", "image/gif":
+		cfg, _, err := image.DecodeConfig(bytes.NewReader(b))
+		if err != nil {
+			return Asset{}, false
+		}
+		w, h = cfg.Width, cfg.Height
+	case "image/webp":
+		// Canvas dimensions are safely available from the RIFF chunk header.
+		if len(b) < 30 || int(binary.LittleEndian.Uint32(b[4:8])) != len(b)-8 {
+			return Asset{}, false
+		}
+		switch string(b[12:16]) {
+		case "VP8X":
+			w = 1 + int(b[24]) + int(b[25])<<8 + int(b[26])<<16
+			h = 1 + int(b[27]) + int(b[28])<<8 + int(b[29])<<16
+		case "VP8L":
+			if b[20] != 0x2f {
+				return Asset{}, false
+			}
+			v := binary.LittleEndian.Uint32(b[21:25])
+			w = 1 + int(v&0x3fff)
+			h = 1 + int((v>>14)&0x3fff)
+		case "VP8 ":
+			if !bytes.Equal(b[23:26], []byte{0x9d, 0x01, 0x2a}) {
+				return Asset{}, false
+			}
+			w = int(binary.LittleEndian.Uint16(b[26:28]) & 0x3fff)
+			h = int(binary.LittleEndian.Uint16(b[28:30]) & 0x3fff)
+		}
+	}
+	if w < 1 || h < 1 || w > 384 || h > 384 {
+		return Asset{}, false
+	}
+	return Asset{Data: b, MIME: m}, true
+}
+
+func (c *Cache) Sync(ctx context.Context, src string, twitch func(context.Context) ([]Item, error)) (result Result, err error) {
+	if !slices.Contains([]string{"7tv", "bttv", "ffz", "twitch"}, src) {
+		return Result{}, errors.New("表情来源无效")
+	}
+	c.mu.Lock()
+	if c.ctx.Err() != nil {
+		c.mu.Unlock()
+		return Result{}, context.Canceled
+	}
+	if c.busy {
+		c.mu.Unlock()
+		return Result{}, errors.New("请等待当前表情同步完成")
+	}
+	if time.Now().Before(c.next[src]) {
+		c.mu.Unlock()
+		return Result{}, limited
+	}
+	c.busy = true
+	c.next[src] = time.Now().Add(10 * time.Minute)
+	c.mu.Unlock()
+	defer func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		c.busy = false
+		var limit *retryLimit
+		if errors.As(err, &limit) && limit.until.After(c.next[src]) {
+			c.next[src] = limit.until
+		}
+	}()
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	stop := context.AfterFunc(c.ctx, cancel)
+	defer stop()
+	items, err := c.manifest(ctx, src, twitch)
+	if err != nil {
+		return Result{}, err
+	}
+	pack := collection{images: map[string]Asset{}}
+	bytesUsed := 0
+	for _, item := range items[:min(maxItems, len(items))] {
+		if ctx.Err() != nil {
+			return Result{}, unavailable
+		}
+		if !idPattern.MatchString(item.ID) || !validName(item.Name) {
+			continue
+		}
+		if _, ok := pack.images[item.ID]; !ok {
+			b, err := c.get(ctx, imageURL(src, item.ID), maxImage)
+			if errors.Is(err, limited) || errors.Is(err, denied) {
+				return Result{}, err
+			}
+			if err != nil {
+				continue
+			}
+			a, ok := raster(b)
+			if !ok {
+				continue
+			}
+			if bytesUsed+len(b) > maxPackBytes {
+				break
+			}
+			bytesUsed += len(b)
+			pack.images[item.ID] = a
+		}
+		item.Provider = src
+		pack.items = append(pack.items, item)
+	}
+	if len(pack.items) == 0 {
+		return Result{}, unavailable
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.ctx.Err() != nil {
+		return Result{}, errors.New("当前直播方案已更改，请重新打开设置")
+	}
+	c.packs[src] = pack
+	return Result{Items: c.list(), Skipped: len(items) - len(pack.items)}, nil
+}

@@ -1,4 +1,4 @@
-"""Regenerate the embedded Windows build inventory using only Python and Go."""
+"""Regenerate the embedded license inventory for all six release targets."""
 import hashlib
 import json
 import os
@@ -8,11 +8,13 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "internal/localui"
-ENV = dict(os.environ, GOOS="windows", GOARCH="amd64", CGO_ENABLED="0")
+RELEASE_GO = json.loads((ROOT / "scripts/release-versions.json").read_text(encoding="utf-8"))["go"]
+ENV = dict(os.environ, GOOS="windows", GOARCH="amd64", CGO_ENABLED="0", GOTOOLCHAIN=RELEASE_GO)
 
 
-def go(*args):
-    return subprocess.check_output(["go", *args], cwd=ROOT, env=ENV, encoding="utf-8")
+def go(*args, target=None):
+    env = ENV if target is None else dict(ENV, GOOS=target[0], GOARCH=target[1])
+    return subprocess.check_output(["go", *args], cwd=ROOT, env=env, encoding="utf-8")
 
 
 def objects(data):
@@ -57,13 +59,17 @@ def license_ids(root):
 
 
 def main():
-    packages = list(objects(go("list", "-deps", "-json", "./cmd/multistream")))
+    packages = {}
+    for target_os in ("windows", "linux", "darwin"):
+        for arch in ("amd64", "arm64"):
+            for pkg in objects(go("list", "-deps", "-json", "./cmd/multistream", target=(target_os, arch))):
+                packages[pkg["Dir"]] = pkg
     modules = {m["Path"]: m for m in objects(go("list", "-m", "-json", "all"))}
     go_root = Path(go("env", "GOROOT").strip())
     go_version = go("env", "GOVERSION").strip()
     sources = {}
     components = {}
-    for pkg in packages:
+    for pkg in packages.values():
         mod = pkg.get("Module")
         if mod and mod.get("Main"):
             continue

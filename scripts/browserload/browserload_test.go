@@ -52,7 +52,15 @@ new MutationObserver((changes) => {
 }).observe(document.body, {childList:true, subtree:true});
 `
 
-func TestBrowserChatLoad(t *testing.T) {
+type browserFixture struct {
+	app        *app.App
+	subscribed <-chan struct{}
+	result     <-chan json.RawMessage
+	ctx        context.Context
+}
+
+func startBrowser(t *testing.T, script string) browserFixture {
+	t.Helper()
 	chrome := os.Getenv("MULTISTREAM_TEST_CHROME")
 	if chrome == "" {
 		t.Skip("set MULTISTREAM_TEST_CHROME to run the optional browser benchmark")
@@ -62,7 +70,7 @@ func TestBrowserChatLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	controller := app.New(store, func(string) error { return nil })
-	defer controller.Close()
+	t.Cleanup(controller.Close)
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -70,7 +78,7 @@ func TestBrowserChatLoad(t *testing.T) {
 	host := ln.Addr().String()
 	console := localui.New(controller, host, func() {})
 	subscribed := make(chan struct{}, 1)
-	result := make(chan []int, 1)
+	result := make(chan json.RawMessage, 1)
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != host {
 			http.Error(w, "wrong host", http.StatusForbidden)
@@ -89,14 +97,14 @@ func TestBrowserChatLoad(t *testing.T) {
 			fmt.Fprint(w, strings.Replace(page.Body.String(), "</head>", `<script defer src="/test-probe.js"></script></head>`, 1))
 		case "/test-probe.js":
 			w.Header().Set("Content-Type", "text/javascript")
-			fmt.Fprint(w, probe)
+			fmt.Fprint(w, script)
 		case "/test-result":
 			if r.Method != "POST" || r.Header.Get("Origin") != "http://"+host {
 				http.Error(w, "wrong origin", http.StatusForbidden)
 				return
 			}
-			var values []int
-			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 16000)).Decode(&values) == nil && len(values) == count {
+			var values json.RawMessage
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 16000)).Decode(&values) == nil {
 				select {
 				case result <- values:
 				default:
@@ -115,14 +123,20 @@ func TestBrowserChatLoad(t *testing.T) {
 	})
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 3 * time.Second}
 	go server.Serve(ln)
-	defer server.Close()
+	t.Cleanup(func() { server.Close() })
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
-	defer cancel()
+	t.Cleanup(cancel)
 	cmd := exec.CommandContext(ctx, chrome, "--headless", "--disable-gpu", "--disable-background-networking", "--no-first-run", "--disable-component-update", "--window-size=1280,1200", "--user-data-dir="+t.TempDir(), "http://"+host+"/test-start")
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { cancel(); cmd.Wait() }()
+	t.Cleanup(func() { cancel(); cmd.Wait() })
+	return browserFixture{controller, subscribed, result, ctx}
+}
+
+func TestBrowserChatLoad(t *testing.T) {
+	fixture := startBrowser(t, probe)
+	ctx, controller, subscribed, result := fixture.ctx, fixture.app, fixture.subscribed, fixture.result
 	select {
 	case <-subscribed:
 	case <-ctx.Done():
@@ -137,7 +151,11 @@ func TestBrowserChatLoad(t *testing.T) {
 	}
 	elapsed := time.Since(start)
 	select {
-	case samples := <-result:
+	case data := <-result:
+		var samples []int
+		if err := json.Unmarshal(data, &samples); err != nil || len(samples) != count {
+			t.Fatal("invalid browser samples")
+		}
 		sort.Ints(samples)
 		p95 := samples[(95*count+99)/100-1]
 		t.Logf("%d messages, %.1f/s; receipt to post-paint opportunity p50=%dms p95=%dms max=%dms", count, float64(count-1)/elapsed.Seconds(), samples[count/2-1], p95, samples[count-1])
