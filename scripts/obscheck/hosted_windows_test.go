@@ -37,6 +37,9 @@ func TestHostedStudioCapture(t *testing.T) {
 	t.Run("WGCWindowDefault", func(t *testing.T) {
 		runCapture(t, exe, captureBackend{"WGCWindowDefault", 2, false}, hostedWindowOnly)
 	})
+	t.Run("D3DGame", func(t *testing.T) {
+		runHostedGame(t, exe)
+	})
 }
 
 var hostedUser = windows.NewLazySystemDLL("user32.dll")

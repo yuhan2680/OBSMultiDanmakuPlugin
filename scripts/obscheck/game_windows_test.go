@@ -1,0 +1,300 @@
+//go:build windows && obscheck
+
+package obscheck
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+	"unsafe"
+
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/obs"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/overlay"
+	"golang.org/x/sys/windows"
+)
+
+// This child runs the real overlay manager on the parent's isolated desktop.
+// Only the three fixed states written in its disposable directory are accepted.
+func TestHostedOverlayFixture(t *testing.T) {
+	dir := os.Getenv("MULTISTREAM_GRAPHICS_DIR")
+	if dir == "" || os.Getenv("MULTISTREAM_HOSTED_CAPTURE") != "1" || os.Getenv("GITHUB_ACTIONS") != "true" || os.Getenv("RUNNER_ENVIRONMENT") != "github-hosted" {
+		t.Skip("requires a hosted game capture fixture")
+	}
+	buffer := chat.NewBuffer()
+	manager := overlay.New(buffer, dir)
+	defer manager.Close()
+	buffer.Publish(chat.Event{Platform: "twitch", RoomID: "synthetic", Kind: "chat", AuthorName: "Fixture", Text: "Synthetic chat", ReceivedAt: time.Now()})
+	style := overlay.Style{Font: "Segoe UI", Size: 16, Weight: 400, Line: 1.2, Text: "#ffffff", Author: "#ffffff", Time: "#ffffff", Youtube: "#ffffff", Bilibili: "#ffffff", Twitch: "#ffffff", Opacity: 100, BackgroundAlpha: 100, Border: "none", Align: "left", Limit: 100, Mode: "list", Speed: 100, Rows: 2, Area: 100}
+	for _, state := range []string{"public-red", "private-green", "public-green"} {
+		waitForFile(t, filepath.Join(dir, state), 2*time.Minute)
+		style.Background = "#29c753"
+		if state == "public-red" {
+			style.Background = "#cb452e"
+		}
+		allowed := state != "private-green"
+		o := overlay.Options{Open: true, Opacity: 100, AllowCapture: allowed, ConfirmCapture: allowed, Style: &style}
+		if err := manager.Set("twitch", o); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, state+"-ready"), []byte("ready"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	waitForFile(t, filepath.Join(dir, "stop"), time.Minute)
+}
+
+func waitForFile(t *testing.T, path string, timeout time.Duration) {
+	t.Helper()
+	until := time.Now().Add(timeout)
+	for time.Now().Before(until) {
+		if _, err := os.Stat(path); err == nil {
+			return
+		}
+		time.Sleep(75 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for %s", filepath.Base(path))
+}
+
+func startFixtureProcess(t *testing.T, desktop string, args ...string) windows.ProcessInformation {
+	t.Helper()
+	wide := func(s string) *uint16 {
+		p, err := windows.UTF16PtrFromString(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	si := windows.StartupInfo{Desktop: wide(desktop)}
+	si.Cb = uint32(unsafe.Sizeof(si))
+	var pi windows.ProcessInformation
+	if err := windows.CreateProcess(wide(args[0]), wide(windows.ComposeCommandLine(args)), nil, nil, false, windows.CREATE_NO_WINDOW, nil, nil, &si, &pi); err != nil {
+		t.Fatal(err)
+	}
+	windows.CloseHandle(pi.Thread)
+	t.Cleanup(func() {
+		windows.TerminateProcess(pi.Process, 0)
+		windows.WaitForSingleObject(pi.Process, 3000)
+		windows.CloseHandle(pi.Process)
+	})
+	return pi
+}
+
+func windowByProcess(t *testing.T, desktop string, process windows.ProcessInformation, title string) uintptr {
+	t.Helper()
+	name, _ := windows.UTF16PtrFromString(desktop)
+	hdesk, _, _ := hostedUser.NewProc("OpenDesktopW").Call(uintptr(unsafe.Pointer(name)), 0, 0, 0x41)
+	if hdesk == 0 {
+		t.Fatal("cannot open synthetic desktop")
+	}
+	defer hostedUser.NewProc("CloseDesktop").Call(hdesk)
+	var match uintptr
+	find := windows.NewCallback(func(h, _ uintptr) uintptr {
+		var pid uint32
+		hostedUser.NewProc("GetWindowThreadProcessId").Call(h, uintptr(unsafe.Pointer(&pid)))
+		if pid == process.ProcessId {
+			var value [128]uint16
+			hostedUser.NewProc("GetWindowTextW").Call(h, uintptr(unsafe.Pointer(&value[0])), uintptr(len(value)))
+			if windows.UTF16ToString(value[:]) == title {
+				match = h
+				return 0
+			}
+		}
+		return 1
+	})
+	for until := time.Now().Add(6 * time.Second); time.Now().Before(until); {
+		hostedUser.NewProc("EnumDesktopWindows").Call(hdesk, find, 0)
+		if match != 0 {
+			return match
+		}
+		if rc, _ := windows.WaitForSingleObject(process.Process, 0); rc == windows.WAIT_OBJECT_0 {
+			var code uint32
+			windows.GetExitCodeProcess(process.Process, &code)
+			t.Skipf("synthetic graphics process exited before its window appeared (code %d)", code)
+		}
+		time.Sleep(80 * time.Millisecond)
+	}
+	t.Skip("could not match the exact fixture PID and title on its isolated desktop")
+	return 0
+}
+
+func seedGame(t *testing.T, dir, renderer, monitor, password string, port int) {
+	t.Helper()
+	seed(t, dir, "about:blank", "", password, port)
+	path := filepath.Join(dir, "config", "obs-studio", "basic", "scenes", "Synthetic.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var collection map[string]any
+	if err := json.Unmarshal(raw, &collection); err != nil {
+		t.Fatal(err)
+	}
+	sources := collection["sources"].([]any)
+	game := sources[0].(map[string]any)
+	game["id"], game["versioned_id"], game["name"] = "game_capture", "game_capture", "Game"
+	game["settings"] = map[string]any{"capture_mode": "window", "window": renderer + ":" + renderer + ":SyntheticD3D.exe", "priority": 1, "capture_audio": false, "capture_cursor": false}
+	displayID := "9e2fd30f-60e9-4836-96f4-637c689806d8"
+	display := map[string]any{"id": "monitor_capture", "versioned_id": "monitor_capture", "name": "Screen", "uuid": displayID, "enabled": true, "settings": map[string]any{"monitor_id": monitor, "method": 1, "capture_cursor": false, "force_sdr": true}}
+	scene := sources[1].(map[string]any)
+	settings := scene["settings"].(map[string]any)
+	items := settings["items"].([]any)
+	items[0].(map[string]any)["name"] = "Game"
+	settings["id_counter"] = 2
+	settings["items"] = append(items, map[string]any{"name": "Screen", "source_uuid": displayID, "id": 2, "visible": true, "align": 5, "scale": map[string]int{"x": 1, "y": 1}})
+	collection["sources"] = []any{game, display, scene}
+	raw, err = json.Marshal(collection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func runHostedGame(t *testing.T, obsExe string) {
+	t.Helper()
+	renderer := os.Getenv("MULTISTREAM_GAME_EXE")
+	expected := filepath.Join(os.Getenv("RUNNER_TEMP"), "SyntheticD3D", "Release", "SyntheticD3D.exe")
+	if renderer == "" {
+		t.Skip("Windows SDK rendering fixture was unavailable")
+	}
+	if !strings.EqualFold(filepath.Clean(renderer), expected) {
+		t.Fatal("unexpected D3D fixture")
+	}
+	name := "Synthetic" + rand.Text()
+	desktop := activateHostedFixture(t, name)
+	background := solidFixture(t, name+"Background", name, 0x434343, false)
+	title := name + "Game"
+	gameProcess := startFixtureProcess(t, name, renderer, title)
+	gameWindow := windowByProcess(t, name, gameProcess, title)
+	settingsDir := t.TempDir()
+	t.Setenv("MULTISTREAM_GRAPHICS_DIR", settingsDir)
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	layerProcess := startFixtureProcess(t, name, self, "-test.run=^TestHostedOverlayFixture$", "-test.timeout=3m")
+	setState := func(state string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(settingsDir, state), []byte("set"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		waitForFile(t, filepath.Join(settingsDir, state+"-ready"), 10*time.Second)
+	}
+	setState("public-red")
+	layer := windowByProcess(t, name, layerProcess, "Twitch · 私有聊天")
+	position := func() {
+		t.Helper()
+		desktop.check(t)
+		var pid uint32
+		hostedUser.NewProc("GetWindowThreadProcessId").Call(gameWindow, uintptr(unsafe.Pointer(&pid)))
+		if pid != gameProcess.ProcessId {
+			t.Fatal("synthetic game window identity was lost")
+		}
+		set := hostedUser.NewProc("SetWindowPos")
+		for _, w := range [][5]uintptr{{background, 0, 0, desktop.width, desktop.height}, {gameWindow, 0, 0, 320, 180}, {layer, 8, 8, 190, 92}} {
+			if ok, _, _ := set.Call(w[0], ^uintptr(0), w[1], w[2], w[3], w[4], 0x10); ok == 0 {
+				t.Fatal("cannot position synthetic composition")
+			}
+		}
+	}
+	position()
+	dir := filepath.Join(t.TempDir(), "portable")
+	copyRuntime(t, filepath.Clean(filepath.Join(filepath.Dir(obsExe), "..", "..")), dir)
+	password := rand.Text()
+	port := freePort(t)
+	seedGame(t, dir, title, desktop.device, password, port)
+	process := launch(t, filepath.Join(dir, "bin", "64bit"), name)
+	ctx, cancel := context.WithTimeout(t.Context(), 70*time.Second)
+	defer cancel()
+	var client *obs.Client
+	for until := time.Now().Add(30 * time.Second); time.Now().Before(until); {
+		if rc, _ := windows.WaitForSingleObject(process, 0); rc == windows.WAIT_OBJECT_0 {
+			break
+		}
+		if client, _ = obs.Dial(ctx, port, password); client != nil {
+			break
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+	if client == nil {
+		t.Skip("OBS could not initialize a frontend on the isolated graphics desktop")
+	}
+	defer client.Close()
+	var inputs struct {
+		Inputs []struct {
+			Kind string `json:"inputKind"`
+			Name string `json:"inputName"`
+		} `json:"inputs"`
+	}
+	for ctx.Err() == nil {
+		if err = client.FixtureRequest(ctx, "GetInputList", nil, &inputs); err == nil {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	got := map[string]string{}
+	for _, input := range inputs.Inputs {
+		got[input.Name] = input.Kind
+	}
+	if err != nil || len(inputs.Inputs) != 2 || got["Game"] != "game_capture" || got["Screen"] != "monitor_capture" {
+		t.Fatal("unexpected inputs on isolated game desktop")
+	}
+	type counts struct{ gameBlue, gameGreen, screenBlue, screenRed, screenGreen int }
+	read := func() (counts, bool) {
+		position()
+		g, err1 := sourceFrame(ctx, client, "Game")
+		// The scene crops the real monitor source to the 320x180 game region.
+		screen, err2 := sourceFrame(ctx, client, "Synthetic")
+		if err1 != nil || err2 != nil {
+			return counts{}, false
+		}
+		return counts{colorCount(g, 33, 79, 192), colorCount(g, 41, 199, 83), colorCount(screen, 33, 79, 192), colorCount(screen, 203, 69, 46), colorCount(screen, 41, 199, 83)}, true
+	}
+	var initial counts
+	for until := time.Now().Add(18 * time.Second); time.Now().Before(until); {
+		initial, _ = read()
+		if initial.gameBlue > 300 && initial.screenBlue > 300 && initial.screenRed > 100 {
+			break
+		}
+		time.Sleep(175 * time.Millisecond)
+	}
+	t.Logf("game initial blue=%d; DXGI screen blue=%d, public red overlay=%d", initial.gameBlue, initial.screenBlue, initial.screenRed)
+	if initial.gameBlue < 300 || initial.screenBlue < 300 || initial.screenRed < 100 || !usedCaptureMethod(dir, "method: DXGI") {
+		t.Skip("game image or independent DXGI overlay positive control was unavailable")
+	}
+	setState("private-green")
+	time.Sleep(800 * time.Millisecond)
+	for range 3 {
+		current, valid := read()
+		if !valid || current.gameBlue < 300 || current.screenBlue < 300 {
+			t.Fatal("lost a previously confirmed blue game during the private phase")
+		}
+		if current.gameGreen != 0 || current.screenGreen != 0 {
+			t.Fatalf("private native overlay green pixels: game=%d, DXGI=%d", current.gameGreen, current.screenGreen)
+		}
+		time.Sleep(180 * time.Millisecond)
+	}
+	setState("public-green")
+	var restored counts
+	for until := time.Now().Add(6 * time.Second); time.Now().Before(until); {
+		restored, _ = read()
+		if restored.screenGreen > 100 && restored.gameBlue > 300 {
+			break
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+	t.Logf("native private green: game=0, DXGI=0 over three frames; public green: game=%d, DXGI=%d; game blue=%d", restored.gameGreen, restored.screenGreen, restored.gameBlue)
+	if restored.screenGreen < 100 || restored.gameBlue < 300 {
+		t.Skip("restored independent display control did not recover")
+	}
+	if err := os.WriteFile(filepath.Join(settingsDir, "stop"), []byte("done"), 0600); err != nil {
+		t.Fatal(err)
+	}
+}

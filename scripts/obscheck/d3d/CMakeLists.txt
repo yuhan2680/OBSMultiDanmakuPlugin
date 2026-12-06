@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.20)
+project(OBSSyntheticD3D LANGUAGES CXX)
+add_executable(SyntheticD3D WIN32 main.cpp)
+target_compile_definitions(SyntheticD3D PRIVATE UNICODE _UNICODE)
+target_link_libraries(SyntheticD3D PRIVATE d3d11 dxgi user32)

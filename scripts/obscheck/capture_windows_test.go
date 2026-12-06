@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"image"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -309,31 +310,11 @@ func runCapture(t *testing.T, exe string, backend captureBackend, mode captureDe
 		if desktop != nil {
 			desktop.position(t, background, h)
 		}
-		var shot struct {
-			Data string `json:"imageData"`
-		}
-		err := client.FixtureRequest(ctx, "GetSourceScreenshot", map[string]any{"sourceName": "Synthetic", "imageFormat": "png", "imageWidth": 160, "imageHeight": 90}, &shot)
+		img, err := sourceFrame(ctx, client, "Synthetic")
 		if err != nil {
 			t.Fatal(err)
 		}
-		b, e := base64.StdEncoding.DecodeString(strings.TrimPrefix(shot.Data, "data:image/png;base64,"))
-		if e != nil {
-			t.Fatal("decode result")
-		}
-		img, e := png.Decode(bytes.NewReader(b))
-		if e != nil {
-			t.Fatal("decode frame")
-		}
-		n := 0
-		for y := 0; y < img.Bounds().Dy(); y++ {
-			for x := 0; x < img.Bounds().Dx(); x++ {
-				r, g, b, _ := img.At(x, y).RGBA()
-				if r/257+9 >= red && r/257 <= red+9 && g/257+9 >= green && g/257 <= green+9 && b/257+9 >= blue && b/257 <= blue+9 {
-					n++
-				}
-			}
-		}
-		return n
+		return colorCount(img, red, green, blue)
 	}
 	affinity := windows.NewLazySystemDLL("user32.dll").NewProc("SetWindowDisplayAffinity")
 	if ok, _, e := affinity.Call(h, 0); ok == 0 {
@@ -404,4 +385,31 @@ func runCapture(t *testing.T, exe string, backend captureBackend, mode captureDe
 	if restored < 100 {
 		t.Skip("positive control did not recover")
 	}
+}
+
+func sourceFrame(ctx context.Context, client *obs.Client, source string) (image.Image, error) {
+	var shot struct {
+		Data string `json:"imageData"`
+	}
+	if err := client.FixtureRequest(ctx, "GetSourceScreenshot", map[string]any{"sourceName": source, "imageFormat": "png", "imageWidth": 160, "imageHeight": 90}, &shot); err != nil {
+		return nil, err
+	}
+	b, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(shot.Data, "data:image/png;base64,"))
+	if err != nil {
+		return nil, err
+	}
+	return png.Decode(bytes.NewReader(b))
+}
+
+func colorCount(img image.Image, red, green, blue uint32) int {
+	n := 0
+	for y := 0; y < img.Bounds().Dy(); y++ {
+		for x := 0; x < img.Bounds().Dx(); x++ {
+			r, g, b, _ := img.At(x, y).RGBA()
+			if r/257+9 >= red && r/257 <= red+9 && g/257+9 >= green && g/257 <= green+9 && b/257+9 >= blue && b/257 <= blue+9 {
+				n++
+			}
+		}
+	}
+	return n
 }

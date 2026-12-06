@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'
-$tests = @('WGCWindow','DXGIDisplay','WGCDisplay','WGCWindowDefault')
+$tests = @('WGCWindow','DXGIDisplay','WGCDisplay','WGCWindowDefault','D3DGame')
 function Write-Skipped([string]$reason) {
     Write-Host "::notice::OBS capture coverage skipped: $reason"
     "### OBS synthetic capture coverage" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
@@ -49,8 +49,20 @@ $exes = @(Get-ChildItem -LiteralPath $install -Filter 'obs64.exe' -Recurse -File
 if ($exes.Count -ne 1) { throw 'Expected one portable OBS executable.' }
 $env:MULTISTREAM_TEST_OBS = $exes[0].FullName
 $env:MULTISTREAM_HOSTED_CAPTURE = '1'
+if (Get-Command cmake -ErrorAction SilentlyContinue) {
+    $build = Join-Path $env:RUNNER_TEMP 'SyntheticD3D'
+    $platform = if ($env:RUNNER_ARCH -eq 'ARM64') { 'ARM64' } else { 'x64' }
+    cmake -S "$PSScriptRoot/d3d" -B $build -A $platform
+    if ($LASTEXITCODE) {
+        Write-Host '::notice::The Windows SDK compiler was unavailable for the Direct3D game sample.'
+    } else {
+        cmake --build $build --config Release
+        if ($LASTEXITCODE) { throw 'The Direct3D sample did not compile.' }
+        $env:MULTISTREAM_GAME_EXE = Join-Path $build 'Release/SyntheticD3D.exe'
+    }
+}
 $outcomes = @{}
-go test -tags obscheck -count=1 -json -run '^TestHostedStudioCapture$' -timeout 4m ./scripts/obscheck | ForEach-Object {
+go test -tags obscheck -count=1 -json -run '^TestHostedStudioCapture$' -timeout 7m ./scripts/obscheck | ForEach-Object {
     $item = $_ | ConvertFrom-Json
     if ($item.Output) { Write-Host $item.Output.TrimEnd() }
     if ($item.Test -like 'TestHostedStudioCapture/*' -and $item.Action -in 'pass','skip','fail') {
