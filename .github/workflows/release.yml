@@ -1,0 +1,91 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.release.id }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-upload:
+    name: Build and Upload Binaries
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Verify modules and run tests
+        run: |
+          go mod verify
+          go vet ./...
+          go test -count=1 ./...
+
+      - name: Cross-compile binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          out_dir="release-assets"
+          rm -rf "${out_dir}"
+          mkdir -p "${out_dir}"
+
+          targets=(
+            "windows/amd64"
+            "windows/arm64"
+            "linux/amd64"
+            "linux/arm64"
+            "darwin/amd64"
+            "darwin/arm64"
+          )
+
+          for target in "${targets[@]}"; do
+            IFS='/' read -r goos goarch <<< "${target}"
+            ext=""
+            if [[ "${goos}" == "windows" ]]; then
+              ext=".exe"
+            fi
+            output="${out_dir}/multistream-${goos}-${goarch}${ext}"
+            echo "Building ${output}..."
+            env_args=(
+              "CGO_ENABLED=0"
+              "GOOS=${goos}"
+              "GOARCH=${goarch}"
+            )
+            if [[ "${goarch}" == "amd64" ]]; then
+              env_args+=("GOAMD64=v1")
+            fi
+            env "${env_args[@]}" go build \
+              -mod=readonly \
+              -trimpath \
+              -buildvcs=false \
+              -ldflags='-s -w' \
+              -o "${output}" \
+              ./cmd/multistream
+          done
+
+          (
+            cd "${out_dir}"
+            export LC_ALL=C
+            sha256sum multistream-* > SHA256SUMS
+            cat SHA256SUMS
+          )
+
+      - name: Upload binaries to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          gh release upload "${RELEASE_TAG}" release-assets/* --repo "${GITHUB_REPOSITORY}" --clobber

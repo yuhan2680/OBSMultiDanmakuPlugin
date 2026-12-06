@@ -6,7 +6,7 @@
 
 ## 下载与接入 OBS
 
-1. 下载 [multistream.exe](https://raw.githubusercontent.com/yuhan2680/OBSMultiDanmakuPlugin/main/dist/multistream.exe)。这是未签名的 Windows x64 程序。可用 PowerShell 命令 `Get-FileHash .\multistream.exe -Algorithm SHA256` 与仓库的[校验文件](dist/SHA256SUMS)核对。
+1. 前往 [GitHub Releases](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/releases/latest) 下载对应平台的可执行文件（Windows x64 请下载 `multistream-windows-amd64.exe`）。发布文件为未签名程序，可用 PowerShell 命令 `Get-FileHash .\multistream-windows-amd64.exe -Algorithm SHA256`（Linux / macOS 可使用 `sha256sum` 或 `shasum -a 256`）与同版本 Release 页面提供的 `SHA256SUMS` 核对。
 2. 双击程序，在自动打开的「多平台直播台」选择 **OBS 接入设置**。生成本机推流密钥并复制。如果默认端口 1935 已占用，可先在这里修改并保存。
 3. 在 OBS 的「设置 → 直播」选择「自定义」。将控制台显示的服务器地址（默认 `rtmp://127.0.0.1:1935/live`）和刚生成的密钥分别填入对应字段。编码选择一条 H.264 视频轨和一条 AAC-LC 音轨，建议从 CBR、2 秒关键帧间隔开始。
 4. 在各平台创作中心准备直播，打开直播台里对应的「设置」，输入平台推流地址与密钥并勾选启用。点击 **启动转推**，然后在 OBS 点击 **开始直播**。直播台显示「正在推流」后，请在各平台预览并按需手动开播。

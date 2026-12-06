@@ -7,7 +7,6 @@ internal/localui/assets/*.ts text eol=lf
 internal/localui/assets/*.css text eol=lf
 *.json text eol=lf
 *.txt text eol=lf
-dist/SHA256SUMS text eol=lf
 *.exe binary
 *.png binary
 *.flv binary
