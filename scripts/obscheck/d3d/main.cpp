@@ -3,8 +3,38 @@
 #include <d3d11.h>
 #include <cwchar>
 
+static IDXGISwapChain *swapchain = nullptr;
+
 static LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM w, LPARAM l)
 {
+    if (message == WM_APP + 29 && swapchain) {
+        MONITORINFO monitor = {sizeof(monitor)};
+        RECT bounds = {};
+        if (!GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &monitor))
+            return 0;
+        if (w == 3) {
+            BOOL exclusive = FALSE;
+            if (FAILED(swapchain->GetFullscreenState(&exclusive, nullptr)) || !GetWindowRect(window, &bounds))
+                return 0;
+            return 8 | (GetForegroundWindow() == window ? 1 : 0) |
+                   (EqualRect(&bounds, &monitor.rcMonitor) ? 2 : 0) | (exclusive ? 4 : 0);
+        }
+        if (w == 0) {
+            if (FAILED(swapchain->SetFullscreenState(FALSE, nullptr)))
+                return 0;
+            return SetWindowPos(window, HWND_TOP, 0, 0, 320, 180, SWP_SHOWWINDOW);
+        }
+        if (w != 1 && w != 2)
+            return 0;
+        const RECT &r = monitor.rcMonitor;
+        if (!SetWindowPos(window, HWND_TOP, r.left, r.top, r.right - r.left,
+                          r.bottom - r.top, SWP_SHOWWINDOW | SWP_FRAMECHANGED))
+            return 0;
+        SetForegroundWindow(window);
+        if (w == 1)
+            return 1;
+        return swapchain->SetFullscreenState(TRUE, nullptr) == S_OK;
+    }
     if (message == WM_DESTROY) {
         PostQuitMessage(0);
         return 0;
@@ -48,6 +78,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR title, int)
     }
     if (!chain)
         return 4;
+    swapchain = chain;
     ID3D11Texture2D *backBuffer = nullptr;
     if (FAILED(chain->GetBuffer(0, IID_PPV_ARGS(&backBuffer))))
         return 5;
@@ -73,6 +104,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR title, int)
             Sleep(8);
         }
     }
+    chain->SetFullscreenState(FALSE, nullptr);
+    swapchain = nullptr;
     target->Release();
     chain->Release();
     context->Release();

@@ -32,6 +32,10 @@ GitHub Actions 在专用 Windows 虚拟机上使用官方 OBS 33.0.3 的固定 S
 
 游戏采集验收在专用虚拟机的独立活动桌面启动蓝色 Direct3D 11 程序和项目原生悬浮窗，各自具有可核对的进程 ID。OBS 的游戏采集源限定为随机命名的测试窗口，同时用 DXGI 显示器源覆盖同一画面。程序必须先呈现可读的游戏蓝色，显示器源必须读到蓝色与悬浮窗的公开红色。随后检查游戏和显示器的三帧图像均没有新的私有绿色，并在允许采集后由显示器源读回绿色。这项试验覆盖窗口化合成场景；真实游戏、独占全屏和具体显卡驱动仍需分别验证。
 
+Windows Server x64 的游戏输入持续读到 14,400 个蓝色像素。独立的 DXGI 显示器输入先读到游戏蓝色 10,030 与公开悬浮窗红色 4,370，切入私有状态后两路连续三帧的新增绿色均为 0。恢复允许采集后，显示器读到绿色 4,001，游戏输入仍为蓝色。Windows 11 ARM64 的同轮原生 OBS 游戏输入缺少蓝色正对照，游戏采集记为跳过。OBS 的 Windows on Arm 说明也将游戏采集列为尚未支持。[x64 游戏采集实测](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/47709002162/job/146270035446) · [ARM64 实测](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/47709002162/job/146271040881) · [OBS Windows on Arm 说明](https://obsproject.com/kb/windows-on-arm)
+
+虚拟机还可让已启动的游戏在悬浮窗前方申请焦点，并自行切换无边框全屏或 DXGI 独占。测试读取游戏实际前台窗口、物理屏幕边界和交换链独占标志。切换起不再移动或提升悬浮窗；连续三帧必须包含占据大部分屏幕的蓝色游戏画面与原生悬浮窗的公开绿色，才能验证该显示模式可见。[Microsoft DXGI 全屏状态](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-setfullscreenstate)
+
 ## 实现选型
 
 | 候选 | 评估 |

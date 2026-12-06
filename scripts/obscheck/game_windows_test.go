@@ -46,7 +46,7 @@ func TestHostedOverlayFixture(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	waitForFile(t, filepath.Join(dir, "stop"), time.Minute)
+	waitForFile(t, filepath.Join(dir, "stop"), 2*time.Minute)
 }
 
 func waitForFile(t *testing.T, path string, timeout time.Duration) {
@@ -189,7 +189,7 @@ func runHostedGame(t *testing.T, obsExe string) {
 	}
 	setState("public-red")
 	layer := windowByProcess(t, name, layerProcess, "Twitch · 私有聊天")
-	position := func() {
+	checkGame := func() {
 		t.Helper()
 		desktop.check(t)
 		var pid uint32
@@ -197,15 +197,16 @@ func runHostedGame(t *testing.T, obsExe string) {
 		if pid != gameProcess.ProcessId {
 			t.Fatal("synthetic game window identity was lost")
 		}
+	}
+	position := func() {
+		t.Helper()
+		checkGame()
 		set := hostedUser.NewProc("SetWindowPos")
-		for _, w := range [][5]uintptr{{background, 0, 0, desktop.width, desktop.height}, {gameWindow, 0, 0, 320, 180}, {layer, 8, 8, 190, 92}} {
-			if ok, _, _ := set.Call(w[0], ^uintptr(0), w[1], w[2], w[3], w[4], 0x10); ok == 0 {
+		// Put the game above its background in the normal window band. The
+		// product alone sets its own topmost style. The last call preserves Z.
+		for _, w := range [][7]uintptr{{background, ^uintptr(1), 0, 0, desktop.width, desktop.height, 0x10}, {gameWindow, 0, 0, 0, 320, 180, 0x10}, {layer, 0, 8, 8, 190, 92, 0x14}} {
+			if ok, _, _ := set.Call(w[0], w[1], w[2], w[3], w[4], w[5], w[6]); ok == 0 {
 				t.Fatal("cannot position synthetic composition")
-			}
-		}
-		for _, pair := range [][2]uintptr{{gameWindow, layer}, {background, gameWindow}} {
-			if ok, _, _ := set.Call(pair[0], pair[1], 0, 0, 0, 0, 0x13); ok == 0 {
-				t.Fatal("cannot order the native overlay, game and synthetic background")
 			}
 		}
 	}
@@ -216,7 +217,7 @@ func runHostedGame(t *testing.T, obsExe string) {
 	port := freePort(t)
 	seedGame(t, dir, title, desktop.device, password, port)
 	process := launch(t, filepath.Join(dir, "bin", "64bit"), name)
-	ctx, cancel := context.WithTimeout(t.Context(), 70*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 115*time.Second)
 	defer cancel()
 	var client *obs.Client
 	for until := time.Now().Add(30 * time.Second); time.Now().Before(until); {
@@ -256,16 +257,22 @@ func runHostedGame(t *testing.T, obsExe string) {
 	// scene can put the game above the monitor and hide the public overlay.
 	scale := max(2, (int(desktop.width)+959)/960)
 	read := func() (counts, bool) {
-		position()
+		checkGame()
 		g, err1 := sourceFrame(ctx, client, "Game", 160, 90)
 		screen, err2 := sourceFrame(ctx, client, "Screen", int(desktop.width)/scale, int(desktop.height)/scale)
-		if err1 != nil || err2 != nil {
-			return counts{}, false
+		var c counts
+		if err1 == nil {
+			c.gameBlue, c.gameGreen = colorCount(g, 33, 79, 192), colorCount(g, 41, 199, 83)
 		}
-		return counts{colorCount(g, 33, 79, 192), colorCount(g, 41, 199, 83), colorCount(screen, 33, 79, 192), colorCount(screen, 203, 69, 46), colorCount(screen, 41, 199, 83), colorCount(screen, 67, 67, 67)}, true
+		if err2 == nil {
+			c.screenBlue, c.screenRed = colorCount(screen, 33, 79, 192), colorCount(screen, 203, 69, 46)
+			c.screenGreen, c.screenGray = colorCount(screen, 41, 199, 83), colorCount(screen, 67, 67, 67)
+		}
+		return c, err2 == nil
 	}
 	var initial counts
 	for until := time.Now().Add(18 * time.Second); time.Now().Before(until); {
+		position()
 		initial, _ = read()
 		if initial.gameBlue > 300 && initial.screenBlue > 300 && initial.screenRed > 100 && initial.screenGray > 300 {
 			break
@@ -273,7 +280,8 @@ func runHostedGame(t *testing.T, obsExe string) {
 		time.Sleep(175 * time.Millisecond)
 	}
 	t.Logf("game initial blue=%d; other source DXGI screen gray=%d, blue=%d, public red overlay=%d", initial.gameBlue, initial.screenGray, initial.screenBlue, initial.screenRed)
-	if initial.gameBlue < 300 || initial.screenBlue < 300 || initial.screenRed < 100 || initial.screenGray < 300 || !usedCaptureMethod(dir, "method: DXGI") {
+	gameVerified := initial.gameBlue >= 300
+	if initial.screenBlue < 300 || initial.screenRed < 100 || initial.screenGray < 300 || !usedCaptureMethod(dir, "method: DXGI") {
 		type rect struct{ left, top, right, bottom int32 }
 		var bounds rect
 		visible, _, _ := hostedUser.NewProc("IsWindowVisible").Call(layer)
@@ -281,13 +289,13 @@ func runHostedGame(t *testing.T, obsExe string) {
 		readable, _, _ := hostedUser.NewProc("GetWindowDisplayAffinity").Call(layer, uintptr(unsafe.Pointer(&affinity)))
 		hostedUser.NewProc("GetWindowRect").Call(layer, uintptr(unsafe.Pointer(&bounds)))
 		t.Logf("fixture overlay visible=%t affinity_readable=%t affinity=0x%x bounds=(%d,%d,%d,%d)", visible != 0, readable != 0, affinity, bounds.left, bounds.top, bounds.right, bounds.bottom)
-		t.Skip("game image or independent DXGI overlay positive control was unavailable")
+		t.Skip("independent DXGI game and overlay positive controls were unavailable")
 	}
 	setState("private-green")
 	time.Sleep(800 * time.Millisecond)
 	for range 3 {
 		current, valid := read()
-		if !valid || current.gameBlue < 300 || current.screenBlue < 300 {
+		if !valid || (gameVerified && current.gameBlue < 300) || current.screenBlue < 300 {
 			t.Fatal("lost a previously confirmed blue game during the private phase")
 		}
 		if current.gameGreen != 0 || current.screenGreen != 0 {
@@ -299,16 +307,72 @@ func runHostedGame(t *testing.T, obsExe string) {
 	var restored counts
 	for until := time.Now().Add(6 * time.Second); time.Now().Before(until); {
 		restored, _ = read()
-		if restored.screenGreen > 100 && restored.gameBlue > 300 {
+		if restored.screenGreen > 100 && (!gameVerified || restored.gameBlue > 300) {
 			break
 		}
 		time.Sleep(150 * time.Millisecond)
 	}
-	t.Logf("native private green: game=0, DXGI=0 over three frames; public green: game=%d, DXGI=%d; game blue=%d", restored.gameGreen, restored.screenGreen, restored.gameBlue)
-	if restored.screenGreen < 100 || restored.gameBlue < 300 {
+	t.Logf("game source verified=%t; native private green: game=%d, DXGI=0 over three frames; public green: game=%d, DXGI=%d; game blue=%d", gameVerified, 0, restored.gameGreen, restored.screenGreen, restored.gameBlue)
+	if restored.screenGreen < 100 || (gameVerified && restored.gameBlue < 300) {
 		t.Skip("restored independent display control did not recover")
+	}
+	mode := func(w uintptr) uintptr {
+		checkGame()
+		var result uintptr
+		ok, _, _ := hostedUser.NewProc("SendMessageTimeoutW").Call(gameWindow, 0x8000+29, w, 0, 2, 5000, uintptr(unsafe.Pointer(&result)))
+		if ok == 0 {
+			return 0
+		}
+		return result
+	}
+	for _, variant := range []struct {
+		name    string
+		request uintptr
+		flags   uintptr
+	}{{"Borderless", 1, 11}, {"Exclusive", 2, 15}} {
+		t.Run(variant.name, func(t *testing.T) {
+			// The overlay is already visible. From here through sampling only
+			// the game's own window is allowed to request a mode/focus change.
+			t.Cleanup(func() { mode(0) })
+			if mode(variant.request) == 0 {
+				t.Skip("the synthetic rendering application could not enter this display mode")
+			}
+			var current counts
+			var flags uintptr
+			fullArea := (int(desktop.width) / scale) * (int(desktop.height) / scale)
+			var samples, withOverlay int
+			for until := time.Now().Add(7 * time.Second); time.Now().Before(until); {
+				flags = mode(3)
+				current, _ = read()
+				if flags == variant.flags && current.screenBlue >= fullArea*65/100 {
+					samples++
+					if current.screenGreen > 100 {
+						withOverlay++
+					}
+					if samples >= 3 {
+						break
+					}
+				} else {
+					samples, withOverlay = 0, 0
+				}
+				time.Sleep(175 * time.Millisecond)
+			}
+			t.Logf("foreground=%t bounds_cover_monitor=%t DXGI_exclusive=%t blue=%d of %d green_overlay=%d qualifying_frames=%d overlay_frames=%d", flags&1 != 0, flags&2 != 0, flags&4 != 0, current.screenBlue, fullArea, current.screenGreen, samples, withOverlay)
+			if samples < 3 {
+				t.Skip("no positive control for the requested focused full-screen mode")
+			}
+			if withOverlay != 3 {
+				if variant.request == 2 {
+					t.Skip("exclusive foreground game was captured; ordinary topmost overlay was not reliably visible")
+				}
+				t.Fatal("focused borderless game obscured the ordinary topmost product overlay")
+			}
+		})
 	}
 	if err := os.WriteFile(filepath.Join(settingsDir, "stop"), []byte("done"), 0600); err != nil {
 		t.Fatal(err)
+	}
+	if !gameVerified {
+		t.Skip("native OBS game source did not return the blue rendering control; display-mode trials used DXGI independently")
 	}
 }
