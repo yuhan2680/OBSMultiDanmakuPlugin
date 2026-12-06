@@ -179,6 +179,14 @@ type captureBackend struct {
 	display bool
 }
 
+type captureDesktop uint8
+
+const (
+	offscreen captureDesktop = iota
+	hostedSynthetic
+	hostedWindowOnly
+)
+
 func TestStudioWindowCapture(t *testing.T) {
 	exe := os.Getenv("MULTISTREAM_TEST_OBS")
 	if exe == "" {
@@ -186,25 +194,37 @@ func TestStudioWindowCapture(t *testing.T) {
 	}
 	for _, backend := range []captureBackend{{"BitBlt", 1, false}, {"WindowsGraphicsCapture", 2, false}} {
 		t.Run(backend.name, func(t *testing.T) {
-			runCapture(t, exe, backend, false)
+			runCapture(t, exe, backend, offscreen)
 		})
 	}
 }
 
-func runCapture(t *testing.T, exe string, backend captureBackend, hosted bool) {
+func runCapture(t *testing.T, exe string, backend captureBackend, mode captureDesktop) {
 	name := "Synthetic" + rand.Text()
+	desktopName := name
 	var desktop *hostedDisplay
-	if hosted {
-		desktop = activateHostedFixture(t, name)
+	if backend.display && mode != hostedSynthetic {
+		t.Fatal("display capture requires a new isolated hosted desktop")
 	}
-	if backend.display && desktop == nil {
-		t.Fatal("display capture requires an isolated hosted desktop")
+	switch mode {
+	case hostedSynthetic:
+		desktop = activateHostedFixture(t, desktopName)
+	case hostedWindowOnly:
+		checkHostedSession(t)
+		desktopName = activeFixtureName()
+		if !strings.EqualFold(desktopName, "Default") || backend.display || backend.method != 2 {
+			t.Skip("requires the hosted VM default input desktop and a fixed WGC window source")
+		}
+		desktop = &hostedDisplay{name: desktopName}
 	}
 	var background uintptr
 	if backend.display {
-		background = solidFixture(t, name+"Background", name, 0x434343, false)
+		background = solidFixture(t, name+"Background", desktopName, 0x434343, false)
 	}
-	h := solidFixture(t, name, name, 0xc04f21, hosted && !backend.display)
+	h := solidFixture(t, name, desktopName, 0xc04f21, mode != offscreen && !backend.display)
+	if mode == hostedWindowOnly {
+		verifyHostedOwnWindow(t, name, h)
+	}
 	if desktop != nil {
 		desktop.position(t, background, h)
 	}
@@ -228,7 +248,8 @@ func runCapture(t *testing.T, exe string, backend captureBackend, hosted bool) {
 		t.Fatal(e)
 	}
 	kind := "window_capture"
-	source["settings"] = map[string]any{"window": name + ":" + name + ":" + filepath.Base(own), "method": backend.method, "priority": 0, "cursor": false, "client_area": true, "capture_audio": false, "force_sdr": true}
+	// OBS WINDOW_PRIORITY_TITLE accepts only an exact match to this random title.
+	source["settings"] = map[string]any{"window": name + ":" + name + ":" + filepath.Base(own), "method": backend.method, "priority": 1, "cursor": false, "client_area": true, "capture_audio": false, "force_sdr": true}
 	if backend.display {
 		kind = "monitor_capture"
 		source["settings"] = map[string]any{"monitor_id": desktop.device, "method": backend.method, "capture_cursor": false, "force_sdr": true}
@@ -243,7 +264,7 @@ func runCapture(t *testing.T, exe string, backend captureBackend, hosted bool) {
 	if err = os.WriteFile(file, raw, 0600); err != nil {
 		t.Fatal(err)
 	}
-	obsProcess := launch(t, filepath.Join(dir, "bin", "64bit"), name)
+	obsProcess := launch(t, filepath.Join(dir, "bin", "64bit"), desktopName)
 	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 	defer cancel()
 	var client *obs.Client
@@ -258,7 +279,7 @@ func runCapture(t *testing.T, exe string, backend captureBackend, hosted bool) {
 		time.Sleep(150 * time.Millisecond)
 	}
 	if client == nil {
-		if hosted {
+		if mode != offscreen {
 			logCaptureDecisions(t, dir)
 			t.Skip("OBS could not initialize a graphical frontend in this hosted session")
 		}
@@ -282,6 +303,9 @@ func runCapture(t *testing.T, exe string, backend captureBackend, hosted bool) {
 		t.Fatal("unexpected capture inputs")
 	}
 	count := func(red, green, blue uint32) int {
+		if mode == hostedWindowOnly {
+			verifyHostedOwnWindow(t, name, h)
+		}
 		if desktop != nil {
 			desktop.position(t, background, h)
 		}

@@ -29,19 +29,14 @@ func TestHostedStudioCapture(t *testing.T) {
 	if !filepath.IsAbs(temp) || err != nil || !filepath.IsLocal(rel) || !strings.EqualFold(filepath.Base(exe), "obs64.exe") {
 		t.Fatal("expected the pinned OBS executable under the runner temporary directory")
 	}
-	windowVerified := false
-	t.Run("WGCWindow", func(t *testing.T) {
-		runCapture(t, exe, captureBackend{"WGCWindow", 2, false}, true)
-		windowVerified = !t.Failed() && !t.Skipped()
-	})
-	for _, backend := range []captureBackend{{"DXGIDisplay", 1, true}, {"WGCDisplay", 2, true}} {
+	for _, backend := range []captureBackend{{"WGCWindow", 2, false}, {"DXGIDisplay", 1, true}, {"WGCDisplay", 2, true}} {
 		t.Run(backend.name, func(t *testing.T) {
-			if !windowVerified {
-				t.Skip("WGC window positive control was unavailable")
-			}
-			runCapture(t, exe, backend, true)
+			runCapture(t, exe, backend, hostedSynthetic)
 		})
 	}
+	t.Run("WGCWindowDefault", func(t *testing.T) {
+		runCapture(t, exe, captureBackend{"WGCWindowDefault", 2, false}, hostedWindowOnly)
+	})
 }
 
 var hostedUser = windows.NewLazySystemDLL("user32.dll")
@@ -61,7 +56,7 @@ func activeFixtureName() string {
 	return windows.UTF16ToString(value[:])
 }
 
-func activateHostedFixture(t *testing.T, name string) *hostedDisplay {
+func checkHostedSession(t *testing.T) {
 	t.Helper()
 	if os.Getenv("MULTISTREAM_HOSTED_CAPTURE") != "1" || os.Getenv("GITHUB_ACTIONS") != "true" || os.Getenv("RUNNER_ENVIRONMENT") != "github-hosted" {
 		t.Fatal("hosted desktop gate is closed")
@@ -73,6 +68,22 @@ func activateHostedFixture(t *testing.T, name string) *hostedDisplay {
 	if n, _, _ := hostedUser.NewProc("GetSystemMetrics").Call(80); n != 1 {
 		t.Skip("requires exactly one active VM monitor")
 	}
+}
+
+func verifyHostedOwnWindow(t *testing.T, name string, hwnd uintptr) {
+	t.Helper()
+	key, _ := windows.UTF16PtrFromString(name)
+	match, _, _ := hostedUser.NewProc("FindWindowW").Call(uintptr(unsafe.Pointer(key)), uintptr(unsafe.Pointer(key)))
+	var pid uint32
+	hostedUser.NewProc("GetWindowThreadProcessId").Call(match, uintptr(unsafe.Pointer(&pid)))
+	if match != hwnd || pid != windows.GetCurrentProcessId() {
+		t.Fatal("exact synthetic window identity was lost")
+	}
+}
+
+func activateHostedFixture(t *testing.T, name string) *hostedDisplay {
+	t.Helper()
+	checkHostedSession(t)
 	original, _, _ := hostedUser.NewProc("OpenInputDesktop").Call(0, 0, 0x0101)
 	if original == 0 {
 		t.Skip("input desktop is unavailable in this hosted session")

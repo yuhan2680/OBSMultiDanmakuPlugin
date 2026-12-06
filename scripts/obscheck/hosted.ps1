@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'
-$tests = @('WGCWindow','DXGIDisplay','WGCDisplay')
+$tests = @('WGCWindow','DXGIDisplay','WGCDisplay','WGCWindowDefault')
 function Write-Skipped([string]$reason) {
     Write-Host "::notice::OBS capture coverage skipped: $reason"
     "### OBS synthetic capture coverage" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
