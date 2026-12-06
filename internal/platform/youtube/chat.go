@@ -176,15 +176,6 @@ func Run(ctx context.Context, c chat.Config, emit func(chat.Event), state func(s
 	if err != nil {
 		return err
 	}
-	// Only a reviewed distributor's client requests a fresh provider-bound
-	// credential before resolving channel ownership with that same credential.
-	verifiedClient := false
-	if c.VerifiedYouTubeSource != nil && !c.PublicAPIKey && chat.ReviewedMixClient(c.ClientID) {
-		if current, e := source.Token(); e == nil {
-			_, e = source.Refresh(current.AccessToken)
-			verifiedClient = e == nil
-		}
-	}
 	id, err := selectVideo(ctx, api, c.Room)
 	if err != nil {
 		return err
@@ -194,7 +185,7 @@ func Run(ctx context.Context, c chat.Config, emit func(chat.Event), state func(s
 		return err
 	}
 	if c.VerifiedYouTubeSource != nil {
-		c.VerifiedYouTubeSource(channel, id, verifiedClient)
+		c.VerifiedYouTubeSource(channel, id, !c.PublicAPIKey)
 	}
 	auth := bearer(source)
 	if c.PublicAPIKey {

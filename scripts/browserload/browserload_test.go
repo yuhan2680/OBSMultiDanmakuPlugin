@@ -54,6 +54,7 @@ new MutationObserver((changes) => {
 
 type browserFixture struct {
 	app        *app.App
+	store      *config.Store
 	subscribed <-chan struct{}
 	result     <-chan json.RawMessage
 	ctx        context.Context
@@ -131,7 +132,7 @@ func startBrowser(t *testing.T, script string) browserFixture {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { cancel(); cmd.Wait() })
-	return browserFixture{controller, subscribed, result, ctx}
+	return browserFixture{controller, store, subscribed, result, ctx}
 }
 
 func TestBrowserChatLoad(t *testing.T) {

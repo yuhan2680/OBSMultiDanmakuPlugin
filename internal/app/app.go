@@ -43,6 +43,7 @@ type App struct {
 	emoteCache      atomic.Pointer[emotes.Cache]
 	jobs            map[string]*job
 	states          map[string]State
+	recipients      map[string]string // revisions of the current room/account, guarded by mu
 	tokens          map[string]*sync.Mutex
 	setupErrors     map[string]string
 	launch          func(string) error
@@ -68,7 +69,9 @@ func NewAtPort(store *config.Store, launch func(string) error, port int) *App {
 	a.autoJobs = map[string]bool{}
 	a.manualStop = map[string]bool{}
 	a.tokens = map[string]*sync.Mutex{}
+	a.recipients = map[string]string{}
 	for _, id := range config.IDs {
+		a.recipients[id] = config.Random()
 		a.tokens[id] = new(sync.Mutex)
 		a.states[id] = State{"DISCONNECTED", ""}
 	}
@@ -88,7 +91,7 @@ func (a *App) Status() map[string]any {
 	studio := a.studioStatus
 	a.mu.Unlock()
 	mix, until := a.Events.MixStatus()
-	return map[string]any{"emoteSession": a.EmoteCache().Session, "youtubeMixSession": mix, "youtubeMixUntil": until, "profileID": a.store.Profiles().Active, "armed": m.Input != "IDLE", "obsURL": fmt.Sprintf("rtmp://127.0.0.1:%d/live", a.store.Settings().Port),
+	return map[string]any{"emoteSession": a.EmoteCache().Session, "youtubeMixCandidate": a.Events.MixCandidate(), "youtubeMixSession": mix, "youtubeMixUntil": until, "profileID": a.store.Profiles().Active, "armed": m.Input != "IDLE", "obsURL": fmt.Sprintf("rtmp://127.0.0.1:%d/live", a.store.Settings().Port),
 		"input": map[string]any{"state": m.Input, "error": m.Error, "bitrate": m.InputBitrate, "codec": m.Codec, "uptime": m.Uptime}, "outputs": m.Targets, "chats": states, "studio": studio}
 }
 
@@ -108,6 +111,7 @@ func (a *App) Diagnostics() diagnostics.Report {
 
 type TargetForm struct {
 	config.Target
+	Recipient string            `json:"recipient,omitempty"`
 	Protocols []Protocol        `json:"protocols,omitempty"`
 	Has       map[string]bool   `json:"has,omitempty"`
 	Secrets   map[string]string `json:"secrets,omitempty"`
@@ -131,7 +135,10 @@ func (a *App) Form() Form {
 		for _, k := range config.SecretNames(t.ID) {
 			has[k] = a.store.Has(t.ID + "/" + k)
 		}
-		f.Targets = append(f.Targets, TargetForm{Target: t, Has: has, Protocols: protocolsFor(t.ID)})
+		a.mu.Lock()
+		recipient := a.recipients[t.ID]
+		a.mu.Unlock()
+		f.Targets = append(f.Targets, TargetForm{Target: t, Has: has, Recipient: recipient, Protocols: protocolsFor(t.ID)})
 	}
 	return f
 }
@@ -245,7 +252,7 @@ func (a *App) Configure(f Form) error {
 	for _, id := range config.IDs {
 		if chatChanged[id] {
 			a.stopJob(id)
-			a.Events.Clear(id)
+			a.Events.ForgetSource(id)
 			delete(a.manualStop, id)
 		}
 	}
@@ -256,6 +263,9 @@ func (a *App) Configure(f Form) error {
 		a.resetEmotes()
 	}
 	for _, t := range next.Targets {
+		if chatChanged[t.ID] {
+			a.changeRecipient(t.ID)
+		}
 		if ep, ok := endpoints[t.ID]; ok {
 			if err := a.applyTarget(t.ID, ep, t.Enabled); err != nil {
 				return err
@@ -357,9 +367,12 @@ func (a *App) Target(id string, start bool) error {
 	}
 	return a.applyTarget(id, ep, start)
 }
-func (a *App) ClearSecrets(id string) error {
+func (a *App) ClearSecrets(profileID, id string) error {
 	a.op.Lock()
 	defer a.op.Unlock()
+	if err := a.checkProfile(profileID); err != nil {
+		return err
+	}
 	a.stopJob(id)
 	s := a.store.Settings()
 	changes := map[string]string{}
@@ -375,7 +388,8 @@ func (a *App) ClearSecrets(id string) error {
 		return err
 	}
 	a.resetEmotes()
-	a.Events.Clear(id)
+	a.changeRecipient(id)
+	a.Events.ForgetSource(id)
 	a.manualStop[id] = true
 	delete(a.autoJobs, id)
 	return a.applyTarget(id, endpoint{}, false)
@@ -392,9 +406,12 @@ func (a *App) stopJob(id string) {
 	a.states[id] = State{"DISCONNECTED", ""}
 	a.mu.Unlock()
 }
-func (a *App) Chat(id, action string, temporary bool) error {
+func (a *App) Chat(profileID, id, action string, temporary bool) error {
 	a.op.Lock()
 	defer a.op.Unlock()
+	if err := a.checkProfile(profileID); err != nil {
+		return err
+	}
 	if action != "clear" {
 		delete(a.autoJobs, id)
 	}
@@ -433,7 +450,8 @@ func (a *App) chatAction(id, action string, temporary bool) error {
 	a.stopJob(id)
 	if action == "begin" || action == "revoke" || action == "device" {
 		a.resetEmotes()
-		a.Events.Clear(id)
+		a.changeRecipient(id)
+		a.Events.ForgetSource(id)
 	}
 	ctx, cancel := context.WithCancel(a.root)
 	j := &job{cancel: cancel, done: make(chan struct{}), code: make(chan chat.Callback, 1)}
@@ -479,6 +497,7 @@ func (a *App) chatAction(id, action string, temporary bool) error {
 				}
 				err = revoke(authCtx, c)
 			}
+			a.changeRecipient(id)
 			if err != nil {
 				report("ACTION_REQUIRED", safeDetail(err, "授权操作失败，请检查应用设置并重试"))
 			} else if action != "revoke" {
@@ -486,7 +505,7 @@ func (a *App) chatAction(id, action string, temporary bool) error {
 				report("DISCONNECTED", "授权完成，可以连接聊天")
 			} else {
 				a.resetEmotes()
-				a.Events.Clear(id)
+				a.Events.ForgetSource(id)
 				report("DISCONNECTED", "授权已撤销")
 			}
 			return
@@ -499,11 +518,11 @@ func (a *App) chatAction(id, action string, temporary bool) error {
 		for ctx.Err() == nil {
 			report("CONNECTING", "")
 			var channel, video, session string
-			observed, verifiedClient := false, false
+			observed, oauthRead := false, false
 			if id == "youtube" {
 				c.VerifiedYouTubeSource = func(owner, room string, verified bool) {
 					channel, video = owner, room
-					observed, verifiedClient = true, verified
+					observed, oauthRead = true, verified
 				}
 			}
 			err := run(ctx, c, func(e chat.Event) {
@@ -513,18 +532,20 @@ func (a *App) chatAction(id, action string, temporary bool) error {
 				}
 			}, func(state, detail string) {
 				if id == "youtube" {
-					if state == "CONNECTED" && observed && ctx.Err() == nil {
-						session = a.Events.BeginYouTubeSource(t.ClientID, channel, video, verifiedClient && !c.PublicAPIKey)
-						observed = false
+					if state == "CONNECTED" && observed && session == "" && ctx.Err() == nil {
+						session = a.Events.BeginYouTubeSource(t.ClientID, channel, video, oauthRead && !c.PublicAPIKey)
+						if session == "" {
+							observed = false
+						}
 					}
 					if state != "CONNECTED" && session != "" {
-						a.Events.EndYouTubeMix(session)
+						a.Events.EndYouTubeSource(session)
 						session = ""
 					}
 				}
 				report(state, detail)
 			})
-			a.Events.EndYouTubeMix(session)
+			a.Events.EndYouTubeSource(session)
 			if errors.Is(err, chat.ErrEnded) {
 				if t.AutoLive {
 					report("RETRY_WAIT", "直播已结束，等待下一场")

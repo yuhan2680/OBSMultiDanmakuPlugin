@@ -7,6 +7,7 @@ const names = {
 };
 const marks = { youtube: "YT", bilibili: "BL", twitch: "TW" };
 type Target = {
+  recipient: string;
   id: Platform;
   label: string;
   enabled: boolean;
@@ -42,6 +43,7 @@ type Output = {
 };
 type ChatStatus = { state: string; detail?: string };
 type Status = {
+  youtubeMixCandidate?: ChatViews.MixCandidate;
   emoteSession?: string;
   youtubeMixSession?: string;
   youtubeMixUntil?: string;
@@ -145,6 +147,7 @@ async function http<T>(
     headers["Content-Type"] =
       payload instanceof Blob ? payload.type : "application/json";
     if (csrf) headers["X-CSRF-Token"] = csrf;
+    if (cfg) headers["X-Profile-ID"] = cfg.profileID;
   }
   let resp: Response;
   try {
@@ -375,6 +378,7 @@ function render(s: Status) {
         );
   ChatViews.emoteSession(s.emoteSession);
   ChatViews.mixCapability(s.youtubeMixSession, s.youtubeMixUntil);
+  ChatViews.mixSource(s.youtubeMixCandidate);
   ChatViews.status(s.chats);
   OperatorControls.update(s);
   Destinations.status(s.outputs);
@@ -384,6 +388,11 @@ async function refresh() {
     http<Config>("/api/config"),
     http<Status>("/api/status"),
   ]);
+  if (cfg && cfg.profileID !== c.profileID) {
+    ChatViews.snapshot([]);
+    location.reload();
+    return;
+  }
   cfg = c;
   render(s);
 }

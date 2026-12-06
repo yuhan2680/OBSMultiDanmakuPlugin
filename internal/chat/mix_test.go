@@ -1,88 +1,93 @@
 package chat
 
 import (
-	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 )
 
-func TestPrivateViewGrantAndSession(t *testing.T) {
+func TestPrivateMixRequiresConsentForCurrentConnection(t *testing.T) {
 	b := NewBuffer()
-	channel := "UC" + strings.Repeat("x", 22)
-	client := "1-test.apps.googleusercontent.com"
-	g := privateViewGrant{Channel: channel, Client: client, OwnerAgreement: "test-license", YouTubePermission: "test-written-scope", Scope: privateViewScope, Expires: time.Now().Add(time.Hour)}
-	marshal := func(g privateViewGrant) []byte {
-		v, _ := json.Marshal(map[string]any{"version": 1, "grants": []privateViewGrant{g}})
-		return v
+	client, channel, video := "fixture.apps.googleusercontent.com", "UC"+strings.Repeat("a", 22), "12345678901"
+	for _, tc := range []struct {
+		client, channel string
+		oauth           bool
+	}{{client, channel, false}, {"", channel, true}, {client, "invalid", true}} {
+		if b.BeginYouTubeSource(tc.client, tc.channel, video, tc.oauth) != "" || b.MixSession() != "" {
+			t.Fatal("ineligible source offered grouping")
+		}
 	}
-	grants, err := readGrants(marshal(g))
+	epoch := b.BeginYouTubeSource(client, channel, video, true)
+	candidate := b.MixCandidate()
+	if candidate.Connection != epoch || epoch == "" || b.MixSession() != "" {
+		t.Fatal("connecting must not enable aggregation")
+	}
+	b.Publish(Event{Platform: "youtube", RoomID: video, Text: "before consent"})
+	if b.Snapshot("youtube")[0].MixSession != "" {
+		t.Fatal("ordinary OAuth activated mixed display")
+	}
+	until := time.Now().Add(time.Hour)
+	wrong := candidate
+	wrong.Channel = "UC" + strings.Repeat("b", 22)
+	if _, err := b.GrantYouTubeMix(wrong, until); !errors.Is(err, ErrMixSource) {
+		t.Fatal("wrong source accepted")
+	}
+	old, err := b.GrantYouTubeMix(candidate, until)
+	if err != nil || old == "" {
+		t.Fatal(err)
+	}
+	b.Publish(Event{Platform: "youtube", RoomID: video, Text: "private"})
+	b.Publish(Event{Platform: "youtube", RoomID: "other", Text: "other video"})
+	b.Publish(Event{Platform: "bilibili", RoomID: video, Text: "other platform"})
+	history, updates, stop := b.Subscribe()
+	defer stop()
+	if len(history) != 3 || history[0].MixSession != old || history[1].MixSession != "" || history[2].MixSession != "" {
+		t.Fatal("mixed event attribution")
+	}
+	if b.Snapshot("youtube")[0].MixSession != "" {
+		t.Fatal("private session in export")
+	}
+	b.Publish(Event{Platform: "youtube", RoomID: video, Text: "queued"})
+	b.EndYouTubeSource(epoch)
+	if _, ok := <-updates; ok || b.MixSession() != "" || b.MixCandidate().Connection != "" || len(b.Snapshot("youtube")) != 0 || len(b.Snapshot("bilibili")) != 1 {
+		t.Fatal("old connection retained private data")
+	}
+	b.BeginYouTubeSource(client, channel, video, true)
+	if _, err := b.GrantYouTubeMix(candidate, until); !errors.Is(err, ErrMixSource) {
+		t.Fatal("replayed consent on reconnect")
+	}
+	next, err := b.GrantYouTubeMix(b.MixCandidate(), until)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b.BeginYouTubeSource(client, channel, "v", true) != "" {
-		t.Fatal("public build authorized mixing")
+	b.EndYouTubeSource(epoch)
+	b.EndYouTubeMix(old)
+	if b.MixSession() != next || next == old {
+		t.Fatal("stale revocation crossed connections")
 	}
-	for _, test := range []struct {
-		client, ch string
-		oauth      bool
-	}{{"other", channel, true}, {client, "different", true}, {client, channel, false}} {
-		if b.beginSource(grants, test.client, test.ch, "v", test.oauth) != "" {
-			t.Fatal("incorrect binding")
-		}
-	}
-	g.YouTubePermission = ""
-	if _, err := readGrants(marshal(g)); err == nil {
-		t.Fatal("unreviewed grant accepted")
-	}
-	first := b.beginSource(grants, client, channel, "v", true)
-	if first == "" || b.MixSession() != first {
-		t.Fatal("reviewed session was not established")
-	}
-	b.Publish(Event{Platform: "youtube", RoomID: "v", Text: "private"})
-	b.Publish(Event{Platform: "youtube", RoomID: "other", Text: "unapproved source", MixSession: first})
-	b.Publish(Event{Platform: "bilibili", RoomID: "v", Text: "other platform", MixSession: first})
-	s, updates, done := b.Subscribe()
-	defer done()
-	if len(s) != 3 || s[0].MixSession != first || s[1].MixSession != "" || s[2].MixSession != "" {
-		t.Fatal("event scope escaped")
-	}
-	if b.Snapshot("youtube")[0].MixSession != "" {
-		t.Fatal("session metadata in export")
-	}
-	b.Publish(Event{Platform: "youtube", RoomID: "v", Text: "queued"})
-	b.EndYouTubeMix(first)
-	if _, ok := <-updates; ok || b.MixSession() != "" || len(b.Snapshot("youtube")) != 0 || len(b.Snapshot("bilibili")) != 1 {
-		t.Fatal("revocation retained data")
-	}
-	second := b.beginSource(grants, client, channel, "v", true)
-	defer b.EndYouTubeMix(second)
-	b.EndYouTubeMix(first)
-	if second == first || b.MixSession() != second {
-		t.Fatal("stale job changed the current session")
-	}
+	b.EndYouTubeMix(next)
 }
 
 func TestPrivateViewExpiry(t *testing.T) {
 	b := NewBuffer()
-	g := privateViewGrant{Channel: "UC" + strings.Repeat("y", 22), Client: "fixture", Expires: time.Now().Add(40 * time.Millisecond)}
-	session := b.beginSource([]privateViewGrant{g}, g.Client, g.Channel, "v", true)
-	if session == "" {
-		t.Fatal("missing fixture session")
+	b.BeginYouTubeSource("test.apps.googleusercontent.com", "UC"+strings.Repeat("y", 22), "video", true)
+	candidate := b.MixCandidate()
+	if _, err := b.GrantYouTubeMix(candidate, time.Now().Add(40*time.Millisecond)); err != nil {
+		t.Fatal(err)
 	}
-	b.Publish(Event{Platform: "youtube", RoomID: "v", Text: "expires"})
+	b.Publish(Event{Platform: "youtube", RoomID: "video", Text: "expires"})
 	_, events, stop := b.Subscribe()
 	defer stop()
 	select {
 	case _, ok := <-events:
-		if ok || b.MixSession() != "" || len(b.Snapshot("youtube")) != 0 {
-			t.Fatal("expiration failed")
+		if ok || b.MixSession() != "" || len(b.Snapshot("youtube")) != 0 || b.MixCandidate() != candidate {
+			t.Fatal("expired grant was retained or prevented fresh confirmation")
 		}
 	case <-time.After(time.Second):
 		t.Fatal("quiet source did not expire")
 	}
 }
-
 func TestRetainedYouTubeAge(t *testing.T) {
 	b := NewBuffer()
 	b.Publish(Event{Platform: "youtube", Text: "old"})

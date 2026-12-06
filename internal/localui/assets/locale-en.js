@@ -1,5 +1,16 @@
 "use strict";
 const englishCatalog = {
+    "确认 YouTube 私有合组许可": "Confirm private YouTube grouping",
+    "结束 YouTube 私有合组许可": "End private YouTube grouping",
+    "YouTube 频道 {0} · OAuth 客户端 {1}": "YouTube channel {0} · OAuth client {1}",
+    "我是 YouTube 根据内容许可协议认可的同一内容所有者，该协议涵盖此频道在本客户端的私有聊天合组。": "I am the content owner recognized by YouTube under a licensing agreement that covers private chat grouping for this channel in this client.",
+    "只有我本人查看。控制台和混合悬浮窗已排除在推流、录屏和屏幕共享之外。": "Only I will view this. The console and mixed overlays are excluded from streaming, recording and screen sharing.",
+    核对频道并启用一小时: "Verify channel and enable for one hour",
+    "当前 YouTube 频道或连接已更改，请重新核对": "The current YouTube channel or connection changed. Verify it again.",
+    "请确认内容所有者协议涵盖此频道的私有合组，并确认仅限本人查看": "Confirm your content licensing agreement covers private grouping for this channel and only you can view it.",
+    请等待授权操作完成后再发送消息: "Wait for authorization to finish before sending a message.",
+    "频道或授权已更改，请重新打开发送面板": "The channel or authorization has changed. Reopen the message panel.",
+    "请先启用 Twitch 发送权限并完成授权，再回复此消息。": "Enable Twitch sending and finish authorization before replying to this message.",
     "访客 IRC：我已取得 Twitch 对此客户端匿名读取该频道的事先书面许可。": "Guest IRC: I have Twitch’s prior written permission for this client to read this channel anonymously.",
     "Web 直连或开播查询：我已取得哔哩哔哩对本客户端读取该房间数据的书面许可。": "Web chat or live status: I have Bilibili’s written permission for this client to read data from this room.",
     "我的开放平台应用已获准在个人客户端接入该主播的直播间。": "My Open Platform app is approved for personal-client access to this broadcaster’s room.",

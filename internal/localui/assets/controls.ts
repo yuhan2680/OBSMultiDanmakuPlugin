@@ -725,6 +725,7 @@ namespace OperatorControls {
             ids.map((platform) =>
               http("/api/platform/send", "POST", {
                 profileID,
+                recipient: targets.find((t) => t.id === platform)!.recipient,
                 platform,
                 text: text.value,
                 onlyConnected,
@@ -773,7 +774,11 @@ namespace OperatorControls {
         const res = await fetch("/api/chat/export", {
           method: "POST",
           credentials: "same-origin",
-          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRF-Token": csrf,
+            "X-Profile-ID": profileID,
+          },
           body: JSON.stringify({
             platform: platform.value,
             format: format.value,
@@ -801,8 +806,16 @@ namespace OperatorControls {
     if (which === "obs") buildStudio();
     else if (which === "overlay") await buildOverlay(version);
     else if (which === "profiles") await buildProfiles(version);
-    else if (which === "chat") buildChat();
-    else await buildTools(version);
+    else if (which === "chat") {
+      const current = await http<Config>("/api/config");
+      if (version !== revision) return;
+      if (current.profileID !== cfg.profileID) {
+        location.reload();
+        return;
+      }
+      cfg = current;
+      buildChat();
+    } else await buildTools(version);
   }
   async function open(which: Tab) {
     if (!panel.open) panel.showModal();
@@ -813,7 +826,18 @@ namespace OperatorControls {
     const reply = document.getElementById(
       "operator-reply-id",
     ) as HTMLInputElement | null;
-    if (!reply) return;
+    if (
+      !reply ||
+      !el<HTMLSelectElement>("operator-send-target").querySelector(
+        'option[value="twitch"]',
+      )
+    ) {
+      body.replaceChildren();
+      message.textContent = I18n.t(
+        "请先启用 Twitch 发送权限并完成授权，再回复此消息。",
+      );
+      return;
+    }
     el<HTMLSelectElement>("operator-send-target").value = "twitch";
     reply.value = id;
     el<HTMLTextAreaElement>("operator-send-text").focus();

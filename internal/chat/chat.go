@@ -22,7 +22,7 @@ type Config struct {
 	DirectReadApproved    bool
 	TokenMutex            *sync.Mutex
 	RESTFallback          bool
-	VerifiedYouTubeSource func(channel, video string, verifiedClient bool)
+	VerifiedYouTubeSource func(channel, video string, oauthRead bool)
 	Secret                func(string) string
 	Save                  func(string, string) error
 }
@@ -68,6 +68,7 @@ type Buffer struct {
 	seen                 map[identity]struct{}
 	retracted            map[identity]int
 	readers              map[chan Event]struct{}
+	candidate            MixCandidate
 	mixSession, mixVideo string
 	mixUntil             time.Time
 	mixTimer             *time.Timer

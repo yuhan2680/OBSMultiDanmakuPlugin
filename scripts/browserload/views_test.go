@@ -2,7 +2,9 @@ package browserload_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
+	"time"
 )
 
 // Exercise the actual browser bundle, DOM, authenticated endpoint and CSP.
@@ -28,7 +30,7 @@ const viewsProbe = `
     const all=()=>Array.from(group.querySelectorAll(".cv-msg")).map(x=>x.textContent);
     expect(all().length===2&&all()[0].endsWith("示例0")&&all()[1].endsWith("示例2"),"聚合接收顺序");
     expect(document.querySelector("#youtube-messages").children.length===1,"YouTube 独立栏");
-    expect(!grouping.querySelector('[value="youtube-twitch"]'),"普通版本没有 YouTube 混排入口");
+    expect(!grouping.querySelector('[value="youtube-twitch"]'),"未确认许可的连接保持 YouTube 独立");
     expect(group.querySelector("time").title.includes("平台发送"),"保留平台时间");
     EmotePacks.setItems([{provider:"7tv",id:"abc",name:"7Okay"},{provider:"twitch",id:"25",name:"Kappa"}]);
     const rendered=EmotePacks.render({...make(9,"twitch"),text:"7Okay Kappa KappaX",emotes:"25:6-10"}),images=rendered.querySelectorAll("img");
@@ -158,4 +160,105 @@ func TestBrowserLanguageAndTheme(t *testing.T) {
 	case <-f.ctx.Done():
 		t.Fatal("language switch timed out")
 	}
+}
+
+// OAuth can complete in a separate browser while this console remains open.
+// The test uses an in-memory credential marker and never sends a message.
+func TestBrowserSendPanelReadsCurrentAuthorization(t *testing.T) {
+	f := startBrowser(t, `
+(async()=>{
+ const report=value=>fetch("/test-result",{method:"POST",body:JSON.stringify(value)});
+ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ const target=data=>data.targets.find(t=>t.id==="twitch");
+ try{
+   while(!document.querySelector("#ui-connection.online"))await delay(20);
+   if(target(cfg).has.token)throw Error("fixture started with a credential");
+   await report("ready");
+   for(let i=0;i<100&&!target(await http("/api/config")).has.token;i++)await delay(20);
+   await OperatorControls.replyTwitch("fixture-message");
+   const dest=document.getElementById("operator-send-target"),reply=document.getElementById("operator-reply-id");
+   if(dest?.value!=="twitch"||reply?.value!=="fixture-message")throw Error("new authorization was not available to reply");
+   await report("authorized");
+   for(let i=0;i<100&&target(await http("/api/config")).has.token;i++)await delay(20);
+   await OperatorControls.replyTwitch("another-message");
+   if(document.getElementById("operator-send-target"))throw Error("reply could target another account after revoke");
+   await report("ok");
+ }catch(e){await report(String(e))}
+})()`)
+	await := func(want string) {
+		t.Helper()
+		select {
+		case raw := <-f.result:
+			var got string
+			if json.Unmarshal(raw, &got) != nil || got != want {
+				t.Fatalf("expected %s: %s", want, raw)
+			}
+		case <-f.ctx.Done():
+			t.Fatal("browser timed out")
+		}
+	}
+	await("ready")
+	settings := f.store.Settings()
+	for i := range settings.Targets {
+		if settings.Targets[i].ID != "bilibili" {
+			settings.Targets[i].SendEnabled = true
+		}
+	}
+	if err := f.store.Update(&settings, map[string]string{"twitch/token": "fixture-twitch", "youtube/token": "fixture-youtube"}, true); err != nil {
+		t.Fatal(err)
+	}
+	await("authorized")
+	if err := f.store.Update(nil, map[string]string{"twitch/token": ""}, true); err != nil {
+		t.Fatal(err)
+	}
+	await("ok")
+}
+
+func TestBrowserPrivateMixRequiresExplicitOwnerOnlyConfirmation(t *testing.T) {
+	f := startBrowser(t, `
+(async()=>{
+ const report=value=>fetch("/test-result",{method:"POST",body:JSON.stringify(value)});
+ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ const wait=async fn=>{for(let i=0;i<180;i++){if(fn())return;await delay(25)}throw Error("timed out")};
+ try{
+   await wait(()=>document.querySelector("#ui-connection.online"));
+   const button=document.getElementById("cv-private-license"),groups=document.getElementById("cv-grouping");
+   if(!button.hidden)throw Error("unconnected session can start grouping");
+   await report("ready");
+   await wait(()=>!button.hidden);
+   if(groups.querySelector('[value="youtube-twitch"]'))throw Error("ordinary OAuth enabled mixed display");
+   button.click();await wait(()=>document.querySelector('dialog[open] input[type=checkbox]'));
+   const box=document.querySelector("dialog[open]"),flags=box.querySelectorAll("input[type=checkbox]"),ok=box.querySelectorAll("button")[1];
+   if(flags.length!==2 || !ok.disabled || !box.textContent.includes("fixture.apps.googleusercontent.com"))throw Error("missing private ownership declaration or source");
+   flags[0].click();if(!ok.disabled)throw Error("single declaration sufficed");
+   flags[1].click();if(ok.disabled)throw Error("covered owner cannot confirm");
+   ok.click();await wait(()=>box.querySelector('[role=alert]').textContent.length);
+   if(!box.open || groups.querySelector('[value="youtube-twitch"]'))throw Error("local input alone granted a session");
+   box.querySelector("button").click();
+   await report("checked");await wait(()=>groups.querySelector('[value="youtube-twitch"]'));
+   button.click();await wait(()=>!groups.querySelector('[value="youtube-twitch"]'));
+   await report("ok");
+ }catch(e){await report(String(e))}
+})()`)
+	await := func(want string) {
+		t.Helper()
+		select {
+		case raw := <-f.result:
+			var got string
+			if json.Unmarshal(raw, &got) != nil || got != want {
+				t.Fatalf("expected %s: %s", want, raw)
+			}
+		case <-f.ctx.Done():
+			t.Fatal("browser timed out")
+		}
+	}
+	await("ready")
+	// The regular release has no configured Google client here. This makes a
+	// correct consent submission fail locally without reaching a live account.
+	f.app.Events.BeginYouTubeSource("fixture.apps.googleusercontent.com", "UC"+strings.Repeat("f", 22), "aaaaaaaaaaa", true)
+	await("checked")
+	if _, err := f.app.Events.GrantYouTubeMix(f.app.Events.MixCandidate(), time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	await("ok")
 }

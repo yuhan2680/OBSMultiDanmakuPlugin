@@ -65,6 +65,8 @@ async function http(path, method = "GET", payload) {
             payload instanceof Blob ? payload.type : "application/json";
         if (csrf)
             headers["X-CSRF-Token"] = csrf;
+        if (cfg)
+            headers["X-Profile-ID"] = cfg.profileID;
     }
     let resp;
     try {
@@ -271,6 +273,7 @@ function render(s) {
             : I18n.t("6 Mbps × 3 路输出约需 18 Mbps 上行，建议预留至 24 Mbps。各平台的开播状态请在创作中心确认。");
     ChatViews.emoteSession(s.emoteSession);
     ChatViews.mixCapability(s.youtubeMixSession, s.youtubeMixUntil);
+    ChatViews.mixSource(s.youtubeMixCandidate);
     ChatViews.status(s.chats);
     OperatorControls.update(s);
     Destinations.status(s.outputs);
@@ -280,6 +283,11 @@ async function refresh() {
         http("/api/config"),
         http("/api/status"),
     ]);
+    if (cfg && cfg.profileID !== c.profileID) {
+        ChatViews.snapshot([]);
+        location.reload();
+        return;
+    }
     cfg = c;
     render(s);
 }

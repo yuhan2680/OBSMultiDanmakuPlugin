@@ -68,6 +68,33 @@ func ingestFor(ctx context.Context, api *yt.Service, id string) (string, string,
 	return server, info.StreamName, nil
 }
 
+// VerifyPrivateSource obtains a fresh grant for the configured Google client
+// before checking the currently connected video against the OAuth account.
+func VerifyPrivateSource(ctx context.Context, c chat.Config, expected chat.MixCandidate) error {
+	if c.PublicAPIKey || c.ClientID != expected.Client || expected.Connection == "" {
+		return chat.ErrMixSource
+	}
+	api, source, err := authorizedAPI(ctx, c)
+	if err != nil {
+		return err
+	}
+	current, err := source.Token()
+	if err != nil {
+		return err
+	}
+	if _, err = source.Refresh(current.AccessToken); err != nil {
+		return err
+	}
+	_, owner, err := resolveSource(ctx, api, expected.Video, false)
+	if err != nil {
+		return err
+	}
+	if owner != expected.Channel {
+		return chat.ErrMixSource
+	}
+	return nil
+}
+
 // Send is invoked only for an operator-initiated message. A delivery attempt
 // is never retried; after a timeout the server may already have accepted it.
 func Send(ctx context.Context, c chat.Config, text string) error {

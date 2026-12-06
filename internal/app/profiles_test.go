@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
@@ -16,7 +17,7 @@ func TestProfileChangeClearsViewAndRejectsStaleWrites(t *testing.T) {
 	a := New(s, nil)
 	defer a.Close()
 	from := a.Form()
-	if err := a.SendChat(t.Context(), from.ProfileID, "bilibili", "fixture", "", false); err == nil || err.Error() != "该平台当前授权的接收接口未提供发送能力" {
+	if err := a.SendChat(t.Context(), from.ProfileID, "bilibili", "", "fixture", "", false); err == nil || err.Error() != "该平台当前授权的接收接口未提供发送能力" {
 		t.Fatal("Bilibili's read-only sources offered a write path", err)
 	}
 	a.Events.Publish(chat.Event{Platform: "twitch", Text: "old room"})
@@ -33,12 +34,64 @@ func TestProfileChangeClearsViewAndRejectsStaleWrites(t *testing.T) {
 	if err = a.Configure(from); err == nil {
 		t.Fatal("a form from the prior profile was accepted")
 	}
-	if err = a.SendChat(context.Background(), from.ProfileID, "twitch", "fixture", "", false); err == nil {
+	if err = a.SendChat(context.Background(), from.ProfileID, "twitch", "", "fixture", "", false); err == nil {
 		t.Fatal("send accepted across profiles")
 	}
 	if a.Form().ProfileID != p.ID {
 		t.Fatal("new form has stale profile")
 	}
+	if err = s.Update(nil, map[string]string{"twitch/token": "new profile credential"}, true); err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []func() error{
+		func() error { return a.ClearSecrets(from.ProfileID, "twitch") },
+		func() error { return a.Chat(from.ProfileID, "twitch", "revoke", false) },
+		func() error { return a.FetchIngest(t.Context(), from.ProfileID, "twitch", "", false) },
+		func() error { _, err := a.Broadcasts(t.Context(), from.ProfileID); return err },
+		func() error { _, err := a.ChatExport(from.ProfileID, "twitch"); return err },
+	} {
+		if err := action(); err == nil || !strings.Contains(err.Error(), "方案") {
+			t.Fatal("old console action crossed profile", err)
+		}
+	}
+	if !s.Has("twitch/token") {
+		t.Fatal("stale clear erased new credential")
+	}
+}
+
+func TestDraftCannotMoveToAnotherRoomOrAnAuthorizingAccount(t *testing.T) {
+	store, err := config.Open(t.TempDir(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := New(store, nil)
+	defer a.Close()
+	form := a.Form()
+	for i, target := range form.Targets {
+		if target.ID != "twitch" {
+			continue
+		}
+		form.Targets[i].Room = "new_room"
+		form.SessionOnly = true
+		if err := a.Configure(form); err != nil {
+			t.Fatal(err)
+		}
+		send := func(recipient string) error {
+			return a.SendChat(t.Context(), form.ProfileID, "twitch", recipient, "fixture", "", false)
+		}
+		if err := send(target.Recipient); err == nil || !strings.Contains(err.Error(), "频道或授权") {
+			t.Fatal("draft from prior channel accepted", err)
+		}
+		now := a.Form().Targets[i].Recipient
+		a.mu.Lock()
+		a.states["twitch"] = State{State: "AUTHORIZING"}
+		a.mu.Unlock()
+		if err := send(now); err == nil || !strings.Contains(err.Error(), "等待授权") {
+			t.Fatal("could post while switching identity", err)
+		}
+		return
+	}
+	t.Fatal("no Twitch fixture target")
 }
 
 func TestPastedIngestReplacesOldKeyAndKeepsTemplate(t *testing.T) {

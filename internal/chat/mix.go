@@ -1,99 +1,73 @@
 package chat
 
 import (
-	"bytes"
 	"crypto/rand"
-	_ "embed"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"io"
 	"regexp"
 	"strings"
 	"time"
 )
 
-// Only a publisher-reviewed build can add a grant. The general distribution
-// embeds an empty list. Profiles, API requests and environment variables
-// cannot change it.
-//
-//go:embed private-view-grants.json
-var releaseManifest []byte
-
-type privateViewGrant struct {
-	Channel           string    `json:"channel"`
-	Client            string    `json:"oauthClient"`
-	OwnerAgreement    string    `json:"ownerAgreementReference"`
-	YouTubePermission string    `json:"youtubeWrittenPermissionReference"`
-	Scope             string    `json:"scope"`
-	Expires           time.Time `json:"expires"`
-}
-
-const privateViewScope = "owner-only:youtube+bilibili+twitch:chat:desktop-and-console"
-
 var channelFormat = regexp.MustCompile(`^UC[A-Za-z0-9_-]{22}$`)
+var ErrMixSource = errors.New("当前 YouTube 频道或连接已更改，请重新核对")
 
-func readGrants(raw []byte) ([]privateViewGrant, error) {
-	var doc struct {
-		Version int                `json:"version"`
-		Grants  []privateViewGrant `json:"grants"`
-	}
-	d := json.NewDecoder(bytes.NewReader(raw))
-	d.DisallowUnknownFields()
-	if d.Decode(&doc) != nil || d.Decode(new(any)) != io.EOF || doc.Version != 1 || doc.Grants == nil {
-		return nil, errors.New("invalid private view manifest")
-	}
-	seen := map[[2]string]bool{}
-	for _, g := range doc.Grants {
-		key := [2]string{g.Channel, g.Client}
-		if !channelFormat.MatchString(g.Channel) || !strings.HasSuffix(g.Client, ".apps.googleusercontent.com") || strings.TrimSpace(g.OwnerAgreement) == "" || strings.TrimSpace(g.YouTubePermission) == "" || g.Scope != privateViewScope || g.Expires.IsZero() || seen[key] {
-			return nil, errors.New("incomplete private view grant")
-		}
-		seen[key] = true
-	}
-	return doc.Grants, nil
+// MixCandidate identifies an active OAuth chat. Its presence only allows the
+// owner to request private grouping. It grants no right to aggregate data.
+type MixCandidate struct {
+	Connection string `json:"connection"`
+	Client     string `json:"client"`
+	Channel    string `json:"channel"`
+	Video      string `json:"video"`
 }
 
-var reviewedGrants, _ = readGrants(releaseManifest) // Invalid manifests disable mixing.
-
-func ReviewedMixClient(client string) bool {
-	for _, g := range reviewedGrants {
-		if client == g.Client && time.Now().Before(g.Expires) {
-			return true
-		}
-	}
-	return false
+func freshEpoch() string {
+	var b [16]byte
+	rand.Read(b[:])
+	return hex.EncodeToString(b[:])
 }
 
 func (b *Buffer) BeginYouTubeSource(client, channel, video string, oauthRead bool) string {
-	return b.beginSource(reviewedGrants, client, channel, video, oauthRead)
-}
-func (b *Buffer) beginSource(grants []privateViewGrant, client, channel, video string, oauthRead bool) string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	// Authoritative resolution changes identity before any new events can be accepted.
-	b.clearLocked("youtube")
 	b.stopMixLocked()
-	if !oauthRead || video == "" || !channelFormat.MatchString(channel) {
+	b.clearLocked("youtube")
+	b.candidate = MixCandidate{}
+	if !oauthRead || video == "" || !channelFormat.MatchString(channel) || !strings.HasSuffix(client, ".apps.googleusercontent.com") {
 		return ""
 	}
-	for _, g := range grants {
-		if g.Client == client && g.Channel == channel && time.Now().Before(g.Expires) {
-			var epoch [16]byte
-			rand.Read(epoch[:])
-			session := hex.EncodeToString(epoch[:])
-			b.mixSession = session
-			b.mixVideo = video
-			b.mixUntil = time.Now().Add(time.Hour)
-			if g.Expires.Before(b.mixUntil) {
-				b.mixUntil = g.Expires
-			}
-			b.mixTimer = time.AfterFunc(time.Until(b.mixUntil), func() { b.EndYouTubeMix(session) })
-			return session
-		}
-	}
-	return ""
+	b.candidate = MixCandidate{freshEpoch(), client, channel, video}
+	return b.candidate.Connection
 }
+
+func (b *Buffer) MixCandidate() MixCandidate {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.candidate
+}
+
+// The app calls this only after explicit, owner-only consent and fresh Google
+// verification. The connection comparison also covers reconnects during I/O.
+func (b *Buffer) GrantYouTubeMix(expected MixCandidate, until time.Time) (string, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if expected.Connection == "" || expected != b.candidate || time.Until(until) <= 0 {
+		return "", ErrMixSource
+	}
+	if b.mixSession != "" && time.Now().Before(b.mixUntil) {
+		return b.mixSession, nil
+	}
+	if max := time.Now().Add(time.Hour); until.After(max) {
+		until = max
+	}
+	b.stopMixLocked()
+	b.clearLocked("youtube")
+	session := freshEpoch()
+	b.mixSession, b.mixVideo, b.mixUntil = session, expected.Video, until
+	b.mixTimer = time.AfterFunc(time.Until(until), func() { b.EndYouTubeMix(session) })
+	return session, nil
+}
+
 func (b *Buffer) stopMixLocked() {
 	if b.mixTimer != nil {
 		b.mixTimer.Stop()
@@ -101,18 +75,42 @@ func (b *Buffer) stopMixLocked() {
 	}
 	b.mixSession, b.mixVideo, b.mixUntil = "", "", time.Time{}
 }
-func (b *Buffer) EndYouTubeMix(session string) {
+
+// ForgetSource ends the identity as well as purging its data on account and
+// profile changes. The ordinary clear-history action preserves the connection.
+func (b *Buffer) ForgetSource(platform string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if session != "" && b.mixSession == session {
+	if platform == "youtube" {
+		b.candidate = MixCandidate{}
+		b.stopMixLocked()
+	}
+	b.clearLocked(platform)
+}
+
+func (b *Buffer) EndYouTubeSource(connection string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if connection == "" || connection != b.candidate.Connection {
+		return
+	}
+	b.candidate = MixCandidate{}
+	if b.mixSession != "" {
 		b.stopMixLocked()
 		b.clearLocked("youtube")
 	}
 }
-func (b *Buffer) MixSession() string {
-	token, _ := b.MixStatus()
-	return token
+
+func (b *Buffer) EndYouTubeMix(session string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if session != "" && session == b.mixSession {
+		b.stopMixLocked()
+		b.clearLocked("youtube")
+	}
 }
+
+func (b *Buffer) MixSession() string { s, _ := b.MixStatus(); return s }
 func (b *Buffer) MixStatus() (string, time.Time) {
 	b.mu.Lock()
 	defer b.mu.Unlock()

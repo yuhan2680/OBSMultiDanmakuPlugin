@@ -156,6 +156,130 @@ namespace ChatViews {
     mixedUntil = 0,
     approvedGroup = "";
   let grouping: HTMLSelectElement | undefined;
+  export type MixCandidate = {
+    connection: string;
+    client: string;
+    channel: string;
+    video: string;
+  };
+  let candidate: MixCandidate | undefined,
+    permission: HTMLButtonElement | undefined,
+    ownerDialog: HTMLDialogElement | undefined;
+  let acceptedSurface = "";
+  export function mixSource(value?: MixCandidate) {
+    const next = value?.connection ? value : undefined;
+    if (candidate?.connection !== next?.connection) ownerDialog?.close();
+    candidate = next;
+    if (permission) {
+      permission.hidden = !candidate;
+      permission.textContent = validSession()
+        ? I18n.t("结束 YouTube 私有合组许可")
+        : I18n.t("确认 YouTube 私有合组许可");
+    }
+  }
+  async function privateViewPermission() {
+    const source = candidate;
+    if (!source) return;
+    if (validSession()) {
+      await http("/api/youtube/private-mix", "POST", {
+        endSession: mixedSession,
+      });
+      await reload();
+      return;
+    }
+    if (ownerDialog?.open) return;
+    const box = node("dialog", "operator-settings");
+    ownerDialog = box;
+    box.setAttribute("aria-label", I18n.t("确认 YouTube 私有合组许可"));
+    const content = node("div", "settings-body");
+    content.append(
+      node("h2", "", I18n.t("确认 YouTube 私有合组许可")),
+      node(
+        "p",
+        "",
+        I18n.f(
+          "YouTube 频道 {0} · OAuth 客户端 {1}",
+          source.channel,
+          source.client,
+        ),
+      ),
+    );
+    const policy = node("a", "", "YouTube API Developer Policies");
+    policy.href =
+      "https://developers.google.com/youtube/terms/developer-policies";
+    policy.target = "_blank";
+    policy.rel = "noopener noreferrer";
+    content.append(policy);
+    const owner = check(
+      content,
+      I18n.t(
+        "我是 YouTube 根据内容许可协议认可的同一内容所有者，该协议涵盖此频道在本客户端的私有聊天合组。",
+      ),
+      false,
+      () => {},
+    );
+    const privacy = check(
+      content,
+      I18n.t(
+        "只有我本人查看。控制台和混合悬浮窗已排除在推流、录屏和屏幕共享之外。",
+      ),
+      false,
+      () => {},
+    );
+    const cancel = commandButton(I18n.t("取消"), () => box.close());
+    const error = node("p", "error");
+    error.setAttribute("role", "alert");
+    const accept = commandButton(I18n.t("核对频道并启用一小时"), async () => {
+      if (
+        accept.disabled ||
+        !owner.checked ||
+        !privacy.checked ||
+        source.connection !== candidate?.connection
+      )
+        return;
+      accept.disabled =
+        owner.disabled =
+        privacy.disabled =
+        cancel.disabled =
+          true;
+      try {
+        await http("/api/youtube/private-mix", "POST", {
+          candidate: source,
+          ownerAgreement: owner.checked,
+          privateUse: privacy.checked,
+        });
+        box.close();
+        await reload();
+        if (candidate?.connection === source.connection && validSession())
+          acceptedSurface = mixedSession;
+      } catch (e) {
+        error.textContent = e instanceof Error ? e.message : String(e);
+      } finally {
+        accept.disabled =
+          owner.disabled =
+          privacy.disabled =
+          cancel.disabled =
+            false;
+      }
+    });
+    accept.disabled = true;
+    owner.onchange = privacy.onchange = () => {
+      accept.disabled = !(owner.checked && privacy.checked);
+    };
+    const buttons = node("div", "setting-actions");
+    buttons.append(cancel, accept);
+    content.append(error, buttons);
+    box.append(content);
+    box.onclose = () => {
+      box.remove();
+      if (ownerDialog === box) ownerDialog = undefined;
+    };
+    box.oncancel = (e) => {
+      if (accept.disabled && owner.disabled) e.preventDefault();
+    };
+    document.body.append(box);
+    box.showModal();
+  }
   const mixedSources: Record<string, Platform[]> = {
     "youtube-bilibili": ["youtube", "bilibili"],
     "youtube-twitch": ["youtube", "twitch"],
@@ -172,6 +296,7 @@ namespace ChatViews {
         : "";
     if (next === mixedSession) return;
     mixedSession = next;
+    acceptedSurface = "";
     mixedUntil = next ? limit : 0;
     approvedGroup = "";
     history = history.filter((e) => !e.mixSession || e.mixSession === next);
@@ -196,6 +321,7 @@ namespace ChatViews {
     );
   }
   export function transportLost() {
+    mixSource();
     const hadMixed = !!mixedSession;
     history = history.filter((e) => e.platform !== "youtube");
     if (speak && "speechSynthesis" in window) speechSynthesis.cancel();
@@ -1327,13 +1453,16 @@ namespace ChatViews {
           validSession()
         ) {
           if (
+            acceptedSurface === mixedSession ||
             confirm(
               I18n.t(
                 "仅限已授权内容所有者私下查看。请确认控制台不在推流或录屏采集范围内。",
               ),
             )
-          )
+          ) {
             approvedGroup = v;
+            acceptedSurface = mixedSession;
+          }
         }
         layout.combine = v === "mixed";
         if (grouping)
@@ -1392,7 +1521,13 @@ namespace ChatViews {
         }),
       );
     }
-    tools.append(filter, grouping, find, edit, batch);
+    permission = commandButton(
+      I18n.t("确认 YouTube 私有合组许可"),
+      privateViewPermission,
+    );
+    permission.id = "cv-private-license";
+    mixSource();
+    tools.append(filter, grouping, permission, find, edit, batch);
     renderLayout();
     // Bound transient nodes in a quiet room as well as during active traffic.
     window.setInterval(() => {

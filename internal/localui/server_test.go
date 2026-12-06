@@ -31,6 +31,7 @@ func TestConsoleSession(t *testing.T) {
 		r.Header.Set("Origin", origin)
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("X-CSRF-Token", csrf)
+		r.Header.Set("X-Profile-ID", "default")
 		if cookie != nil {
 			r.AddCookie(cookie)
 		}

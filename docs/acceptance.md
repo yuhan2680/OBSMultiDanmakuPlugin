@@ -4,6 +4,7 @@
 
 | 项目 | 本轮直接观测 |
 | --- | --- |
+| Linux 与 macOS 桌面 | Ubuntu 26.04 的独立 XDG/Xvfb 会话通过系统 `xdg-open` 唤起 Chrome，macOS 26 ARM64 通过系统 `open` 唤起默认浏览器。两端的浏览器均执行了本机页面脚本并回传片段，二次启动唤起原实例。生产适配器在临时 GNOME Keyring 与 macOS 钥匙串均完成写入、重开、轮换及删除。[Linux 作业](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/47706358392/job/146261782085) · [macOS 作业](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/47706358392/job/146261782252) |
 | 真实 OBS | Windows 11 x64、OBS Studio 33.0.3。使用临时便携 Profile、仅有合成媒体源的场景与本机 RTMP 输入。连续两场收到 H.264 / AAC-LC，实收约 546 / 537 kbps。OBS Chromium Dock 经鉴权 SSE 看到了两轮接入及回到待命。已测本机配置写入、绑定所有权及手动停止，应用关闭样本 12 毫秒。[可复现的实机测试](obs.md) |
 | 跨虚拟机访问 | Ubuntu 24.04 来宾通过 QEMU 用户态 NAT 访问 Windows 宿主的实际 WLAN IPv4。来宾成功读取同一接口上临时正对照端口的固定响应，访问应用的 HTTP 和 RTMP 端口均超时。Windows 宿主的回环访问两项均成功，访问自己的非回环地址两项均超时。测试结束后收回临时端口。该结果覆盖一台独立 VM 到宿主的路径。 |
 | Windows 悬浮与采集 | 读回 `WDA_EXCLUDEFROMCAPTURE=0x11`。在专用桌面用 OBS 33.0.3 的 BitBlt 窗口采集目标 HWND，普通绘制单靠标志仍能采到 10,240 个目标色像素。切换到预乘分层绘制后，默认私有模式为 0，显式恢复采集后为 10,240。WGC、真实游戏采集与显示器采集需要相应后端的正对照。[采集测试与边界](overlay.md) |

@@ -5,7 +5,15 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 )
 
-func (a *App) Profiles() config.Profiles       { return a.store.Profiles() }
+func (a *App) Profiles() config.Profiles { return a.store.Profiles() }
+
+// Call while holding op so a concurrent profile change cannot redirect an action.
+func (a *App) checkProfile(expected string) error {
+	if expected == "" || expected != a.store.Profiles().Active {
+		return errors.New("当前直播方案已更改，请重新打开设置")
+	}
+	return nil
+}
 func (a *App) ExportSettings() config.Settings { return a.store.Settings() }
 func (a *App) CreateProfile(name string, settings *config.Settings) (config.Profile, error) {
 	a.op.Lock()
@@ -33,7 +41,8 @@ func (a *App) SelectProfile(id string) error {
 	a.resetEmotes()
 	a.disconnectStudio()
 	for _, p := range config.IDs {
-		a.Events.Clear(p)
+		a.changeRecipient(p)
+		a.Events.ForgetSource(p)
 		if err := a.applyTarget(p, endpoint{}, false); err != nil {
 			return err
 		}

@@ -24,9 +24,12 @@ func (a *App) credentials(ctx context.Context, t config.Target, temporary bool) 
 			return a.store.Update(nil, map[string]string{t.ID + "/" + n: v}, temporary)
 		}}
 }
-func (a *App) Broadcasts(ctx context.Context) ([]youtube.Broadcast, error) {
+func (a *App) Broadcasts(ctx context.Context, profileID string) ([]youtube.Broadcast, error) {
 	a.op.Lock()
 	defer a.op.Unlock()
+	if err := a.checkProfile(profileID); err != nil {
+		return nil, err
+	}
 	return youtube.Broadcasts(ctx, a.credentials(ctx, a.store.Settings().Get("youtube"), a.store.Temporary("youtube/token")))
 }
 

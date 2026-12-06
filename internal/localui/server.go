@@ -259,11 +259,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case layer == "targets" && (action == "start" || action == "stop"):
 		err = s.app.Target(id, action == "start")
 	case layer == "chat" && slices.Contains([]string{"connect", "disconnect", "clear"}, action):
-		err = s.app.Chat(id, action, opts.SessionOnly)
+		err = s.app.Chat(r.Header.Get("X-Profile-ID"), id, action, opts.SessionOnly)
 	case layer == "auth" && slices.Contains([]string{"begin", "device", "revoke"}, action):
-		err = s.app.Chat(id, action, opts.SessionOnly)
+		err = s.app.Chat(r.Header.Get("X-Profile-ID"), id, action, opts.SessionOnly)
 	case layer == "secrets" && action == "clear":
-		err = s.app.ClearSecrets(id)
+		err = s.app.ClearSecrets(r.Header.Get("X-Profile-ID"), id)
 	default:
 		http.NotFound(w, r)
 		return

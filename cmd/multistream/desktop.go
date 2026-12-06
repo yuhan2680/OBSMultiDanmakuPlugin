@@ -52,7 +52,7 @@ func (a *desktopActions) handle(cmd desktop.Command) error {
 		}
 		var result error
 		for _, id := range config.IDs {
-			if err := a.app.Chat(id, action, false); err != nil {
+			if err := a.app.Chat(a.app.Profiles().Active, id, action, false); err != nil {
 				result = errors.Join(result, fmt.Errorf("%s：%w", id, err))
 			}
 		}

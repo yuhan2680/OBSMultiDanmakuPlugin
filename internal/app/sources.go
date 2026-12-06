@@ -65,9 +65,12 @@ func sourceFor(t config.Target) (source, bool) {
 	return s, ok
 }
 
-func (a *App) FetchIngest(ctx context.Context, id, video string, temporary bool) error {
+func (a *App) FetchIngest(ctx context.Context, profileID, id, video string, temporary bool) error {
 	a.op.Lock()
 	defer a.op.Unlock()
+	if err := a.checkProfile(profileID); err != nil {
+		return err
+	}
 	t := a.store.Settings().Get(id)
 	c := a.credentials(ctx, t, a.store.Temporary(id+"/token"))
 	var base, key string
@@ -89,25 +92,36 @@ func (a *App) FetchIngest(ctx context.Context, id, video string, temporary bool)
 	return a.adoptIngest(t, base, key, temporary)
 }
 
-func (a *App) SendChat(ctx context.Context, profileID, id, text, replyID string, onlyConnected bool) error {
+func (a *App) changeRecipient(id string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.recipients[id] = config.Random()
+}
+
+func (a *App) SendChat(ctx context.Context, profileID, id, recipient, text, replyID string, onlyConnected bool) error {
 	if strings.TrimSpace(text) == "" || len([]rune(text)) > 500 || len(replyID) > 512 {
 		return errors.New("请输入 1 至 500 个字符")
 	}
 	a.op.Lock()
 	defer a.op.Unlock()
-	if profileID != a.store.Profiles().Active {
-		return errors.New("当前直播方案已更改，请重新打开设置")
+	if err := a.checkProfile(profileID); err != nil {
+		return err
 	}
 	if id == "bilibili" {
 		return errors.New("该平台当前授权的接收接口未提供发送能力")
 	}
-	if onlyConnected {
-		a.mu.Lock()
-		connected := a.states[id].State == "CONNECTED"
-		a.mu.Unlock()
-		if !connected {
-			return errors.New("聊天已断开，消息未发送")
-		}
+	a.mu.Lock()
+	state := a.states[id].State
+	currentRecipient := a.recipients[id]
+	a.mu.Unlock()
+	if state == "AUTHORIZING" {
+		return errors.New("请等待授权操作完成后再发送消息")
+	}
+	if recipient == "" || recipient != currentRecipient {
+		return errors.New("频道或授权已更改，请重新打开发送面板")
+	}
+	if onlyConnected && state != "CONNECTED" {
+		return errors.New("聊天已断开，消息未发送")
 	}
 	t := a.store.Settings().Get(id)
 	if !t.SendEnabled {
@@ -121,6 +135,50 @@ func (a *App) SendChat(ctx context.Context, profileID, id, text, replyID string,
 		return twitch.Send(ctx, c, text, replyID)
 	}
 	return errors.New("该平台当前授权的接收接口未提供发送能力")
+}
+
+func (a *App) ChatExport(profileID, platform string) ([]chat.Event, error) {
+	a.op.Lock()
+	defer a.op.Unlock()
+	if err := a.checkProfile(profileID); err != nil {
+		return nil, err
+	}
+	return a.Events.Snapshot(platform), nil
+}
+
+func (a *App) ConfirmPrivateMix(ctx context.Context, profileID string, expected chat.MixCandidate, ownerAgreement, privateUse bool) error {
+	return a.confirmPrivateMix(ctx, profileID, expected, ownerAgreement, privateUse, youtube.VerifyPrivateSource)
+}
+func (a *App) EndPrivateMix(profileID, session string) error {
+	a.op.Lock()
+	defer a.op.Unlock()
+	if err := a.checkProfile(profileID); err != nil {
+		return err
+	}
+	a.Events.EndYouTubeMix(session)
+	return nil
+}
+func (a *App) confirmPrivateMix(ctx context.Context, profileID string, expected chat.MixCandidate, ownerAgreement, privateUse bool, verify func(context.Context, chat.Config, chat.MixCandidate) error) error {
+	a.op.Lock()
+	defer a.op.Unlock()
+	if err := a.checkProfile(profileID); err != nil {
+		return err
+	}
+	if !ownerAgreement || !privateUse {
+		return errors.New("请确认内容所有者协议涵盖此频道的私有合组，并确认仅限本人查看")
+	}
+	if expected.Connection == "" || a.Events.MixCandidate() != expected {
+		return chat.ErrMixSource
+	}
+	t := a.store.Settings().Get("youtube")
+	if t.PublicAPIKey || t.ClientID != expected.Client {
+		return chat.ErrMixSource
+	}
+	if err := verify(ctx, a.credentials(ctx, t, a.store.Temporary("youtube/token")), expected); err != nil {
+		return err
+	}
+	_, err := a.Events.GrantYouTubeMix(expected, time.Now().Add(time.Hour))
+	return err
 }
 
 // Check live state on opted-in operator channels. This scope is independent

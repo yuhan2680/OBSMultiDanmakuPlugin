@@ -38,23 +38,14 @@ Twitch 的 IRC 开发者文档介绍 OAuth 登录。访客登录未列入该文�
 
 三个平台都支持导入拥有使用权的本机图片。在「导入本机表情」选择平台、填写原始代码并选择 PNG、JPEG、GIF 或 WebP，单张限 64 KiB 和 384 × 384 像素，每个平台最多 64 项。程序按来源逐词匹配代码，不同平台可以使用同码异图。登记只影响本机显示，导出或复制消息仍使用源文本。平台专属、订阅专属及频道自定义表情可通过此方式补充。
 
-## YouTube 私有分组的发布门禁 G4
+## YouTube 私有合组 G4
 
-通用发行版将 YouTube 放在独立栏。YouTube 开发者政策 III.E.2 限定了可聚合数据的内容所有者和观看者，III.E.3 约束已授权数据的访问，III.E.4.h 要求在同一界面突出区分非 YouTube 信息，并限制衍生数据及指标。Twitch 的联播说明允许主播私下使用聚合聊天工具。OBS 显示器采集、共享屏幕或外部录屏都可能改变实际观看者，使用混合浏览器视图前须核对采集范围。[YouTube 开发者政策](https://developers.google.com/youtube/terms/developer-policies) · [Twitch 联播 FAQ](https://help.twitch.tv/s/article/simulcasting-guidelines?language=en_US)
+所有发行版默认将 YouTube 聊天独立显示。YouTube 开发者政策 III.E.2.a 将聚合例外限定于 YouTube 根据内容许可协议认可的同一内容所有者，并要求聚合结果只能由该所有者查看。III.E.4.h 要求明确区分非 YouTube 数据。Twitch 的联播说明允许主播私下查看聚合聊天工具。[YouTube 开发者政策](https://developers.google.com/youtube/terms/developer-policies) · [Twitch 联播 FAQ](https://help.twitch.tv/s/article/simulcasting-guidelines?language=en_US)
 
-获准的专用发行版需要由发布方在受控构建中审核 YouTube 认可的内容所有者许可协议，以及 YouTube 关于该所有者私有跨来源聊天室展示、实际受众、客户端、频道和有效期的书面授权。核验记录由发布方保存。`internal/chat/private-view-grants.json` 默认的 `grants` 数组为空。专用构建的单项记录只包含下列核验索引，不包含协议原文、用户令牌或密钥。
-
-| 字段 | 应核对的值 |
-| --- | --- |
-| `channel`、`oauthClient` | 协议涵盖的准确 YouTube 频道 ID 和该发行版的 OAuth 客户端 ID |
-| `ownerAgreementReference` | 记录 YouTube 已认可该内容所有者及相关频道的正式协议索引 |
-| `youtubeWrittenPermissionReference` | 书面批准本机控制台与排除采集的原生悬浮窗所用跨来源展示的核验记录索引 |
-| `scope` | 经上述核验的固定范围 `owner-only:youtube+bilibili+twitch:chat:desktop-and-console` |
-| `expires` | 许可截止时间，RFC 3339 格式 |
-
-配置导入、浏览器偏好及普通界面确认均不能创建许可。专用构建在批准范围内重新向 Google 刷新该客户端的 OAuth 令牌，使用同一授权核对 `channels.list(mine=true)` 与当前视频的频道，并等待官方聊天实际连接。公开 API Key 读取只提供独立栏。核对成功后，主播可在本次连接中选择 YouTube + Bilibili、YouTube + Twitch 或三路合并。私有分组按接收顺序显示，逐条标记来源并附非 YouTube 数据说明。不会生成跨源人数、流水或其他合计指标。
-
-会话标记绑定当次连接和视频，最多一小时，且不能超过书面授权期限。重新授权、重连、授权过期或切换账号会撤销之前的标记和混合历史，恢复独立栏。只有下一次实际核对成功才可重新选择混排。会话标记和平台归属凭据不进入导出文件。Windows 原生混合窗复用同一决定，并要求排除采集；请实际检查所用 OBS 采集方式。控制台可在 Chrome/OBS Dock 中打开，浏览器本身不会被程序强制排除采集。
+1. 用 Google OAuth 连接自己的 YouTube 直播。官方聊天连接成功后，点击聊天工具栏的「确认 YouTube 私有合组许可」，核对显示的频道和 OAuth 客户端。公开 API Key 模式保留独立栏。
+2. 只有在你属于上述内容所有者、协议覆盖该频道在本客户端的私有合组、且只有你本人能看到时，才确认两项声明。请检查 OBS 采集范围、录屏和屏幕共享，特别是浏览器控制台。点击「核对频道并启用一小时」后，程序会用该 OAuth 客户端刷新令牌，再通过 Google 核对当前账号拥有该频道及当前直播。协议适用范围由内容所有者本人确认，频道归属由官方 API 核对。
+3. 选择 YouTube 与 Twitch、哔哩哔哩或两者的组合。每条消息保留来源，混合视图显示非 YouTube 数据说明。原生 Windows 混合窗强制启用采集排除。浏览器打开合组前，请在该浏览器确认实际观看范围。
+4. 点击「结束 YouTube 私有合组许可」可立即恢复独立展示。许可仅在当前直播连接的内存中有效，最长一小时。撤权、重连、切换账号或直播方案都会结束合组并清除之前的混合记录。继续合组需要再次确认并通过 Google 核对。方案导入不会携带许可，导出聊天也不包含授权标记。
 
 本机对 YouTube API 事件采用最多 5,000 条的全局滚动缓冲，并在长期运行时按 29 天期限清理。手动清空和收到的消息撤回也会刷新本机视图。原生窗口当前显示原始表情文字，图片表情位于浏览器控制台及 Dock 中。
 

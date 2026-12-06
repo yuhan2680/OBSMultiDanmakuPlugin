@@ -479,6 +479,7 @@ var OperatorControls;
                     return;
                 const results = await Promise.allSettled(ids.map((platform) => http("/api/platform/send", "POST", {
                     profileID,
+                    recipient: targets.find((t) => t.id === platform).recipient,
                     platform,
                     text: text.value,
                     onlyConnected,
@@ -510,7 +511,11 @@ var OperatorControls;
             const res = await fetch("/api/chat/export", {
                 method: "POST",
                 credentials: "same-origin",
-                headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRF-Token": csrf,
+                    "X-Profile-ID": profileID,
+                },
                 body: JSON.stringify({
                     platform: platform.value,
                     format: format.value,
@@ -540,8 +545,17 @@ var OperatorControls;
             await buildOverlay(version);
         else if (which === "profiles")
             await buildProfiles(version);
-        else if (which === "chat")
+        else if (which === "chat") {
+            const current = await http("/api/config");
+            if (version !== revision)
+                return;
+            if (current.profileID !== cfg.profileID) {
+                location.reload();
+                return;
+            }
+            cfg = current;
             buildChat();
+        }
         else
             await buildTools(version);
     }
@@ -553,8 +567,12 @@ var OperatorControls;
     async function replyTwitch(id) {
         await open("chat");
         const reply = document.getElementById("operator-reply-id");
-        if (!reply)
+        if (!reply ||
+            !el("operator-send-target").querySelector('option[value="twitch"]')) {
+            body.replaceChildren();
+            message.textContent = I18n.t("请先启用 Twitch 发送权限并完成授权，再回复此消息。");
             return;
+        }
         el("operator-send-target").value = "twitch";
         reply.value = id;
         el("operator-send-text").focus();

@@ -16,6 +16,21 @@ func (s *Server) sourceCommand(w http.ResponseWriter, r *http.Request, p string)
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
 	switch p {
+	case "/api/youtube/private-mix":
+		var in struct {
+			Candidate      chat.MixCandidate `json:"candidate"`
+			OwnerAgreement bool              `json:"ownerAgreement"`
+			PrivateUse     bool              `json:"privateUse"`
+			EndSession     string            `json:"endSession"`
+		}
+		if !body(w, r, &in, false) {
+			return true
+		}
+		if in.EndSession != "" {
+			reply(w, s.app.EndPrivateMix(r.Header.Get("X-Profile-ID"), in.EndSession))
+		} else {
+			reply(w, s.app.ConfirmPrivateMix(ctx, r.Header.Get("X-Profile-ID"), in.Candidate, in.OwnerAgreement, in.PrivateUse))
+		}
 	case "/api/chat/export":
 		var in struct {
 			Platform string `json:"platform"`
@@ -30,14 +45,19 @@ func (s *Server) sourceCommand(w http.ResponseWriter, r *http.Request, p string)
 			fail(w, 400, "请选择单个平台、文件格式并确认导出")
 			return true
 		}
+		events, err := s.app.ChatExport(r.Header.Get("X-Profile-ID"), in.Platform)
+		if err != nil {
+			reply(w, err)
+			return true
+		}
 		w.Header().Set("Content-Type", mt)
 		w.Header().Set("Content-Disposition", `attachment; filename="`+in.Platform+"-chat."+in.Format+`"`)
-		_ = chat.WriteExport(w, in.Format, s.app.Events.Snapshot(in.Platform))
+		_ = chat.WriteExport(w, in.Format, events)
 	case "/api/youtube/broadcasts":
 		if !body(w, r, &struct{}{}, true) {
 			return true
 		}
-		list, err := s.app.Broadcasts(ctx)
+		list, err := s.app.Broadcasts(ctx, r.Header.Get("X-Profile-ID"))
 		if err != nil {
 			reply(w, err)
 		} else {
@@ -50,18 +70,19 @@ func (s *Server) sourceCommand(w http.ResponseWriter, r *http.Request, p string)
 			SessionOnly bool   `json:"sessionOnly"`
 		}
 		if body(w, r, &in, false) {
-			reply(w, s.app.FetchIngest(ctx, in.Platform, in.Video, in.SessionOnly))
+			reply(w, s.app.FetchIngest(ctx, r.Header.Get("X-Profile-ID"), in.Platform, in.Video, in.SessionOnly))
 		}
 	case "/api/platform/send":
 		var in struct {
 			ProfileID     string `json:"profileID"`
+			Recipient     string `json:"recipient"`
 			Platform      string `json:"platform"`
 			Text          string `json:"text"`
 			ReplyID       string `json:"replyID"`
 			OnlyConnected bool   `json:"onlyConnected"`
 		}
 		if body(w, r, &in, false) {
-			reply(w, s.app.SendChat(ctx, in.ProfileID, in.Platform, in.Text, in.ReplyID, in.OnlyConnected))
+			reply(w, s.app.SendChat(ctx, in.ProfileID, in.Platform, in.Recipient, in.Text, in.ReplyID, in.OnlyConnected))
 		}
 	default:
 		return false

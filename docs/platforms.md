@@ -52,4 +52,4 @@
 
 2026-12-07 核对 Twitch 服务条款第 11 节。联播时应维持 Twitch 观众的互动与观看质量，不得引导其离开 Twitch 前往其他平台的同场直播，也不得在 Twitch 播出画面中叠加其他平台的活动。控制台、Dock 和混合弹幕窗供主播私下监控。发送功能每次由操作者选择目的地并确认。公开播出前仍须检查实际节目源与频道适用的其他协议。[Twitch Simulcasting](https://legal.twitch.com/en/legal/terms-of-service#11-simulcasting)
 
-Google 要求应用按其开发者政策说明数据的取得、展示、保留和删除方式。普通构建始终保留 YouTube 独立栏。只有持有相应展示许可且能够匹配授权频道的发行配置，才有条件开放获准的私有分组。个人测试项目的 OAuth 同意和正式面向他人的应用审核分别记录。B 站开放平台对具体应用的批准也需要由发布者核对。[YouTube 开发者政策](https://developers.google.com/youtube/terms/developer-policies) · [哔哩哔哩开放平台](https://open-live.bilibili.com/)
+Google 要求应用按其开发者政策说明数据的取得、展示、保留和删除方式。YouTube 默认使用独立栏。符合协议条件的同一内容所有者可在本机确认私下观看，并通过当前官方 OAuth 客户端及频道归属核对，启用限时私有合组。个人测试项目的 OAuth 同意和正式面向他人的应用审核分别记录。B 站开放平台对具体应用的批准也需要由发布者核对。[YouTube 开发者政策](https://developers.google.com/youtube/terms/developer-policies) · [哔哩哔哩开放平台](https://open-live.bilibili.com/)
