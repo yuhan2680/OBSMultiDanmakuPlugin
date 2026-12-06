@@ -3,11 +3,54 @@
 package main
 
 import (
+	"crypto/rand"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 )
+
+// Opt in only on a desktop reserved for acceptance. A browser must evaluate
+// the page and echo the fragment; an open(1) exit status alone is insufficient.
+func TestSystemBrowserRoundTrip(t *testing.T) {
+	if os.Getenv("MULTISTREAM_TEST_SYSTEM_BROWSER") != "1" {
+		t.Skip("requires a dedicated graphical desktop with a default browser")
+	}
+	ticket := rand.Text()
+	seen := make(chan struct{}, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			fmt.Fprint(w, `<!doctype html><title>Browser acceptance</title><script>
+fetch("/opened",{method:"POST",headers:{"X-Test-Ticket":location.hash.slice(1)}})
+</script>`)
+		case r.Method == http.MethodPost && r.URL.Path == "/opened" && r.Header.Get("X-Test-Ticket") == ticket:
+			select {
+			case seen <- struct{}{}:
+			default:
+			}
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	if err := openBrowser(server.URL + "/#" + ticket); err != nil {
+		t.Fatalf("system browser launcher failed: %v", err)
+	}
+	select {
+	case <-seen:
+		t.Log("System browser opened the loopback page and returned its fragment.")
+	case <-time.After(45 * time.Second):
+		t.Fatal("system browser did not render the local test page")
+	}
+}
 
 func TestDesktopBrowserArgumentsAndFallback(t *testing.T) {
 	bin := t.TempDir()

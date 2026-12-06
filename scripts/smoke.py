@@ -102,10 +102,11 @@ def exercise(exe, folder, startup_only=False):
             closing = time.monotonic()
             request("/api/exit", "POST", {})
             assert app.wait(timeout=10) == 0
+            shutdown = time.monotonic() - closing
             return {"sha256": hashlib.sha256(copied.read_bytes()).hexdigest(),
                     "bytes": copied.stat().st_size, "startup_seconds": round(cold, 3),
                     **media,
-                    "shutdown_seconds": round(time.monotonic() - closing, 3)}
+                    "shutdown_seconds": round(shutdown, 3)}
         finally:
             if encoder and encoder.poll() is None:
                 encoder.kill()
@@ -121,5 +122,18 @@ if __name__ == "__main__":
     parser.add_argument("--startup-only", action="store_true",
                         help="Verify the standalone console, RTMP listener and exit without a test encoder")
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory() as temp:
-        print(json.dumps(exercise(args.exe.resolve(), Path(temp), args.startup_only), indent=2))
+    temp = tempfile.TemporaryDirectory()
+    try:
+        result = exercise(args.exe.resolve(), Path(temp.name), args.startup_only)
+    finally:
+        # The Windows ARM x64 emulator can briefly retain the exited image.
+        deadline = time.monotonic() + 15
+        while True:
+            try:
+                temp.cleanup()
+                break
+            except PermissionError:
+                if os.name != "nt" or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.2)
+    print(json.dumps(result, indent=2))

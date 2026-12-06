@@ -8,9 +8,9 @@
 2. 在直播台生成本机推流密钥。确认 OBS 已停止推流后，使用写入设置操作，将当前 OBS Profile 的直播服务切换为「自定义」，服务器设为直播台的本机 RTMP 地址。已有直播平台配置会被替换。需要保留独立直播配置时，可先在 OBS 的「配置文件」菜单复制当前 Profile。
 3. 勾选推流联动并绑定后，直播台提前监听本机 RTMP 端口。OBS 停播后，当前输出结束，监听端口继续待命，可直接在 OBS 再次开始直播。解除绑定会释放由该绑定打开的空闲监听；已在收流或由主播手动开启的监听会继续运行。在直播台手动停止转推也会关闭该绑定的自动联动。需要恢复时重新勾选并绑定即可。[obs-websocket v5 协议及事件](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md)
 
-## Windows 离线配置向导
+## 离线配置向导
 
-关闭 OBS 后，可预览当前 Windows 用户的活动 Profile 并确认写入。向导在 `%APPDATA%\obs-studio` 内查找 `user.ini`（旧版使用 `global.ini`）与活动的 `basic\profiles` 子目录。自定义位置、无法识别的配置和损坏的服务文件会提示改用 WebSocket。OBS 运行期间应使用在线设置。
+关闭 OBS 后，可预览当前用户的活动 Profile 并确认写入。Windows 使用 `%APPDATA%\obs-studio`，macOS 使用 `~/Library/Application Support/obs-studio`，Linux 使用 `$XDG_CONFIG_HOME/obs-studio`（默认 `~/.config/obs-studio`）。向导查找 `user.ini`（旧版使用 `global.ini`）及活动的 `basic/profiles` 子目录，预览和写入时都会检查 OBS 进程。运行中的 OBS、Flatpak 或使用自定义配置位置的安装可通过 WebSocket 绑定。[OBS 配置目录](https://obsproject.com/forum/threads/obs-settings-transfer-settings-sources-profile-to-another-pc.101138/)
 
 向导会在同一 Profile 目录保存原 `service.json` 的逐字节备份，文件名为 `service.multistream-*.bak`，并原子替换直播服务设置。备份可能包含原平台推流密钥，应留在自己的 OBS 目录中。若要恢复，请退出 OBS，将对应备份复制为该目录下的 `service.json`。OBS 配置文件原本没有 `service.json` 时将新建文件。
 

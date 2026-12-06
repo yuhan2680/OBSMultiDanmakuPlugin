@@ -1,9 +1,9 @@
-//go:build !windows
+//go:build !windows && !darwin && !linux
 
 package obs
 
 import "errors"
 
 func requireOBSClosed() error {
-	return errors.New("离线配置向导适用于 Windows；当前系统可用 OBS WebSocket 绑定")
+	return errors.New("当前系统请使用 OBS WebSocket 绑定")
 }

@@ -17,6 +17,8 @@
 
 Windows 11 Build 26300 与 OBS Studio 33.0.3 的独立桌面测试中，仅设置显示关联的普通 GDI 窗口在 OBS BitBlt 窗口采集里仍有内容。私有模式因此将文字绘制到独立的逐像素透明合成表面。实测 OBS 对照图中，允许采集时读到 10,240 个蓝色像素，切为私有表面后新显示的绿色像素为 0，恢复允许采集后读到 10,240 个绿色像素。采集器可能保留最后一个允许采集的画面。相同环境下，Windows Graphics Capture 无法在非输入桌面捕获对照窗口；该路径、显示器和游戏采集仍需在实际开播环境验证。
 
+GitHub Actions 在专用 Windows 虚拟机上尝试补测图形采集。测试使用官方 OBS 33.0.3 的固定 SHA-256 包，在新建的活动桌面上打开唯一命名的合成窗口。WGC 窗口采集通过蓝色与绿色的前后对照后，再尝试 OBS 的 DXGI 与 WGC 显示器采集；两者都需要在画面中识别合成背景。每项还核对 OBS 日志中实际选择的后端，检查私有颜色像素为零。任务摘要逐项给出 VERIFIED、SKIPPED、FAILED 或 NOT RUN。系统或图形驱动缺少正对照时，该项保持待验收。游戏采集仍需对应的图形应用、显示模式与授权的专用系统。[OBS 33.0.3](https://github.com/obsproject/obs-studio/releases/tag/33.0.3) · [Microsoft 窗口采集](https://learn.microsoft.com/en-us/windows/win32/api/windows.graphics.capture.interop/nf-windows-graphics-capture-interop-igraphicscaptureiteminterop-createforwindow)
+
 选择允许采集后，录屏或直播可能包含该窗口中的用户名、消息和其他平台活动。请在确认直播内容和平台联播要求后使用。
 
 ## 实现选型

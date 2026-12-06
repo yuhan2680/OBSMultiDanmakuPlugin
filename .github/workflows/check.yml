@@ -51,16 +51,31 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           python scripts/smoke.py "$env:RUNNER_TEMP/multistream.exe"
+      - name: Check OBS capture coverage on a dedicated Windows VM
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/obscheck/hosted.ps1
       - name: Install Linux desktop and network test services
         if: runner.os == 'Linux'
         run: |
           sudo apt-get -qq update
-          sudo apt-get -qq install --yes --no-install-recommends dbus-daemon gnome-keyring iproute2 util-linux
+          sudo apt-get -qq install --yes --no-install-recommends dbus-daemon gnome-keyring iproute2 util-linux xdg-utils xvfb xauth
       - name: Verify desktop activation and isolated system credentials
         if: runner.os != 'Windows'
         run: |
           python3 scripts/desktop_launch.py "$RUNNER_TEMP/multistream.exe"
           python3 scripts/desktop_vault.py
+      - name: Open a loopback page in the macOS default browser
+        if: runner.os == 'macOS'
+        env:
+          MULTISTREAM_TEST_SYSTEM_BROWSER: '1'
+        run: go test -v -count=1 -run '^TestSystemBrowserRoundTrip$' ./cmd/multistream
+      - name: Open a loopback page through Linux xdg-open
+        if: runner.os == 'Linux'
+        env:
+          MULTISTREAM_TEST_SYSTEM_BROWSER: '1'
+          BROWSER: google-chrome
+        run: xvfb-run -a go test -v -count=1 -run '^TestSystemBrowserRoundTrip$' ./cmd/multistream
       - name: Verify loopback-only HTTP and RTMP from an independent network namespace
         if: runner.os == 'Linux'
         run: sudo python3 scripts/loopback_isolation.py --binary "$RUNNER_TEMP/multistream.exe"
@@ -80,7 +95,7 @@ jobs:
   windows-client:
     needs: test
     runs-on: windows-11-arm
-    timeout-minutes: 10
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -95,3 +110,9 @@ jobs:
             python scripts/smoke.py --startup-only "$env:RUNNER_TEMP/windows/multistream-$arch.exe"
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Check OBS capture coverage on a dedicated Windows 11 ARM VM
+        shell: pwsh
+        run: ./scripts/obscheck/hosted.ps1

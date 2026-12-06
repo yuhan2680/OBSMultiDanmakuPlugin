@@ -59,7 +59,7 @@ func paintPrivateFixture(h uintptr) bool {
 // This is the only capturable input configured in the portable OBS instance.
 // Its exact title, class, executable, desktop and solid color are known in
 // advance. No display, real application, desktop audio or camera is selected.
-func solidFixture(t *testing.T, name string) uintptr {
+func solidFixture(t *testing.T, name, desktopName string, brushColor uintptr) uintptr {
 	t.Helper()
 	u := windows.NewLazySystemDLL("user32.dll")
 	g := windows.NewLazySystemDLL("gdi32.dll")
@@ -70,7 +70,7 @@ func solidFixture(t *testing.T, name string) uintptr {
 		}
 		return v
 	}
-	desk, _, err := u.NewProc("CreateDesktopW").Call(uintptr(unsafe.Pointer(toW(name))), 0, 0, 0, 0x000f01ff, 0)
+	desk, _, err := u.NewProc("CreateDesktopW").Call(uintptr(unsafe.Pointer(toW(desktopName))), 0, 0, 0, 0x000f01ff, 0)
 	if desk == 0 {
 		t.Fatal("isolated fixture desktop unavailable", err)
 	}
@@ -87,8 +87,7 @@ func solidFixture(t *testing.T, name string) uintptr {
 		}
 		defer u.NewProc("SetThreadDesktop").Call(prior)
 		module, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetModuleHandleW").Call(0)
-		brush, _, _ := g.NewProc("CreateSolidBrush").Call(0xc04f21)
-		privateBrush, _, _ := g.NewProc("CreateSolidBrush").Call(0x53c729)
+		brush, _, _ := g.NewProc("CreateSolidBrush").Call(brushColor)
 		cls := winui.Class{Instance: module, Brush: brush, ClassName: toW(name)}
 		cls.Proc = windows.NewCallback(func(h, msg, w, l uintptr) uintptr {
 			if msg == 0x8001 {
@@ -100,9 +99,12 @@ func solidFixture(t *testing.T, name string) uintptr {
 						return 0
 					}
 				} else {
+					privateBrush, _, _ := g.NewProc("CreateSolidBrush").Call(0x53c729)
 					prior, _, _ := u.NewProc("SetClassLongPtrW").Call(h, ^uintptr(9), privateBrush)
-					if prior == brush {
-						g.NewProc("DeleteObject").Call(brush)
+					if prior != 0 {
+						g.NewProc("DeleteObject").Call(prior)
+					} else {
+						g.NewProc("DeleteObject").Call(privateBrush)
 					}
 					u.NewProc("SetLayeredWindowAttributes").Call(h, 0, 255, 2)
 					u.NewProc("SetWindowDisplayAffinity").Call(h, 0)
@@ -159,146 +161,209 @@ func solidFixture(t *testing.T, name string) uintptr {
 	return h
 }
 
+type captureBackend struct {
+	name    string
+	method  int
+	display bool
+}
+
 func TestStudioWindowCapture(t *testing.T) {
 	exe := os.Getenv("MULTISTREAM_TEST_OBS")
 	if exe == "" {
 		t.Skip("requires the portable OBS 33 fixture")
 	}
-	for _, backend := range []struct {
-		name   string
-		method int
-	}{{"BitBlt", 1}, {"WindowsGraphicsCapture", 2}} {
+	for _, backend := range []captureBackend{{"BitBlt", 1, false}, {"WindowsGraphicsCapture", 2, false}} {
 		t.Run(backend.name, func(t *testing.T) {
-			name := "Synthetic" + rand.Text()
-			h := solidFixture(t, name)
-			dir := filepath.Join(t.TempDir(), "portable")
-			copyRuntime(t, filepath.Clean(filepath.Join(filepath.Dir(exe), "..", "..")), dir)
-			password := rand.Text()
-			port := freePort(t)
-			seed(t, dir, "about:blank", "", password, port)
-			file := filepath.Join(dir, "config", "obs-studio", "basic", "scenes", "Synthetic.json")
-			raw, err := os.ReadFile(file)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var scene map[string]any
-			if err = json.Unmarshal(raw, &scene); err != nil {
-				t.Fatal(err)
-			}
-			source := scene["sources"].([]any)[0].(map[string]any)
-			own, e := os.Executable()
-			if e != nil {
-				t.Fatal(e)
-			}
-			source["id"] = "window_capture"
-			source["versioned_id"] = "window_capture"
-			source["settings"] = map[string]any{"window": name + ":" + name + ":" + filepath.Base(own), "method": backend.method, "priority": 0, "cursor": false, "client_area": true, "capture_audio": false}
-			raw, err = json.Marshal(scene)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err = os.WriteFile(file, raw, 0600); err != nil {
-				t.Fatal(err)
-			}
-			launch(t, filepath.Join(dir, "bin", "64bit"), name)
-			ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
-			defer cancel()
-			var client *obs.Client
-			for ctx.Err() == nil {
-				client, err = obs.Dial(ctx, port, password)
-				if err == nil {
-					break
-				}
-				time.Sleep(150 * time.Millisecond)
-			}
-			if client == nil {
-				t.Fatal("isolated OBS did not start")
-			}
-			defer client.Close()
-			var inputs struct {
-				Inputs []struct {
-					Kind string `json:"inputKind"`
-					Name string `json:"inputName"`
-				} `json:"inputs"`
-			}
-			for ctx.Err() == nil {
-				err = client.FixtureRequest(ctx, "GetInputList", nil, &inputs)
-				if err == nil {
-					break
-				}
-				time.Sleep(150 * time.Millisecond)
-			}
-			if err != nil || len(inputs.Inputs) != 1 || inputs.Inputs[0].Kind != "window_capture" || inputs.Inputs[0].Name != "Fixture" {
-				t.Fatal("unexpected capture inputs")
-			}
-			count := func(red, green, blue uint32) int {
-				var shot struct {
-					Data string `json:"imageData"`
-				}
-				err := client.FixtureRequest(ctx, "GetSourceScreenshot", map[string]any{"sourceName": "Synthetic", "imageFormat": "png", "imageWidth": 160, "imageHeight": 90}, &shot)
-				if err != nil {
-					t.Fatal(err)
-				}
-				b, e := base64.StdEncoding.DecodeString(strings.TrimPrefix(shot.Data, "data:image/png;base64,"))
-				if e != nil {
-					t.Fatal("decode result")
-				}
-				img, e := png.Decode(bytes.NewReader(b))
-				if e != nil {
-					t.Fatal("decode frame")
-				}
-				n := 0
-				for y := 0; y < img.Bounds().Dy(); y++ {
-					for x := 0; x < img.Bounds().Dx(); x++ {
-						r, g, b, _ := img.At(x, y).RGBA()
-						if r/257+9 >= red && r/257 <= red+9 && g/257+9 >= green && g/257 <= green+9 && b/257+9 >= blue && b/257 <= blue+9 {
-							n++
-						}
-					}
-				}
-				return n
-			}
-			affinity := windows.NewLazySystemDLL("user32.dll").NewProc("SetWindowDisplayAffinity")
-			if ok, _, e := affinity.Call(h, 0); ok == 0 {
-				t.Fatal("enable fixture capture", e)
-			}
-			allowed := 0
-			until := time.Now().Add(5 * time.Second)
-			for time.Now().Before(until) {
-				allowed = count(0x21, 0x4f, 0xc0)
-				if allowed > 100 {
-					break
-				}
-				time.Sleep(200 * time.Millisecond)
-			}
-			if allowed < 100 {
-				t.Skip("backend did not capture the synthetic control on a non-input desktop")
-			}
-			if ok, _, e := affinity.Call(h, 0x11); ok == 0 {
-				t.Fatal("exclude fixture from capture", e)
-			}
-			time.Sleep(800 * time.Millisecond)
-			excluded := count(0x21, 0x4f, 0xc0)
-			send := windows.NewLazySystemDLL("user32.dll").NewProc("SendMessageW")
-			if ok, _, _ := send.Call(h, 0x8001, 1, 0); ok == 0 {
-				t.Fatal("unable to establish private fixture surface")
-			}
-			time.Sleep(800 * time.Millisecond)
-			// A blocked capture source may keep its last authorized frame. Only
-			// the new green color can demonstrate disclosure of private content.
-			private := count(0x29, 0xc7, 0x53)
-			if ok, _, _ := send.Call(h, 0x8001, 0, 0); ok == 0 {
-				t.Fatal("restore fixture control")
-			}
-			time.Sleep(800 * time.Millisecond)
-			restored := count(0x29, 0xc7, 0x53)
-			t.Logf("OBS %s synthetic color pixels allowed=%d, affinity-only=%d, private layered surface=%d, restored=%d", backend.name, allowed, excluded, private, restored)
-			if restored < 100 {
-				t.Skip("positive control did not recover")
-			}
-			if private >= 100 {
-				t.Error("private layered window remained in the OBS fixture")
-			}
+			runCapture(t, exe, backend, false)
 		})
+	}
+}
+
+func runCapture(t *testing.T, exe string, backend captureBackend, hosted bool) {
+	name := "Synthetic" + rand.Text()
+	var desktop *hostedDisplay
+	if hosted {
+		desktop = activateHostedFixture(t, name)
+	}
+	if backend.display && desktop == nil {
+		t.Fatal("display capture requires an isolated hosted desktop")
+	}
+	var background uintptr
+	if backend.display {
+		background = solidFixture(t, name+"Background", name, 0x434343)
+	}
+	h := solidFixture(t, name, name, 0xc04f21)
+	if desktop != nil {
+		desktop.position(t, background, h)
+	}
+	dir := filepath.Join(t.TempDir(), "portable")
+	copyRuntime(t, filepath.Clean(filepath.Join(filepath.Dir(exe), "..", "..")), dir)
+	password := rand.Text()
+	port := freePort(t)
+	seed(t, dir, "about:blank", "", password, port)
+	file := filepath.Join(dir, "config", "obs-studio", "basic", "scenes", "Synthetic.json")
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var scene map[string]any
+	if err = json.Unmarshal(raw, &scene); err != nil {
+		t.Fatal(err)
+	}
+	source := scene["sources"].([]any)[0].(map[string]any)
+	own, e := os.Executable()
+	if e != nil {
+		t.Fatal(e)
+	}
+	kind := "window_capture"
+	source["settings"] = map[string]any{"window": name + ":" + name + ":" + filepath.Base(own), "method": backend.method, "priority": 0, "cursor": false, "client_area": true, "capture_audio": false}
+	if backend.display {
+		kind = "monitor_capture"
+		source["settings"] = map[string]any{"monitor_id": desktop.device, "method": backend.method, "capture_cursor": false}
+		desktop.check(t)
+	}
+	source["id"] = kind
+	source["versioned_id"] = kind
+	raw, err = json.Marshal(scene)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(file, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	obsProcess := launch(t, filepath.Join(dir, "bin", "64bit"), name)
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
+	var client *obs.Client
+	for ctx.Err() == nil {
+		if rc, _ := windows.WaitForSingleObject(obsProcess, 0); rc == windows.WAIT_OBJECT_0 {
+			break
+		}
+		client, err = obs.Dial(ctx, port, password)
+		if err == nil {
+			break
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+	if client == nil {
+		if hosted {
+			t.Skip("OBS could not initialize a graphical frontend in this hosted session")
+		}
+		t.Fatal("isolated OBS did not start")
+	}
+	defer client.Close()
+	var inputs struct {
+		Inputs []struct {
+			Kind string `json:"inputKind"`
+			Name string `json:"inputName"`
+		} `json:"inputs"`
+	}
+	for ctx.Err() == nil {
+		err = client.FixtureRequest(ctx, "GetInputList", nil, &inputs)
+		if err == nil {
+			break
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+	if err != nil || len(inputs.Inputs) != 1 || inputs.Inputs[0].Kind != kind || inputs.Inputs[0].Name != "Fixture" {
+		t.Fatal("unexpected capture inputs")
+	}
+	count := func(red, green, blue uint32) int {
+		if desktop != nil {
+			desktop.position(t, background, h)
+		}
+		var shot struct {
+			Data string `json:"imageData"`
+		}
+		err := client.FixtureRequest(ctx, "GetSourceScreenshot", map[string]any{"sourceName": "Synthetic", "imageFormat": "png", "imageWidth": 160, "imageHeight": 90}, &shot)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, e := base64.StdEncoding.DecodeString(strings.TrimPrefix(shot.Data, "data:image/png;base64,"))
+		if e != nil {
+			t.Fatal("decode result")
+		}
+		img, e := png.Decode(bytes.NewReader(b))
+		if e != nil {
+			t.Fatal("decode frame")
+		}
+		n := 0
+		for y := 0; y < img.Bounds().Dy(); y++ {
+			for x := 0; x < img.Bounds().Dx(); x++ {
+				r, g, b, _ := img.At(x, y).RGBA()
+				if r/257+9 >= red && r/257 <= red+9 && g/257+9 >= green && g/257 <= green+9 && b/257+9 >= blue && b/257 <= blue+9 {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	affinity := windows.NewLazySystemDLL("user32.dll").NewProc("SetWindowDisplayAffinity")
+	if ok, _, e := affinity.Call(h, 0); ok == 0 {
+		t.Fatal("enable fixture capture", e)
+	}
+	allowed := 0
+	until := time.Now().Add(5 * time.Second)
+	for time.Now().Before(until) {
+		allowed = count(0x21, 0x4f, 0xc0)
+		if allowed > 100 {
+			break
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	if allowed < 100 {
+		t.Skip("backend did not capture the blue synthetic control")
+	}
+	if backend.display && count(0x43, 0x43, 0x43) < 100 {
+		t.Skip("display did not show the synthetic background next to the target")
+	}
+	method := "method chosen: WGC"
+	if backend.display {
+		if backend.method == 1 {
+			method = "method: DXGI"
+		} else {
+			method = "method: WGC"
+		}
+	} else if backend.method == 1 {
+		method = "method chosen: BitBlt"
+	}
+	if !usedCaptureMethod(dir, method) {
+		t.Skip("OBS log did not confirm the requested capture backend")
+	}
+	if ok, _, e := affinity.Call(h, 0x11); ok == 0 {
+		t.Fatal("exclude fixture from capture", e)
+	}
+	time.Sleep(800 * time.Millisecond)
+	excluded := count(0x21, 0x4f, 0xc0)
+	send := windows.NewLazySystemDLL("user32.dll").NewProc("SendMessageW")
+	if ok, _, _ := send.Call(h, 0x8001, 1, 0); ok == 0 {
+		t.Fatal("unable to establish private fixture surface")
+	}
+	time.Sleep(800 * time.Millisecond)
+	// A blocked capture source may keep its last authorized frame. Only
+	// the new green color can demonstrate disclosure of private content.
+	private := 0
+	for range 3 {
+		private = max(private, count(0x29, 0xc7, 0x53))
+		time.Sleep(150 * time.Millisecond)
+	}
+	if ok, _, _ := send.Call(h, 0x8001, 0, 0); ok == 0 {
+		t.Fatal("restore fixture control")
+	}
+	restored := 0
+	until = time.Now().Add(5 * time.Second)
+	for time.Now().Before(until) {
+		restored = count(0x29, 0xc7, 0x53)
+		if restored > 100 {
+			break
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	t.Logf("OBS %s synthetic color pixels allowed=%d, affinity-only=%d, private layered surface=%d, restored=%d", backend.name, allowed, excluded, private, restored)
+	if restored < 100 {
+		t.Skip("positive control did not recover")
+	}
+	if private != 0 {
+		t.Error("private layered window remained in the OBS fixture")
 	}
 }
