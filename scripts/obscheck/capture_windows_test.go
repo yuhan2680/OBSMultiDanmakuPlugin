@@ -91,6 +91,10 @@ func solidFixture(t *testing.T, name, desktopName string, brushColor uintptr, no
 		cls.Proc = windows.NewCallback(func(h, msg, w, l uintptr) uintptr {
 			if msg == 0x8001 {
 				// User32 requires a fresh layered surface when changing draw modes.
+				if normalWindow && w != 0 {
+					u.NewProc("SetWindowLongW").Call(h, ^uintptr(15), 0x90000000)
+					u.NewProc("SetWindowPos").Call(h, 0, 0, 0, 0, 0, 0x37)
+				}
 				u.NewProc("SetWindowLongW").Call(h, ^uintptr(19), 0)
 				u.NewProc("SetWindowLongW").Call(h, ^uintptr(19), 0x80000)
 				if w != 0 {

@@ -5,6 +5,7 @@ package obscheck
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -128,6 +129,25 @@ func (d *hostedDisplay) position(t *testing.T, background, window uintptr) {
 	}
 	if ok, _, _ := set.Call(window, ^uintptr(0), 4, 4, 256, 160, 0x10); ok == 0 {
 		t.Fatal("cannot position synthetic target")
+	}
+}
+
+// Print just selected fixed diagnostics from the copied OBS instance.
+// Its complete log can contain credentials or machine-specific paths.
+var captureDiagnostic = regexp.MustCompile(`(?i)method (?:selected|chosen): (?:WGC|BitBlt|Automatic)|method: (?:WGC|DXGI)|(?:CreateForWindow|CreateForMonitor|StartCapture|winrt_capture_supported|winrt_capture_init) \(0x[0-9a-f]{8}\)|Failed to get (?:DXGI|WinRT) device|Microsoft (?:Basic Render Driver|Remote Display Adapter)|Failed to initialize video`)
+
+func logCaptureDecisions(t *testing.T, dir string) {
+	t.Helper()
+	files, _ := filepath.Glob(filepath.Join(dir, "config", "obs-studio", "logs", "*.txt"))
+	seen := make(map[string]bool)
+	for _, file := range files {
+		data, _ := os.ReadFile(file)
+		for _, s := range captureDiagnostic.FindAllString(string(data), -1) {
+			if !seen[s] {
+				t.Log("OBS capture diagnostic:", s)
+				seen[s] = true
+			}
+		}
 	}
 }
 
