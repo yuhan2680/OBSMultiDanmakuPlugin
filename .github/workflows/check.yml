@@ -44,11 +44,11 @@ jobs:
           bin_path="${bin_dir}/hoshi${ext}"
           curl -fsSL "${base}/${asset}" -o "${bin_path}"
           curl -fsSL "${base}/${asset}.release.json" -o "${bin_dir}/${asset}.release.json"
-          expected="$(jq -r '.artifact.sha256' "${bin_dir}/${asset}.release.json" | tr '[:upper:]' '[:lower:]')"
+          expected="$(jq -r '.artifact.sha256' "${bin_dir}/${asset}.release.json" | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
           if command -v sha256sum >/dev/null 2>&1; then
-            actual="$(sha256sum "${bin_path}" | awk '{print $1}' | tr '[:upper:]' '[:lower:]')"
+            actual="$(sha256sum < "${bin_path}" | awk '{print $1}' | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
           else
-            actual="$(shasum -a 256 "${bin_path}" | awk '{print $1}' | tr '[:upper:]' '[:lower:]')"
+            actual="$(shasum -a 256 < "${bin_path}" | awk '{print $1}' | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
           fi
           if [[ "${actual}" != "${expected}" ]]; then
             echo "SHA-256 mismatch for ${asset}: expected ${expected}, got ${actual}" >&2

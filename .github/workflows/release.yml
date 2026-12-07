@@ -46,8 +46,12 @@ jobs:
           mkdir -p "${bin_dir}"
           curl -fsSL "${base}/${asset}" -o "${bin_dir}/hoshi"
           curl -fsSL "${base}/${asset}.release.json" -o "${bin_dir}/${asset}.release.json"
-          expected="$(jq -r '.artifact.sha256' "${bin_dir}/${asset}.release.json")"
-          echo "${expected}  ${bin_dir}/hoshi" | sha256sum -c -
+          expected="$(jq -r '.artifact.sha256' "${bin_dir}/${asset}.release.json" | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
+          actual="$(sha256sum < "${bin_dir}/hoshi" | awk '{print $1}' | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
+          if [[ "${actual}" != "${expected}" ]]; then
+            echo "SHA-256 mismatch for ${asset}: expected ${expected}, got ${actual}" >&2
+            exit 1
+          fi
           chmod +x "${bin_dir}/hoshi"
           echo "${bin_dir}" >> "$GITHUB_PATH"
 
