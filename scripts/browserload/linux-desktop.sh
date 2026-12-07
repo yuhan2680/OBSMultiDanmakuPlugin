@@ -3,7 +3,17 @@
 # preinstalled MIME defaults, keyring prompts or a runner's first-run profile.
 set -euo pipefail
 desktop=$(mktemp -d)
-trap 'rm -rf -- "$desktop"' EXIT
+cleanup() {
+  local rc=$?
+  pkill -f -- "--user-data-dir=$desktop/chrome" 2>/dev/null || true
+  for _ in 1 2 3 4 5; do
+    rm -rf -- "$desktop" 2>/dev/null && break
+    sleep 0.2
+  done
+  rm -rf -- "$desktop" || true
+  exit "$rc"
+}
+trap cleanup EXIT
 export XDG_CONFIG_HOME="$desktop/config" XDG_DATA_HOME="$desktop/data"
 export XDG_CURRENT_DESKTOP=X-Generic
 export MULTISTREAM_BROWSER_DIR="$desktop" MULTISTREAM_TEST_SYSTEM_BROWSER=1
