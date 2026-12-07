@@ -1,6 +1,6 @@
 module github.com/yuhan2680/OBSMultiDanmakuPlugin
 
-go 1.26.11
+go 1.26.0
 
 toolchain go1.27.4
 

@@ -41,26 +41,37 @@
 
 ## 从源码构建
 
-需要 Go（`go.mod` 要求 Go 1.26.11 及以上，默认开发工具链 `go1.27.4`）。发布工具和生成组件清单使用同一份[版本固定文件](scripts/release-versions.json)。仓库已包含编译好的前端、protobuf 绑定、第三方声明与组件清单。
+需要 Go（`go.mod` 要求 Go 1.26.0 及以上，默认开发工具链 `go1.27.4`）。备选本地脚本和生成组件清单使用同一份 Go 版本配置（[release-versions.json](scripts/release-versions.json)）。仓库已包含编译好的前端、protobuf 绑定、第三方声明与组件清单。
 
 ### 首选方式：使用 `hoshi-build`
 
-推荐通过 [hoshi-build](https://github.com/Hoshivel/hoshi-build) 依据仓库根目录的 [.hoshi-build.yaml](.hoshi-build.yaml) 统一执行配置检查、测试、本地运行与多平台构建：
+推荐通过 [hoshi-build](https://github.com/Hoshivel/hoshi-build) 依据仓库根目录的 [.hoshi-build.yaml](.hoshi-build.yaml) 统一执行依赖准备、检查测试与多平台构建。安装时直接从 [Hoshivel/hoshi-build Releases（latest）](https://github.com/Hoshivel/hoshi-build/releases/latest) 下载对应平台的预编译二进制即可（无需 `go install`）：
+
+- **Windows x64（PowerShell）**：下载 `hoshi-windows-amd64.exe`（可置于 PATH 目录，或执行 `hoshi env path add`）
+  ```powershell
+  $bin = Join-Path $env:LOCALAPPDATA 'Programs\hoshi\bin'
+  New-Item -ItemType Directory -Force $bin | Out-Null
+  Invoke-WebRequest -UseBasicParsing 'https://github.com/Hoshivel/hoshi-build/releases/latest/download/hoshi-windows-amd64.exe' -OutFile (Join-Path $bin 'hoshi.exe')
+  & (Join-Path $bin 'hoshi.exe') env path add
+  ```
+- **Linux / macOS**：下载对应架构文件（`hoshi-linux-amd64` / `hoshi-linux-arm64` / `hoshi-darwin-arm64` / `hoshi-darwin-amd64`）并赋予执行权限
+  ```sh
+  curl -fsSL https://github.com/Hoshivel/hoshi-build/releases/latest/download/hoshi-linux-amd64 -o /usr/local/bin/hoshi
+  chmod +x /usr/local/bin/hoshi
+  ```
+
+安装后在仓库根目录执行：
 
 ```powershell
-# 安装 hoshi-build（也可从 Hoshivel/hoshi-build Releases 获取预编译二进制）
-$releaseTools = Get-Content -Raw scripts/release-versions.json | ConvertFrom-Json
-go install "github.com/hoshivel/hoshi-build/cmd/hoshi@$($releaseTools.hoshi)"
-
-hoshi check
-hoshi test
-hoshi build
+hoshi setup   # 下载依赖（go mod download）
+hoshi test    # 统一执行配置检查、gofmt、go vet、go build 与 go test（支持时含 -race）
+hoshi build   # 构建当前平台单文件产物至 dist/
 
 # 一次性跨平台构建全部发布目标（输出至 dist/，并附带各目标的 .release.json 描述子）
 hoshi build -clean -target linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,windows/arm64
 ```
 
-`hoshi build` 固定启用 `CGO_ENABLED=0`、`-mod=readonly`、`-buildvcs=true`、`-trimpath` 与 `-ldflags "-s -w"`，自动验证 Linux 产物的静态链接状态（无 `PT_INTERP`），并按发布工具链策略生成 `.release.json` 完整性与来源描述子。GitHub Releases 发布流水线（[.github/workflows/release.yml](.github/workflows/release.yml)）同样基于 `hoshi-build` 自动编译并上传各平台二进制。
+`hoshi test` 已覆盖格式检查（`gofmt`）、静态检查（`go vet`）、编译校验与测试，无需重复逐条执行。`hoshi build` 固定启用 `CGO_ENABLED=0`、`-mod=readonly`、`-buildvcs=true`、`-trimpath` 与 `-ldflags "-s -w"`，自动验证 Linux 产物的静态链接状态（无 `PT_INTERP`），并按发布工具链策略生成 `.release.json` 完整性与来源描述子。GitHub Releases 发布流水线（[.github/workflows/release.yml](.github/workflows/release.yml)）同样直接下载 `hoshi-build` 最新平台二进制执行上述流程并上传各平台产物。
 
 ### 备选方式：直接使用 Go 与构建脚本
 
