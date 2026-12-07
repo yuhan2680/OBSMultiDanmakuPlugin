@@ -22,20 +22,63 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - run: go mod verify
-      - run: go vet ./...
-      - run: go test -race -count=1 ./...
+      - name: Install hoshi-build (latest binary)
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "${RUNNER_OS}" in
+            Linux)   os="linux"; ext="" ;;
+            macOS)   os="darwin"; ext="" ;;
+            Windows) os="windows"; ext=".exe" ;;
+            *) echo "Unsupported OS: ${RUNNER_OS}" >&2; exit 1 ;;
+          esac
+          case "${RUNNER_ARCH}" in
+            X64)   arch="amd64" ;;
+            ARM64) arch="arm64" ;;
+            *) echo "Unsupported architecture: ${RUNNER_ARCH}" >&2; exit 1 ;;
+          esac
+          asset="hoshi-${os}-${arch}${ext}"
+          base="https://github.com/Hoshivel/hoshi-build/releases/latest/download"
+          bin_dir="${RUNNER_TEMP}/hoshi/bin"
+          mkdir -p "${bin_dir}"
+          bin_path="${bin_dir}/hoshi${ext}"
+          curl -fsSL "${base}/${asset}" -o "${bin_path}"
+          curl -fsSL "${base}/${asset}.release.json" -o "${bin_dir}/${asset}.release.json"
+          expected="$(jq -r '.artifact.sha256' "${bin_dir}/${asset}.release.json" | tr '[:upper:]' '[:lower:]')"
+          if command -v sha256sum >/dev/null 2>&1; then
+            actual="$(sha256sum "${bin_path}" | awk '{print $1}' | tr '[:upper:]' '[:lower:]')"
+          else
+            actual="$(shasum -a 256 "${bin_path}" | awk '{print $1}' | tr '[:upper:]' '[:lower:]')"
+          fi
+          if [[ "${actual}" != "${expected}" ]]; then
+            echo "SHA-256 mismatch for ${asset}: expected ${expected}, got ${actual}" >&2
+            exit 1
+          fi
+          chmod +x "${bin_path}"
+          if command -v cygpath >/dev/null 2>&1; then
+            cygpath -w "${bin_dir}" >> "$GITHUB_PATH"
+          else
+            echo "${bin_dir}" >> "$GITHUB_PATH"
+          fi
+      - name: Setup and test with hoshi-build
+        shell: bash
+        run: |
+          set -euo pipefail
+          hoshi version
+          hoshi setup
+          hoshi test
       - name: Build the application for desktop acceptance
         shell: bash
         run: go build -trimpath -o "$RUNNER_TEMP/multistream.exe" ./cmd/multistream
       - name: Cross-compile standalone Windows executables
         if: runner.os == 'Linux'
+        shell: bash
         run: |
-          mkdir "$RUNNER_TEMP/windows"
-          export GOTOOLCHAIN="$(jq -r .go scripts/release-versions.json)"
-          for arch in amd64 arm64; do
-            GOOS=windows GOARCH="$arch" CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/windows/multistream-$arch.exe" ./cmd/multistream
-          done
+          set -euo pipefail
+          hoshi build -clean -target windows/amd64,windows/arm64
+          mkdir -p "$RUNNER_TEMP/windows"
+          cp dist/multistream-windows-amd64.exe "$RUNNER_TEMP/windows/multistream-amd64.exe"
+          cp dist/multistream-windows-arm64.exe "$RUNNER_TEMP/windows/multistream-arm64.exe"
       - uses: actions/upload-artifact@v7
         if: runner.os == 'Linux'
         with:

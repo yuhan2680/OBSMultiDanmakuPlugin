@@ -31,21 +31,32 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Install hoshi-build
+      - name: Install hoshi-build (latest binary)
         shell: bash
         run: |
           set -euo pipefail
-          hoshi_version="$(jq -r .hoshi scripts/release-versions.json)"
-          go install "github.com/hoshivel/hoshi-build/cmd/hoshi@$hoshi_version"
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          case "$(uname -m)" in
+            x86_64|amd64) arch="amd64" ;;
+            aarch64|arm64) arch="arm64" ;;
+            *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+          esac
+          asset="hoshi-linux-${arch}"
+          base="https://github.com/Hoshivel/hoshi-build/releases/latest/download"
+          bin_dir="${RUNNER_TEMP}/hoshi/bin"
+          mkdir -p "${bin_dir}"
+          curl -fsSL "${base}/${asset}" -o "${bin_dir}/hoshi"
+          curl -fsSL "${base}/${asset}.release.json" -o "${bin_dir}/${asset}.release.json"
+          expected="$(jq -r '.artifact.sha256' "${bin_dir}/${asset}.release.json")"
+          echo "${expected}  ${bin_dir}/hoshi" | sha256sum -c -
+          chmod +x "${bin_dir}/hoshi"
+          echo "${bin_dir}" >> "$GITHUB_PATH"
 
-      - name: Verify and test with hoshi-build
+      - name: Setup and test with hoshi-build
         shell: bash
         run: |
           set -euo pipefail
           hoshi version
-          go mod verify
-          hoshi check
+          hoshi setup
           hoshi test
 
       - name: Build multi-platform binaries with hoshi-build
