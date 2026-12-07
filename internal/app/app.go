@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/media"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/obs"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/overlay"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/oauth"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/twitch"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/youtube"
 )
@@ -27,13 +29,15 @@ type State struct {
 	Detail string `json:"detail,omitempty"`
 }
 type job struct {
-	cancel context.CancelFunc
-	done   chan struct{}
-	code   chan chat.Callback
+	cancelIngest context.CancelFunc // only the setup phase; guarded by op
+	chat         bool               // an active chat, or one to restore after ingest-only setup; guarded by mu
+	cancel       context.CancelFunc
+	done         chan struct{}
+	callback     *oauth.CallbackReceiver
 }
 type App struct {
-	op              sync.Mutex // serialize operator commands; workers never acquire this lock
-	mu              sync.Mutex // session generations and chat state
+	op              commandLock // setup commits acquire it with a cancellable context
+	mu              sync.Mutex  // session generations and chat state
 	root            context.Context
 	cancel          context.CancelFunc
 	store           *config.Store
@@ -46,6 +50,7 @@ type App struct {
 	recipients      map[string]string // revisions of the current room/account, guarded by mu
 	tokens          map[string]*sync.Mutex
 	setupErrors     map[string]string
+	setups          map[string]SetupStatus // guarded by mu
 	launch          func(string) error
 	Overlay         *overlay.Manager
 	studio          *obs.Client     // guarded by op
@@ -63,7 +68,7 @@ func New(store *config.Store, launch func(string) error) *App {
 
 func NewAtPort(store *config.Store, launch func(string) error, port int) *App {
 	ctx, cancel := context.WithCancel(context.Background())
-	a := &App{root: ctx, cancel: cancel, store: store, uiPort: port, engine: media.New(), Events: chat.NewBuffer(), jobs: map[string]*job{}, states: map[string]State{}, setupErrors: map[string]string{}, launch: launch}
+	a := &App{op: make(commandLock, 1), setups: map[string]SetupStatus{}, root: ctx, cancel: cancel, store: store, uiPort: port, engine: media.New(), Events: chat.NewBuffer(), jobs: map[string]*job{}, states: map[string]State{}, setupErrors: map[string]string{}, launch: launch}
 	a.Overlay = overlay.New(a.Events, store.Directory())
 	a.emoteCache.Store(emotes.New())
 	a.autoJobs = map[string]bool{}
@@ -79,6 +84,21 @@ func NewAtPort(store *config.Store, launch func(string) error, port int) *App {
 	return a
 }
 func (a *App) Status() map[string]any {
+	for {
+		profileID := a.store.Profiles().Active
+		state := a.status(profileID)
+		if profileID == a.store.Profiles().Active {
+			return state
+		}
+	}
+}
+
+func (a *App) status(profileID string) map[string]any {
+	settings := a.store.Settings()
+	rooms := make(map[string]string, len(settings.Targets))
+	for _, t := range settings.Targets {
+		rooms[t.ID] = t.Room
+	}
 	m := a.engine.Status()
 	a.mu.Lock()
 	states := make(map[string]State, len(a.states))
@@ -88,11 +108,12 @@ func (a *App) Status() map[string]any {
 	for id, detail := range a.setupErrors {
 		m.Targets[id] = media.TargetStatus{State: "ACTION_REQUIRED", Error: detail}
 	}
+	setups := maps.Clone(a.setups)
 	studio := a.studioStatus
 	a.mu.Unlock()
 	mix, until := a.Events.MixStatus()
-	return map[string]any{"emoteSession": a.EmoteCache().Session, "youtubeMixCandidate": a.Events.MixCandidate(), "youtubeMixSession": mix, "youtubeMixUntil": until, "profileID": a.store.Profiles().Active, "armed": m.Input != "IDLE", "obsURL": fmt.Sprintf("rtmp://127.0.0.1:%d/live", a.store.Settings().Port),
-		"input": map[string]any{"state": m.Input, "error": m.Error, "bitrate": m.InputBitrate, "codec": m.Codec, "uptime": m.Uptime}, "outputs": m.Targets, "chats": states, "studio": studio}
+	return map[string]any{"emoteSession": a.EmoteCache().Session, "youtubeMixCandidate": a.Events.MixCandidate(), "youtubeMixSession": mix, "youtubeMixUntil": until, "profileID": profileID, "rooms": rooms, "armed": m.Input != "IDLE", "obsURL": fmt.Sprintf("rtmp://127.0.0.1:%d/live", settings.Port),
+		"input": map[string]any{"state": m.Input, "error": m.Error, "bitrate": m.InputBitrate, "codec": m.Codec, "uptime": m.Uptime}, "outputs": m.Targets, "chats": states, "setups": setups, "studio": studio}
 }
 
 func (a *App) Diagnostics() diagnostics.Report {
@@ -117,20 +138,22 @@ type TargetForm struct {
 	Secrets   map[string]string `json:"secrets,omitempty"`
 }
 type Form struct {
-	ProfileID   string             `json:"profileID,omitempty"`
-	Version     int                `json:"version"`
-	Port        int                `json:"port"`
-	Targets     []TargetForm       `json:"targets"`
-	SessionOnly bool               `json:"sessionOnly,omitempty"`
-	Automation  *config.Automation `json:"automation,omitempty"`
+	ExpectedRooms map[string]string  `json:"expectedRooms,omitempty"`
+	ProfileID     string             `json:"profileID,omitempty"`
+	Version       int                `json:"version"`
+	Port          int                `json:"port"`
+	Targets       []TargetForm       `json:"targets"`
+	SessionOnly   bool               `json:"sessionOnly,omitempty"`
+	Automation    *config.Automation `json:"automation,omitempty"`
 }
 
 func (a *App) Form() Form {
 	a.op.Lock()
 	defer a.op.Unlock()
 	s := a.store.Settings()
-	f := Form{ProfileID: a.store.Profiles().Active, Version: s.Version, Port: s.Port, Automation: &s.Automation}
+	f := Form{ProfileID: a.store.Profiles().Active, ExpectedRooms: make(map[string]string, len(s.Targets)), Version: s.Version, Port: s.Port, Automation: &s.Automation}
 	for _, t := range s.Targets {
+		f.ExpectedRooms[t.ID] = t.Room
 		has := map[string]bool{}
 		for _, k := range config.SecretNames(t.ID) {
 			has[k] = a.store.Has(t.ID + "/" + k)
@@ -179,6 +202,16 @@ func (a *App) Configure(f Form) error {
 	if f.ProfileID != "" && f.ProfileID != a.store.Profiles().Active {
 		return errors.New("当前直播方案已更改，请重新打开设置")
 	}
+	if f.ExpectedRooms != nil {
+		if len(f.ExpectedRooms) != len(config.IDs) {
+			return errors.New("平台房间列表不完整，请重新打开设置")
+		}
+		for _, id := range config.IDs {
+			if room, ok := f.ExpectedRooms[id]; !ok || room != old.Get(id).Room {
+				return errors.New("频道或直播间已更改，请重新打开平台设置")
+			}
+		}
+	}
 	if f.Port == a.uiPort {
 		return errors.New("推流与控制台必须使用不同端口")
 	}
@@ -197,8 +230,8 @@ func (a *App) Configure(f Form) error {
 	for _, t := range f.Targets {
 		prev := old.Get(t.ID)
 		next.Targets = append(next.Targets, t.Target)
-		chatChanged[t.ID] = t.Room != prev.Room || t.AppID != prev.AppID || t.Approved != prev.Approved || t.DirectReadApproved != prev.DirectReadApproved || t.ClientID != prev.ClientID || t.RESTFallback != prev.RESTFallback || t.Mode != prev.Mode || t.SendEnabled != prev.SendEnabled || t.PublicAPIKey != prev.PublicAPIKey || t.IngestAccess != prev.IngestAccess || t.AutoLive != prev.AutoLive
-		if (prev.ClientID != t.ClientID || prev.SendEnabled != t.SendEnabled || t.ID == "twitch" && (t.IngestAccess != prev.IngestAccess || (t.Mode == "irc") != (prev.Mode == "irc"))) && t.ID != "bilibili" {
+		chatChanged[t.ID] = t.Room != prev.Room || t.AppID != prev.AppID || t.Approved != prev.Approved || t.DirectReadApproved != prev.DirectReadApproved || t.ClientID != prev.ClientID || t.RESTFallback != prev.RESTFallback || t.Mode != prev.Mode || t.SendEnabled != prev.SendEnabled || t.PublicAPIKey != prev.PublicAPIKey || t.AutoLive != prev.AutoLive
+		if (prev.ClientID != t.ClientID || prev.SendEnabled != t.SendEnabled || t.ID == "twitch" && (t.Mode == "irc") != (prev.Mode == "irc")) && t.ID != "bilibili" {
 			edits[t.ID+"/token"] = ""
 		}
 		mediaChanged[t.ID] = t.Enabled != prev.Enabled
@@ -250,6 +283,9 @@ func (a *App) Configure(f Form) error {
 		endpoints[t.ID] = ep
 	}
 	for _, id := range config.IDs {
+		if mediaChanged[id] && !chatChanged[id] {
+			a.cancelSetup(id)
+		}
 		if chatChanged[id] {
 			a.stopJob(id)
 			a.Events.ForgetSource(id)
@@ -263,6 +299,13 @@ func (a *App) Configure(f Form) error {
 		a.resetEmotes()
 	}
 	for _, t := range next.Targets {
+		if old.Get(t.ID).IngestAccess && !t.IngestAccess {
+			a.mu.Lock()
+			if j := a.jobs[t.ID]; j != nil && j.cancelIngest != nil {
+				j.cancelIngest()
+			}
+			a.mu.Unlock()
+		}
 		if chatChanged[t.ID] {
 			a.changeRecipient(t.ID)
 		}
@@ -293,6 +336,9 @@ func (a *App) Session(start bool) error {
 		a.mu.Unlock()
 		a.studioOwnsRelay = false
 		a.engine.Stop()
+		for _, id := range config.IDs {
+			a.cancelSetup(id)
+		}
 		a.stopAutoJobs()
 		return nil
 	}
@@ -404,6 +450,7 @@ func (a *App) stopJob(id string) {
 	}
 	a.mu.Lock()
 	a.states[id] = State{"DISCONNECTED", ""}
+	delete(a.setups, id)
 	a.mu.Unlock()
 }
 func (a *App) Chat(profileID, id, action string, temporary bool) error {
@@ -453,18 +500,7 @@ func (a *App) chatAction(id, action string, temporary bool) error {
 		a.changeRecipient(id)
 		a.Events.ForgetSource(id)
 	}
-	ctx, cancel := context.WithCancel(a.root)
-	j := &job{cancel: cancel, done: make(chan struct{}), code: make(chan chat.Callback, 1)}
-	a.mu.Lock()
-	a.jobs[id] = j
-	a.mu.Unlock()
-	report := func(state, detail string) {
-		a.mu.Lock()
-		defer a.mu.Unlock()
-		if a.jobs[id] == j && ctx.Err() == nil {
-			a.states[id] = State{state, detail}
-		}
-	}
+	ctx, j, report := a.newJob(id, action == "connect")
 	if action == "connect" {
 		temporary = temporary || a.store.Temporary(id+"/token")
 	}
@@ -475,7 +511,7 @@ func (a *App) chatAction(id, action string, temporary bool) error {
 		report("AUTHORIZING", "")
 	}
 	go func() {
-		defer func() { cancel(); a.mu.Lock(); delete(a.jobs, id); a.mu.Unlock(); close(j.done) }()
+		defer a.finishJob(id, j)
 		if action != "connect" {
 			authCtx, stop := context.WithTimeout(ctx, 5*time.Minute)
 			defer stop()
@@ -488,8 +524,7 @@ func (a *App) chatAction(id, action string, temporary bool) error {
 				if action == "device" {
 					auth = twitch.AuthorizeDevice
 				}
-				redirect := fmt.Sprintf("http://127.0.0.1:%d/oauth/%s", a.uiPort, id)
-				err = auth(authCtx, c, redirect, a.launch, j.code)
+				err = a.authorizeJob(authCtx, id, j, c, auth)
 			} else {
 				revoke := youtube.Revoke
 				if id == "twitch" {
@@ -510,77 +545,106 @@ func (a *App) chatAction(id, action string, temporary bool) error {
 			}
 			return
 		}
-		run := adapter.run
-		if t.AutoLive {
-			run = adapter.runWhileLive
-		}
-		backoff := time.Second
-		for ctx.Err() == nil {
-			report("CONNECTING", "")
-			var channel, video, session string
-			observed, oauthRead := false, false
-			if id == "youtube" {
-				c.VerifiedYouTubeSource = func(owner, room string, verified bool) {
-					channel, video = owner, room
-					observed, oauthRead = true, verified
-				}
-			}
-			err := run(ctx, c, func(e chat.Event) {
-				if ctx.Err() == nil {
-					e.Platform = id
-					a.Events.Publish(e)
-				}
-			}, func(state, detail string) {
-				if id == "youtube" {
-					if state == "CONNECTED" && observed && session == "" && ctx.Err() == nil {
-						session = a.Events.BeginYouTubeSource(t.ClientID, channel, video, oauthRead && !c.PublicAPIKey)
-						if session == "" {
-							observed = false
-						}
-					}
-					if state != "CONNECTED" && session != "" {
-						a.Events.EndYouTubeSource(session)
-						session = ""
-					}
-				}
-				report(state, detail)
-			})
-			a.Events.EndYouTubeSource(session)
-			if errors.Is(err, chat.ErrEnded) {
-				if t.AutoLive {
-					report("RETRY_WAIT", "直播已结束，等待下一场")
-					select {
-					case <-ctx.Done():
-						return
-					case <-time.After(time.Minute):
-					}
-					continue
-				}
-				report("ENDED", safeDetail(err, "直播聊天已结束"))
-				return
-			}
-			if errors.Is(err, chat.ErrAction) {
-				report("ACTION_REQUIRED", safeDetail(err, "请检查授权与频道"))
-				return
-			}
-			if ctx.Err() != nil {
-				return
-			}
-			report("RETRY_WAIT", safeDetail(err, "聊天连接中断，稍后自动重连"))
-			delay := backoff + time.Duration(rand.Int64N(int64(backoff/4)))
-			if t.AutoLive && errors.Is(err, chat.ErrWaiting) {
-				delay = 30 * time.Second
-			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(min(delay, 30*time.Second)):
-			}
-			backoff = min(backoff*2, 30*time.Second)
-		}
+		a.runChat(ctx, t, c, adapter, report)
 	}()
 	return nil
 }
+func (a *App) newJob(id string, activeChat bool) (context.Context, *job, func(string, string)) {
+	ctx, cancel := context.WithCancel(a.root)
+	j := &job{chat: activeChat, cancel: cancel, done: make(chan struct{}), callback: oauth.NewCallbackReceiver()}
+	a.mu.Lock()
+	a.jobs[id] = j
+	a.mu.Unlock()
+	report := func(state, detail string) {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if a.jobs[id] == j && ctx.Err() == nil {
+			a.states[id] = State{state, detail}
+		}
+	}
+	return ctx, j, report
+}
+
+func (a *App) finishJob(id string, j *job) {
+	j.cancel()
+	a.mu.Lock()
+	delete(a.jobs, id)
+	a.mu.Unlock()
+	close(j.done)
+}
+
+func (a *App) runChat(ctx context.Context, t config.Target, c chat.Config, adapter source, report func(string, string)) {
+	id := t.ID
+	run := adapter.run
+	if t.AutoLive {
+		run = adapter.runWhileLive
+	}
+	backoff := time.Second
+	for ctx.Err() == nil {
+		report("CONNECTING", "")
+		var channel, video, session string
+		observed, oauthRead := false, false
+		if id == "youtube" {
+			c.VerifiedYouTubeSource = func(owner, room string, verified bool) {
+				channel, video = owner, room
+				observed, oauthRead = true, verified
+			}
+		}
+		err := run(ctx, c, func(e chat.Event) {
+			if ctx.Err() == nil {
+				e.Platform = id
+				a.Events.Publish(e)
+			}
+		}, func(state, detail string) {
+			if id == "youtube" {
+				if state == "CONNECTED" && observed && session == "" && ctx.Err() == nil {
+					session = a.Events.BeginYouTubeSource(t.ClientID, channel, video, oauthRead && !c.PublicAPIKey)
+					if session == "" {
+						observed = false
+					}
+				}
+				if state != "CONNECTED" && session != "" {
+					a.Events.EndYouTubeSource(session)
+					session = ""
+				}
+			}
+			report(state, detail)
+		})
+		a.Events.EndYouTubeSource(session)
+		if errors.Is(err, chat.ErrEnded) {
+			if t.AutoLive {
+				report("RETRY_WAIT", "直播已结束，等待下一场")
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(time.Minute):
+				}
+				continue
+			}
+			report("ENDED", safeDetail(err, "直播聊天已结束"))
+			return
+		}
+		if errors.Is(err, chat.ErrAction) {
+			report("ACTION_REQUIRED", safeDetail(err, "请检查授权与频道"))
+			return
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		report("RETRY_WAIT", safeDetail(err, "聊天连接中断，稍后自动重连"))
+		delay := backoff + time.Duration(rand.Int64N(int64(backoff/4)))
+		if t.AutoLive && errors.Is(err, chat.ErrWaiting) {
+			delay = 30 * time.Second
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(min(delay, 30*time.Second)):
+		}
+		backoff = min(backoff*2, 30*time.Second)
+	}
+}
+
 func safeDetail(err error, fallback string) string {
 	if errors.Is(err, chat.ErrAction) || errors.Is(err, chat.ErrEnded) || errors.Is(err, chat.ErrWaiting) || errors.Is(err, chat.ErrLimited) || errors.Is(err, config.ErrVault) {
 		return err.Error()
@@ -591,15 +655,10 @@ func (a *App) Callback(id string, c chat.Callback) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	j := a.jobs[id]
-	if j == nil || a.states[id].State != "AUTHORIZING" {
+	if id != "twitch" || j == nil || a.states[id].State != "AUTHORIZING" {
 		return false
 	}
-	select {
-	case j.code <- c:
-		return true
-	default:
-		return false
-	}
+	return j.callback.Accept(c)
 }
 func (a *App) Close() {
 	a.cancel()

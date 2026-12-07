@@ -14,21 +14,29 @@ import (
 // Ingest resolves the bound ingestion stream of an owned broadcast. Callers
 // store both returned values in the credential vault; never render them.
 func Ingest(ctx context.Context, c chat.Config, rawID string) (string, string, error) {
+	base, key, _, err := ResolveIngest(ctx, c, rawID)
+	return base, key, err
+}
+
+// ResolveIngest also identifies the broadcast so a subsequent chat connection
+// stays on the same video, including when it was selected before going live.
+func ResolveIngest(ctx context.Context, c chat.Config, rawID string) (string, string, string, error) {
 	if !c.IngestAccess {
-		return "", "", fmt.Errorf("请先允许获取此频道的推流设置：%w", chat.ErrAction)
+		return "", "", "", fmt.Errorf("请先允许获取此频道的推流设置：%w", chat.ErrAction)
 	}
 	api, _, err := authorizedAPI(ctx, c)
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	if strings.TrimSpace(rawID) == "" {
 		rawID = c.Room
 	}
-	id, err := selectVideo(ctx, api, rawID)
+	id, err := selectVideo(ctx, api, rawID, true)
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
-	return ingestFor(ctx, api, id)
+	base, key, err := ingestFor(ctx, api, id)
+	return base, key, id, err
 }
 func ingestFor(ctx context.Context, api *yt.Service, id string) (string, string, error) {
 	owners, err := ownedChannels(ctx, api)
@@ -108,7 +116,7 @@ func Send(ctx context.Context, c chat.Config, text string) error {
 	if err != nil {
 		return err
 	}
-	id, err := selectVideo(ctx, api, c.Room)
+	id, err := selectVideo(ctx, api, c.Room, false)
 	if err != nil {
 		return err
 	}

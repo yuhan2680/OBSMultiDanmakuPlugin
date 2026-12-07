@@ -125,7 +125,7 @@ func AuthorizeDevice(ctx context.Context, c chat.Config, _ string, launch func(s
 			return err
 		}
 		if code == 200 && v.Access != "" && v.Refresh != "" {
-			return oauth.Store(c, &oauth2.Token{AccessToken: v.Access, TokenType: "Bearer", RefreshToken: v.Refresh, Expiry: time.Now().Add(time.Duration(v.ExpiresIn) * time.Second)})
+			return oauth.StoreGrant(c, &oauth2.Token{AccessToken: v.Access, TokenType: "Bearer", RefreshToken: v.Refresh, Expiry: time.Now().Add(time.Duration(v.ExpiresIn) * time.Second)})
 		}
 		if code == 429 || v.Message == "slow_down" {
 			interval += 5 * time.Second

@@ -15,6 +15,7 @@
     "app.ts",
     "views.ts",
     "controls.ts",
+    "rooms.ts",
     "destinations.ts"
   ]
 }

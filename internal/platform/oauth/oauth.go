@@ -38,12 +38,12 @@ func Authorize(ctx context.Context, settings chat.Config, conf oauth2.Config, la
 	state, verifier := oauth2.GenerateVerifier(), oauth2.GenerateVerifier()
 	opts = append(opts, oauth2.S256ChallengeOption(verifier))
 	if err := launch(conf.AuthCodeURL(state, opts...)); err != nil {
-		return errors.New("无法打开系统浏览器，请检查默认浏览器")
+		return fmt.Errorf("无法打开系统浏览器，请检查默认浏览器：%w", chat.ErrAction)
 	}
 	for {
 		select {
 		case <-ctx.Done():
-			return errors.New("授权已取消或超时，请重新授权")
+			return fmt.Errorf("授权已取消或超时，请重新授权：%w", chat.ErrAction)
 		case cb, ok := <-callbacks:
 			if !ok {
 				return errors.New("授权窗口已关闭")
@@ -58,9 +58,18 @@ func Authorize(ctx context.Context, settings chat.Config, conf oauth2.Config, la
 			if err != nil {
 				return tokenError(err)
 			}
-			return Store(settings, token)
+			return StoreGrant(settings, token)
 		}
 	}
+}
+
+// Serialize a newly authorized grant with refreshes of the previous account.
+func StoreGrant(c chat.Config, t *oauth2.Token) error {
+	if c.TokenMutex != nil {
+		c.TokenMutex.Lock()
+		defer c.TokenMutex.Unlock()
+	}
+	return Store(c, t)
 }
 
 func Store(c chat.Config, t *oauth2.Token) error {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 	"net/http"
 	"slices"
 	"time"
@@ -16,6 +17,44 @@ func (s *Server) sourceCommand(w http.ResponseWriter, r *http.Request, p string)
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
 	switch p {
+	case "/api/rooms/resolve", "/api/rooms/connect":
+		var in struct {
+			Link        string `json:"link"`
+			SessionOnly bool   `json:"sessionOnly"`
+		}
+		if !body(w, r, &in, false) {
+			return true
+		}
+		if p == "/api/rooms/resolve" {
+			room, err := rooms.Resolve(ctx, in.Link)
+			if err != nil {
+				reply(w, err)
+			} else {
+				jsonOut(w, 200, room)
+			}
+		} else {
+			room, err := s.app.ConnectRoom(ctx, r.Header.Get("X-Profile-ID"), in.Link, in.SessionOnly)
+			if err != nil {
+				reply(w, err)
+			} else {
+				jsonOut(w, 200, room)
+			}
+		}
+	case "/api/platform/setup":
+		var in struct {
+			Platform    string  `json:"platform"`
+			Room        *string `json:"room"`
+			Ingest      bool    `json:"ingest"`
+			Connect     bool    `json:"connect"`
+			SessionOnly bool    `json:"sessionOnly"`
+		}
+		if body(w, r, &in, false) {
+			if in.Room == nil {
+				fail(w, 400, "请重新打开平台设置并确认直播间")
+				return true
+			}
+			reply(w, s.app.BeginRoomSetup(r.Header.Get("X-Profile-ID"), in.Platform, *in.Room, in.Ingest, in.Connect, in.SessionOnly))
+		}
 	case "/api/youtube/private-mix":
 		var in struct {
 			Candidate      chat.MixCandidate `json:"candidate"`

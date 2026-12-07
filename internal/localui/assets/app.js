@@ -34,6 +34,8 @@ function node(tag, cls = "", content = "") {
 const form = el("settings-form"), dialog = el("settings");
 let csrf = "", cfg, statusData, source;
 let editing = "obs", sessionOnly = false;
+let settingsGeneration = 0;
+let openedRoom = "";
 let noticeTimer;
 function notify(message, ok = false) {
     const n = el("notice");
@@ -172,7 +174,7 @@ function sourceName(p, full) {
     outer.append(mark);
     if (full) {
         const words = node("div");
-        words.append(idNode("span", p + "-label", "name"), idNode("small", p + "-configured"));
+        words.append(idNode("span", p + "-label", "name"), idNode("small", p + "-configured"), idNode("small", p + "-setup", "detail"));
         outer.append(words);
     }
     else
@@ -185,7 +187,10 @@ function createRows() {
         const output = node("div");
         output.append(idNode("span", p + "-output"), idNode("small", p + "-retry", "detail"), idNode("small", p + "-media-error", "dest-warning"));
         const actions = node("div", "dest-actions");
-        actions.append(button(I18n.t("设置"), async () => openSettings(p)), button(I18n.t("启用"), async () => {
+        actions.append(button(I18n.t("设置"), async () => {
+            await refresh();
+            openSettings(p);
+        }), button(I18n.t("启用"), async () => {
             const target = cfg.targets.find((x) => x.id === p);
             await http(`/api/targets/${p}/${target.enabled ? "stop" : "start"}`, "POST");
             await refresh();
@@ -239,9 +244,11 @@ function render(s) {
         }[p];
         el(p + "-label").textContent =
             t.label && t.label !== defaultLabel ? t.label : I18n.t(defaultLabel);
-        const configured = t.has?.ingestURL
-            ? I18n.t("推流地址已保存")
-            : I18n.t("待设置推流地址");
+        const configured = s.setups?.[p]?.ingestSaved || (t.has?.ingestURL && t.has?.streamKey)
+            ? I18n.t("推流地址和密钥已保存")
+            : t.has?.ingestURL
+                ? I18n.t("推流地址已保存")
+                : I18n.t("待设置推流地址");
         el(p + "-configured").textContent =
             (t.label && t.label !== defaultLabel ? names[p] + " · " : "") +
                 configured;
@@ -277,6 +284,7 @@ function render(s) {
     ChatViews.status(s.chats);
     OperatorControls.update(s);
     Destinations.status(s.outputs);
+    RoomSetup.update(s);
 }
 async function refresh() {
     const [c, s] = await Promise.all([
@@ -289,6 +297,8 @@ async function refresh() {
         return;
     }
     cfg = c;
+    if (typeof c.sessionOnly === "boolean")
+        sessionOnly = c.sessionOnly;
     render(s);
 }
 function listen() {
@@ -442,17 +452,26 @@ function secretField(block, t, key, title, hint = "") {
         : I18n.t("尚未设置");
 }
 async function saveSettings() {
+    const generation = settingsGeneration;
+    const checkDialog = () => {
+        if (settingsGeneration !== generation || !dialog.open)
+            throw new Error(I18n.t("设置窗口已更改，请重新执行此操作。"));
+    };
     const latest = await http("/api/config");
+    checkDialog();
     if (cfg.profileID !== latest.profileID) {
         location.reload();
         throw new Error(I18n.t("当前直播方案已更改，请重新打开设置"));
     }
     sessionOnly = input("sessionOnly").checked;
+    latest.expectedRooms = Object.fromEntries(latest.targets.map((t) => [t.id, t.room]));
     latest.sessionOnly = sessionOnly;
     if (editing === "obs")
         latest.port = Number(input("port").value);
     else {
         const t = latest.targets.find((x) => x.id === editing);
+        if (t.room !== openedRoom)
+            throw new Error(I18n.t("直播间已更改，请重新打开平台设置。"));
         t.label = input("label").value.trim();
         t.enabled = input("enabled").checked;
         t.room = input("room").value.trim();
@@ -482,19 +501,23 @@ async function saveSettings() {
         }
     }
     await http("/api/config", "PUT", latest);
-    await refresh();
-}
-async function authorize(p, device = false) {
-    await saveSettings();
-    // Remove submitted passwords from the form after saving, including when the OAuth flow fails.
-    for (const name of secrets[p]) {
-        const box = input(name);
-        if (box)
-            box.value = "";
+    checkDialog();
+    if (editing !== "obs") {
+        openedRoom = latest.targets.find((t) => t.id === editing).room;
+        for (const name of secrets[editing]) {
+            const box = input(name);
+            if (box?.value) {
+                box.value = "";
+                box.placeholder = I18n.t("已保存 · 留空保留原值");
+            }
+        }
     }
-    await http(`/api/auth/${p}/${device ? "device" : "begin"}`, "POST", {
-        sessionOnly,
-    });
+    await refresh();
+    checkDialog();
+}
+async function authorizeDevice(p) {
+    await saveSettings();
+    await http(`/api/auth/${p}/device`, "POST", { sessionOnly });
     el("auth-info").textContent = I18n.t("请在系统浏览器中完成平台授权。");
 }
 function buildTarget(root, p) {
@@ -506,6 +529,22 @@ function buildTarget(root, p) {
     secretField(media, t, "ingestURL", I18n.t("平台推流地址"), I18n.t("从该平台创作中心复制 RTMP 或 RTMPS 地址。"));
     secretField(media, t, "streamKey", I18n.t("平台推流密钥"));
     Destinations.bindPaste(p, input("ingestURL"), input("streamKey"));
+    if (p === "bilibili") {
+        media.append(node("p", "help", I18n.t("自动取流需平台合作接入。请粘贴创作中心的推流地址。")));
+        const center = node("a", "help", I18n.t("打开哔哩哔哩直播中心"));
+        center.href = "https://link.bilibili.com/p/center/index";
+        center.target = "_blank";
+        center.rel = "noopener noreferrer";
+        media.append(center);
+    }
+    else {
+        const setup = button(I18n.t("授权并获取推流码"), () => RoomSetup.authorize(p, true), "authorize-ingest");
+        setup.className = "save";
+        media.append(setup);
+    }
+    const progress = idNode("div", "setup-progress", "help");
+    progress.setAttribute("role", "status");
+    media.append(progress);
     const chat = group(root, I18n.t("弹幕与聊天"));
     const mode = node("select");
     mode.id = "protocol-mode";
@@ -566,9 +605,11 @@ function buildTarget(root, p) {
             : I18n.t("自己的 Twitch 频道"), t.room);
         field(chat, "clientID", p === "youtube"
             ? I18n.t("Google 桌面应用客户端 ID")
-            : I18n.t("Twitch 公开客户端 ID"), t.clientID);
+            : I18n.t("Twitch 公开客户端 ID"), t.clientID, p === "twitch"
+            ? I18n.f("在 Twitch 开发者控制台登记此回调地址：{0}", `http://localhost:${location.port || "80"}/oauth/twitch`)
+            : "");
         if (p === "youtube")
-            secretField(chat, t, "clientSecret", I18n.t("Google 桌面应用客户端密钥"));
+            secretField(chat, t, "clientSecret", I18n.t("Google 桌面应用客户端密钥"), I18n.t("如 Google 项目提供客户端密钥，请在此填写。"));
         checkbox(chat, "sendEnabled", I18n.t("允许我主动发送聊天（需重新授权）"), !!t.sendEnabled);
         checkbox(chat, "ingestAccess", I18n.t("允许读取本频道的推流接入点与密钥"), !!t.ingestAccess);
         if (p === "youtube") {
@@ -628,15 +669,15 @@ function buildTarget(root, p) {
     }
     checkbox(root, "sessionOnly", I18n.t("新输入的凭据和授权令牌仅用于本次运行"), sessionOnly);
     const actions = node("div", "setting-actions");
-    const privacy = node("a", "help", I18n.t("本机数据使用与撤销授权"));
+    const privacy = node("a", "help platform-privacy", I18n.t("本机数据使用与撤销授权"));
     privacy.href = "/privacy";
     privacy.target = "_blank";
     privacy.rel = "noreferrer";
     chat.append(privacy);
     if (p !== "bilibili") {
-        actions.append(button(I18n.t("保存并授权"), async () => authorize(p)));
+        actions.append(button(I18n.t("保存并授权"), () => RoomSetup.authorize(p, false)));
         if (p === "twitch")
-            actions.append(button(I18n.t("设备码授权"), async () => authorize(p, true)));
+            actions.append(button(I18n.t("设备码授权"), async () => authorizeDevice(p)));
         actions.append(button(I18n.t("撤销授权"), async () => {
             if (!confirm(I18n.t("撤销此平台的聊天授权？")))
                 return;
@@ -655,7 +696,9 @@ function buildTarget(root, p) {
     root.append(actions, idNode("div", "auth-info", "help"), idNode("div", "auth-status", "help"));
 }
 function openSettings(which) {
+    ++settingsGeneration;
     editing = which;
+    openedRoom = cfg.targets.find((t) => t.id === which)?.room || "";
     const body = el("settings-body");
     body.replaceChildren();
     el("settings-error").textContent = "";
@@ -666,8 +709,16 @@ function openSettings(which) {
         buildTarget(body, which);
     if (!dialog.open)
         dialog.showModal();
+    el("save-settings").textContent =
+        which !== "obs" && RoomSetup.continuing(which)
+            ? I18n.t("保存并连接聊天")
+            : I18n.t("保存设置");
+    if (statusData)
+        RoomSetup.update(statusData);
 }
 dialog.addEventListener("close", () => {
+    ++settingsGeneration;
+    RoomSetup.closed();
     el("settings-body").replaceChildren();
 });
 el("close-settings").addEventListener("click", () => dialog.close());
@@ -677,6 +728,8 @@ form.addEventListener("submit", async (e) => {
     b.disabled = true;
     try {
         await saveSettings();
+        if (!(await RoomSetup.saved()))
+            return;
         dialog.close();
         notify(I18n.t("设置已保存。"), true);
     }
@@ -715,6 +768,7 @@ async function boot() {
             throw new Error(I18n.t("本机控制台暂时不可用"));
     }
     createRows();
+    RoomSetup.mount();
     ChatViews.mount(el("chat-lanes"), document.querySelector(".chat-tools"), async (id, op) => {
         await http(`/api/chat/${id}/${op}`, "POST", { sessionOnly });
     }, refresh, problem);

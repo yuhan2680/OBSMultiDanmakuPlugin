@@ -22,13 +22,13 @@
 ## YouTube 聊天
 
 1. 在自己的 Google Cloud 项目中启用 **YouTube Data API v3**。打开 Google Auth Platform，填写应用名称和联系邮箱，设置受众。如果外部应用处于测试状态，将本次授权的 Google 账号加入测试用户。在数据访问权限中选择 `https://www.googleapis.com/auth/youtube.readonly`。[启用 API](https://developers.google.com/youtube/data/getting-started) · [同意屏幕与测试用户](https://developers.google.com/workspace/guides/configure-oauth-consent)
-2. 在 Google Auth Platform 的 Clients 中创建 OAuth 客户端，应用类型选 **Desktop app（桌面应用）**。把生成的客户端 ID 和桌面客户端密钥填入本机同名字段。如果下载了配置文件，这两个值在 `installed.client_id` 和 `installed.client_secret`。授权时程序会临时监听 `127.0.0.1` 的空闲端口接收回调。[桌面 OAuth 流程](https://developers.google.com/identity/protocols/oauth2/native-app)
+2. 在 Google Auth Platform 的 Clients 中创建 OAuth 客户端，应用类型选 **Desktop app（桌面应用）**。将客户端 ID 填入本机设置，项目提供的桌面客户端密钥可以选填。如果下载了配置文件，可读取 `installed.client_id` 及可选的 `installed.client_secret`。授权时程序会临时监听 `127.0.0.1` 的空闲端口接收回调。[桌面 OAuth 流程](https://developers.google.com/identity/protocols/oauth2/native-app)
 3. 在「直播视频 ID 或链接」填本次直播的 11 位视频 ID，或对应的 `youtube.com/watch?v=…`、`youtube.com/live/…`、`youtu.be/…` 的 HTTPS 链接。点击「保存并授权」，在系统浏览器里选择拥有该视频的频道并确认只读权限。回到对应聊天栏，点击「连接聊天」。
 4. 程序核对视频所属频道，读取当前聊天室 ID，并通过官方 gRPC 接口接收消息。预约直播尚无聊天室时会等待重试。若提示聊天室不可用，请在 YouTube Studio 确认直播聊天已开启。遇到配额错误，请在该 Cloud 项目检查配额。个人项目向其他用户分发时，另行确认 OAuth 验证、配额与展示政策。[直播聊天接口](https://developers.google.com/youtube/data/live/streaming-live-chat) · [YouTube API 开发者政策](https://developers.google.com/youtube/terms/developer-policies)
 
 ## Twitch 聊天
 
-1. 使用已验证邮箱并启用双重验证的账号登录 Twitch Developer Console。在 Applications 中注册应用，填写名称和类别，客户端类型选 **Public**。将 `http://127.0.0.1:17863/oauth/twitch` 作为 OAuth Redirect URL 添加并保存。端口、路径和结尾斜杠须与这里的地址一致。打开该应用的 Manage 页面复制 Client ID。[注册应用](https://dev.twitch.tv/docs/authentication/register-app/)
+1. 使用已验证邮箱并启用双重验证的账号登录 Twitch Developer Console。在 Applications 中注册应用，填写名称和类别，客户端类型选 **Public**。将 `http://localhost:17863/oauth/twitch` 作为 OAuth Redirect URL 添加并保存。端口、路径和结尾斜杠须与这里的地址一致。打开该应用的 Manage 页面复制 Client ID。[注册应用](https://dev.twitch.tv/docs/authentication/register-app/)
 2. 在本机「Twitch 公开客户端 ID」粘贴 Client ID，「自己的 Twitch 频道」填登录名或数字用户 ID。也可留空，程序会使用授权账户自己的频道。点击「保存并授权」，在浏览器确认 `user:read:chat` 权限。公开客户端使用 PKCE，配置时只需 Client ID。[Twitch OAuth 授权流程](https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/)
 3. 若常规授权无法使用注册的回调地址，可点「设备码授权」。在打开的 Twitch 激活页核对账号和授权请求，完成后回到本机，点击「连接聊天」。看到「已连接」表示本机已用该账户建立 `channel.chat.message` 订阅。程序通过 Helix 核对账号归属，连接期间定期验证令牌，并在 Twitch 通知迁移时切换连接。[令牌验证](https://dev.twitch.tv/docs/authentication/validate-tokens/) · [EventSub WebSocket](https://dev.twitch.tv/docs/eventsub/handling-websocket-events/)
 

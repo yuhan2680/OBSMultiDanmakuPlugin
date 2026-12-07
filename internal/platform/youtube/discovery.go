@@ -15,16 +15,23 @@ type Broadcast struct {
 	Status string `json:"status"`
 }
 
-func selectVideo(ctx context.Context, api *yt.Service, room string) (string, error) {
+func selectVideo(ctx context.Context, api *yt.Service, room string, upcoming bool) (string, error) {
 	if strings.TrimSpace(room) != "" {
 		return videoID(room)
 	}
-	list, err := broadcastList(ctx, api, []string{"active"})
+	statuses := []string{"active"}
+	if upcoming {
+		statuses = append(statuses, "upcoming")
+	}
+	list, err := broadcastList(ctx, api, statuses)
 	if err != nil {
 		return "", err
 	}
 	switch len(list) {
 	case 0:
+		if upcoming {
+			return "", fmt.Errorf("请先在 YouTube Studio 创建直播并绑定串流密钥：%w", chat.ErrAction)
+		}
 		return "", fmt.Errorf("当前授权频道尚未开播：%w", chat.ErrWaiting)
 	case 1:
 		return list[0].ID, nil

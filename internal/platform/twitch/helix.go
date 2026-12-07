@@ -84,6 +84,10 @@ func (a *api) request(ctx context.Context, method, path string, body []byte, out
 
 type user struct{ ID, Login string }
 
+// ErrMissingScope distinguishes an existing grant that the operator can
+// extend in the current browser setup from channel mismatch or provider refusal.
+var ErrMissingScope = fmt.Errorf("缺少已同意的权限：%w", chat.ErrAction)
+
 func (a *api) owner(ctx context.Context, room string) (user, error) {
 	return a.ownerScoped(ctx, room, chatScope)
 }
@@ -97,8 +101,11 @@ func (a *api) ownerScoped(ctx context.Context, room, scope string) (user, error)
 	if err := a.request(ctx, http.MethodGet, a.validateURL, nil, &v); err != nil {
 		return user{}, err
 	}
-	if v.ClientID != a.clientID || v.UserID == "" || !slices.Contains(v.Scopes, scope) {
-		return user{}, fmt.Errorf("请用已配置的 Public 应用重新授权 Twitch 权限 %s：%w", scope, chat.ErrAction)
+	if v.ClientID != a.clientID || v.UserID == "" {
+		return user{}, fmt.Errorf("请用已配置的 Public 应用重新授权 Twitch：%w", chat.ErrAction)
+	}
+	if !slices.Contains(v.Scopes, scope) {
+		return user{}, fmt.Errorf("请重新授权 Twitch 权限 %s：%w", scope, ErrMissingScope)
 	}
 	var users struct{ Data []user }
 	if err := a.request(ctx, http.MethodGet, a.helix+"/users", nil, &users); err != nil {

@@ -66,6 +66,30 @@ func TestDiscoveryPagesAndOwnership(t *testing.T) {
 
 type failedStream struct{ err error }
 
+func TestIngestBeforeGoLiveRequiresOneOwnedBroadcast(t *testing.T) {
+	upcoming := `{"id":"aaaaaaaaaaa","snippet":{"channelId":"mine"}}`
+	api := testAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/youtube/v3/channels":
+			fmt.Fprint(w, `{"items":[{"id":"mine"}]}`)
+		case r.URL.Query().Get("broadcastStatus") == "upcoming":
+			fmt.Fprintf(w, `{"items":[%s]}`, upcoming)
+		default:
+			fmt.Fprint(w, `{"items":[]}`)
+		}
+	})
+	if id, err := selectVideo(t.Context(), api, "", true); err != nil || id != "aaaaaaaaaaa" {
+		t.Fatal(id, err)
+	}
+	if _, err := selectVideo(t.Context(), api, "", false); !errors.Is(err, chat.ErrWaiting) {
+		t.Fatal("chat selected an upcoming video without an explicit binding")
+	}
+	upcoming += `,{"id":"bbbbbbbbbbb","snippet":{"channelId":"mine"}}`
+	if _, err := selectVideo(t.Context(), api, "", true); !errors.Is(err, chat.ErrAction) {
+		t.Fatal("ambiguous stream selected")
+	}
+}
+
 func (f failedStream) StreamList(ctx context.Context, req *pb.LiveChatMessageListRequest, options ...grpc.CallOption) (grpc.ServerStreamingClient[pb.LiveChatMessageListResponse], error) {
 	return nil, f.err
 }

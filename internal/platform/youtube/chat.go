@@ -176,7 +176,7 @@ func Run(ctx context.Context, c chat.Config, emit func(chat.Event), state func(s
 	if err != nil {
 		return err
 	}
-	id, err := selectVideo(ctx, api, c.Room)
+	id, err := selectVideo(ctx, api, c.Room, false)
 	if err != nil {
 		return err
 	}

@@ -31,7 +31,7 @@ func Authorize(ctx context.Context, c chat.Config, _ string, launch func(string)
 	}
 	defer ln.Close()
 	host := ln.Addr().String()
-	callbacks := make(chan chat.Callback, 8)
+	callbacks := oauth.NewCallbackReceiver()
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != host || r.URL.Path != "/" || r.Method != http.MethodGet {
 			http.NotFound(w, r)
@@ -41,14 +41,8 @@ func Authorize(ctx context.Context, c chat.Config, _ string, launch func(string)
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
 		q := r.URL.Query()
-		if q.Get("state") == "" {
-			http.Error(w, "Missing state", 400)
-			return
-		}
-		select {
-		case callbacks <- chat.Callback{State: q.Get("state"), Code: q.Get("code")}:
-		default:
-			http.Error(w, "Busy", 429)
+		if !callbacks.Accept(chat.Callback{State: q.Get("state"), Code: q.Get("code")}) {
+			http.Error(w, "Invalid or expired authorization request", 400)
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -59,7 +53,7 @@ func Authorize(ctx context.Context, c chat.Config, _ string, launch func(string)
 	defer server.Close()
 	cfg := config(c)
 	cfg.RedirectURL = "http://" + host
-	return oauth.Authorize(ctx, c, cfg, launch, callbacks, oauth2.AccessTypeOffline, oauth2.SetAuthURLParam("prompt", "consent"))
+	return oauth.Authorize(ctx, c, cfg, callbacks.Browser(launch), callbacks.Replies(), oauth2.AccessTypeOffline, oauth2.SetAuthURLParam("prompt", "consent"))
 }
 
 func Revoke(ctx context.Context, c chat.Config) error {

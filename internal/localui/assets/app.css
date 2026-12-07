@@ -241,10 +241,9 @@ main {
 }
 .dest-grid {
   display: grid;
-  grid-template-columns: minmax(145px, 1.1fr) minmax(155px, 1.15fr) minmax(
-      75px,
-      0.6fr
-    ) minmax(85px, 0.65fr) minmax(140px, 0.8fr);
+  grid-template-columns:
+    minmax(145px, 1.1fr) minmax(155px, 1.15fr) minmax(75px, 0.6fr)
+    minmax(85px, 0.65fr) minmax(140px, 0.8fr);
   gap: 12px;
   align-items: center;
   padding: 12px 20px;
@@ -398,8 +397,41 @@ time {
   color: var(--green);
 }
 .chat-tools select,
+.room-link-row input,
 .chat-tools button {
   font-size: 13px;
+}
+.room-connect {
+  max-width: 56rem;
+  margin: 0 0 0.9rem;
+}
+.room-connect > label {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+}
+.room-link-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+.room-link-row input {
+  min-width: 0;
+  flex: 1;
+}
+.room-link-row button {
+  white-space: nowrap;
+}
+.room-connect p {
+  margin: 0.3rem 0 0;
+}
+.room-connect p:empty {
+  display: none;
+}
+.platform-privacy {
+  display: block;
+  margin-top: 0.5rem;
 }
 .chat-tools [aria-pressed="true"] {
   background: #e4f1e2;
@@ -489,6 +521,12 @@ dialog::backdrop {
   border-top: 1px solid var(--line);
   padding-top: 14px;
   margin-top: 16px;
+}
+#settings .form-bar {
+  position: sticky;
+  bottom: -22px;
+  background: var(--surface, #fff);
+  padding: 10px 0;
 }
 .save {
   background: #1b6045;

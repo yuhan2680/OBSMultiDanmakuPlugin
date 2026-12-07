@@ -1,0 +1,36 @@
+# 用直播间链接连接聊天和设置推流
+
+直播台里有两个不同的入口。「粘贴直播间链接」接收观众在浏览器打开的直播间网址，用于选择平台和聊天房间。「平台推流地址」接收主播后台发放的 RTMP 或 RTMPS 地址。请把推流码只填在对应平台的推流设置中。
+
+## 从观看链接连接聊天
+
+1. 在直播台「聊天与弹幕」下，将观看链接粘贴到 **粘贴直播间链接**。核对显示的平台和房间，点击 **连接聊天**。
+2. 如果平台设置弹出，按提示补充信息，点击 **保存并连接聊天**。YouTube 和 Twitch 需要新授权时，直播台会打开系统浏览器。返回直播台，可在原输入框下查看该房间的连接结果。
+
+| 平台 | 可粘贴的观看链接 |
+| --- | --- |
+| YouTube | `youtube.com/watch?v=视频ID`、`youtube.com/live/视频ID` 或 `youtu.be/视频ID`。从本场直播的「分享」复制含 11 位视频 ID 的链接。 |
+| Twitch | `twitch.tv/频道登录名` 或 `twitch.tv/popout/频道登录名/chat`。 |
+| 哔哩哔哩 | `live.bilibili.com/房间号`，或最终指向该直播间的 `b23.tv` 分享短链。 |
+
+要同时配置音视频转推，在 YouTube 或 Twitch 平台设置的「推流」区域点击 **授权并获取推流码**。已有推流凭据时先确认替换。直播台在完成后显示「推流地址和密钥已保存」，密钥保存在本机系统凭据库，勾选「新输入的凭据和授权令牌仅用于本次运行」时保存在内存。准备就绪后再启用该目标并启动转推。
+
+## YouTube
+
+1. 在自己的 Google Cloud 项目启用 **YouTube Data API v3**，配置 OAuth 同意屏幕，创建类型为 **Desktop app** 的客户端。外部项目处于测试状态时，将主播的 Google 账号加入测试用户。在平台设置填入该桌面客户端的 ID。客户端密钥为选填项，可使用项目提供的值。[Google 桌面应用 OAuth](https://developers.google.com/identity/protocols/oauth2/native-app)
+2. 在 YouTube Studio 准备直播并绑定串流密钥，复制这场直播的观看链接。授权时选拥有该场直播的频道。Google 浏览器回调使用本次授权临时分配的 `http://127.0.0.1:<端口>`。只读聊天和读取已有推流配置使用 `youtube.readonly`。开启发言后使用 `youtube.force-ssl`。[YouTube 广播查询](https://developers.google.com/youtube/v3/live/docs/liveBroadcasts/list) · [直播流查询](https://developers.google.com/youtube/v3/live/docs/liveStreams/list)
+3. 程序核对授权频道、直播视频和已绑定的流，读取该流的接入地址及 `streamName`，优先保存 RTMPS。留空视频 ID 时，会查找授权频道正在进行或已预约的直播。有多场时需指定本场。如果提示场次尚未绑定流，在 YouTube Studio 绑定后重新读取。
+
+## Twitch
+
+1. 在 Twitch Developer Console 注册 **Public** 客户端，添加默认回调 `http://localhost:17863/oauth/twitch` 并保存。若启动直播台时更改了控制台端口，请将实际端口对应的完整回调地址一起注册。在 Twitch 设置中填写 Client ID。[Twitch 应用注册](https://dev.twitch.tv/docs/authentication/register-app/) · [公开客户端 PKCE](https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/)
+2. 使用主播自己的频道链接，勾选允许读取推流信息。系统浏览器会请主播授权。官方聊天使用 `user:read:chat`，读取推流密钥另需 `channel:read:stream_key`。已授权聊天后才增加取码权限时，需要重新同意授权。[Twitch scopes](https://dev.twitch.tv/docs/authentication/scopes/)
+3. 程序用 Helix 核对账号和目标频道，获取主播自己的串流密钥，并从接入点列表选择可用 RTMPS 地址。完成后可在本机启用这个推流目标。[Twitch Get Stream Key](https://dev.twitch.tv/docs/api/reference/#get-stream-key) · [Twitch 接入点](https://dev.twitch.tv/docs/video-broadcast/reference/ingest/)
+
+## 哔哩哔哩
+
+使用官方聊天时，配置获批互动应用的凭据和主播身份码。使用 Web 模式时，先核对该模式的接入条件。[聊天协议与准入条件](chat-protocols.md)
+
+要转推音视频，在平台设置点击 **打开哔哩哔哩直播中心**，使用有第三方推流权限的主播账号取得本场地址和推流码。平台给出一条带签名的完整 RTMP(S) 地址时，可一次粘贴到「平台推流地址」。平台分栏显示时，请分别粘贴地址和推流码，保留签名参数。[官方开播指南](https://live.bilibili.com/blackboard/era/u4EPvXpDYUMv7hYJ.html)
+
+哔哩哔哩的官方「一键开播」用于经过专项审核的合作应用。普通账号完成 OAuth 后，获批应用还须为每场直播申请授权链接，让主播二次确认。平台随后把一次性 `live_token` 发送到登记的厂商服务器，本机的回环监听器无法接收这项服务器通知。厂商使用该令牌调用 `startLive` 才会开播并取得 `push_url`。`live_key` 标识本次场次，供结束直播等操作使用。当前发行版由主播从直播中心复制推流设置。[一键开播准入](https://openhome.bilibili.com/doc/4/2e018d85-a96e-9deb-dcd6-478fb06cb5b2) · [每场授权](https://openhome.bilibili.com/doc/4/5827c4a4-aab6-235e-624b-a47248d712e3) · [厂商回调](https://openhome.bilibili.com/doc/4/68757db2-f8bf-eab2-0b09-4bafe1d65264) · [开始直播](https://openhome.bilibili.com/doc/4/cafd6cf4-be34-d2c6-4d43-ca309b7ad346)

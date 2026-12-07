@@ -1,0 +1,264 @@
+namespace RoomSetup {
+  type Room = { platform: Platform; room: string; url: string };
+  type ConnectResult = Room & {
+    next: "configure" | "authorize" | "connecting";
+    detail?: string;
+  };
+  export type Progress = {
+    stage: "authorizing" | "fetching" | "connecting" | "done" | "error";
+    ingestSaved: boolean;
+    detail?: string;
+  };
+  let editGeneration = 0;
+  let previewTimer: number | undefined;
+  let waiting: Room | undefined;
+  let tracked: { room: Room; setup: boolean } | undefined;
+  let selectingBroadcast: Platform | undefined;
+  let busy = false;
+  const linkField = () => el<HTMLInputElement>("room-link");
+  const submit = () => el<HTMLButtonElement>("room-connect");
+  const description = (room: Room, status: string) =>
+    I18n.f("{0} · 房间 {1} · {2}", names[room.platform], room.room, status);
+  function show(text: string) {
+    if (el("room-result").textContent !== text)
+      el("room-result").textContent = text;
+  }
+  function stageText(step: Progress) {
+    const labels = {
+      authorizing: "请在系统浏览器中完成平台授权。",
+      fetching: "正在读取推流地址和密钥…",
+      connecting: "正在连接聊天…",
+      done: "授权操作已完成。",
+      error: "平台设置未完成。",
+    };
+    return [
+      I18n.t(labels[step.stage]),
+      step.ingestSaved ? I18n.t("推流地址和密钥已保存") : "",
+      step.detail ? I18n.t(step.detail) : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  function setBusy(working: boolean) {
+    busy = working;
+    linkField().readOnly = working;
+    submit().disabled = working || !linkField().value.trim();
+  }
+  export function mount() {
+    const field = linkField();
+    field.placeholder = I18n.t("YouTube、Twitch 或哔哩哔哩直播链接");
+    field.addEventListener("input", () => {
+      window.clearTimeout(previewTimer);
+      const generation = ++editGeneration;
+      waiting = undefined;
+      tracked = undefined;
+      field.removeAttribute("aria-invalid");
+      show("");
+      const link = field.value.trim();
+      submit().disabled = !link || busy;
+      if (!link) return;
+      previewTimer = window.setTimeout(async () => {
+        try {
+          const room = await http<Room>("/api/rooms/resolve", "POST", { link });
+          if (generation === editGeneration)
+            show(description(room, I18n.t("已识别")));
+        } catch (err) {
+          if (generation !== editGeneration) return;
+          field.setAttribute("aria-invalid", "true");
+          show(
+            err instanceof Error ? err.message : I18n.t("无法识别直播间链接"),
+          );
+        }
+      }, 300);
+    });
+    el("room-connect-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const link = field.value.trim();
+      if (!link || busy) return;
+      window.clearTimeout(previewTimer);
+      ++editGeneration;
+      waiting = undefined;
+      tracked = undefined;
+      field.removeAttribute("aria-invalid");
+      setBusy(true);
+      show(I18n.t("正在连接聊天…"));
+      try {
+        await connect(link);
+      } catch (err) {
+        show(
+          err instanceof Error
+            ? err.message
+            : I18n.t("操作失败，请检查连接后重试。"),
+        );
+      } finally {
+        setBusy(false);
+      }
+    });
+  }
+  async function connect(link: string) {
+    const room = await http<ConnectResult>("/api/rooms/connect", "POST", {
+      link,
+      sessionOnly,
+    });
+    linkField().value = room.url;
+    if (room.next === "configure") {
+      await refresh();
+      if (cfg.targets.find((t) => t.id === room.platform)?.room !== room.room)
+        throw new Error(I18n.t("直播间已更改，请重新打开平台设置。"));
+      waiting = room;
+      const guide = room.detail
+        ? I18n.t(room.detail)
+        : I18n.t("请补充平台设置后继续连接。");
+      show(description(room, guide));
+      openSettings(room.platform);
+      const body = el("settings-body");
+      const [media, chat] = body.querySelectorAll("fieldset");
+      body.insertBefore(chat, media);
+      body.prepend(node("p", "help room-guide", description(room, guide)));
+      const first =
+        room.platform === "bilibili"
+          ? input(
+              el<HTMLSelectElement>("protocol-mode").value === "web"
+                ? "directReadApproved"
+                : "appID",
+            )
+          : input("clientID");
+      if (first && (!first.value || first.type === "checkbox"))
+        first.focus({ preventScroll: true });
+      dialog.scrollTop = 0;
+      return false;
+    }
+    waiting = undefined;
+    if (room.next === "authorize") {
+      await begin(room.platform, room.room, false, true);
+    }
+    tracked = { room, setup: room.next === "authorize" };
+    show(description(room, I18n.t("正在连接聊天…")));
+    await refresh();
+    return true;
+  }
+  export function continuing(platform: Platform) {
+    return (
+      waiting?.platform === platform &&
+      input("room")?.value.trim() === waiting.room
+    );
+  }
+  export function closed() {
+    selectingBroadcast = undefined;
+    if (waiting) show(description(waiting, I18n.t("已取消连接")));
+    waiting = undefined;
+  }
+  export async function saved(): Promise<boolean> {
+    if (editing === "obs" || !continuing(editing) || !waiting) return true;
+    return connect(waiting.url);
+  }
+  async function begin(
+    platform: Platform,
+    room: string,
+    ingest: boolean,
+    connect: boolean,
+  ) {
+    await http("/api/platform/setup", "POST", {
+      platform,
+      room,
+      ingest,
+      connect,
+      sessionOnly,
+    });
+  }
+  export async function authorize(platform: Platform, ingest: boolean) {
+    const pending = continuing(platform) ? waiting : undefined;
+    const expectedRoom = pending?.room ?? input("room").value.trim();
+    if (ingest) {
+      const target = cfg.targets.find((t) => t.id === platform);
+      if (
+        (target?.has?.ingestURL ||
+          target?.has?.streamKey ||
+          statusData.setups?.[platform]?.ingestSaved) &&
+        !confirm(
+          I18n.t("使用该平台为本频道返回的推流地址和密钥替换已保存的凭据？"),
+        )
+      )
+        return;
+      input("ingestAccess").checked = true;
+    }
+    await saveSettings();
+    if (!ingest && !pending) {
+      await http(`/api/auth/${platform}/begin`, "POST", { sessionOnly });
+      el("auth-info").textContent = I18n.t("请在系统浏览器中完成平台授权。");
+      return;
+    }
+    selectingBroadcast = ingest && !expectedRoom ? platform : undefined;
+    try {
+      await begin(platform, expectedRoom, ingest, !!pending);
+    } catch (err) {
+      selectingBroadcast = undefined;
+      throw err;
+    }
+    if (pending) {
+      tracked = { room: pending, setup: true };
+      waiting = undefined;
+    }
+    await refresh();
+  }
+  export function update(s: Status) {
+    const intended = waiting ?? tracked?.room;
+    if (
+      intended &&
+      (s.rooms?.[intended.platform] ??
+        cfg.targets.find((t) => t.id === intended.platform)?.room) !==
+        intended.room
+    ) {
+      waiting = undefined;
+      tracked = undefined;
+      show(I18n.t("直播间已更改，请重新打开平台设置。"));
+      if (dialog.open) el("save-settings").textContent = I18n.t("保存设置");
+    }
+    for (const p of platforms) {
+      const marker = el(p + "-setup");
+      const step = s.setups?.[p];
+      if (marker) {
+        const text = step && step.stage !== "done" ? stageText(step) : "";
+        if (marker.textContent !== text) marker.textContent = text;
+      }
+    }
+    if (dialog.open && editing !== "obs") {
+      const step = s.setups?.[editing];
+      const chosen = s.rooms?.[editing];
+      if (
+        editing === selectingBroadcast &&
+        step?.ingestSaved &&
+        chosen &&
+        !openedRoom &&
+        !input("room").value
+      ) {
+        openedRoom = chosen;
+        input("room").value = chosen;
+        input("room").dispatchEvent(new Event("input"));
+        selectingBroadcast = undefined;
+      }
+      const out = el("setup-progress");
+      if (out) {
+        const status = step ? stageText(step) : "";
+        if (out.textContent !== status) out.textContent = status;
+      }
+      if (step?.ingestSaved) {
+        for (const key of ["ingestURL", "streamKey"]) {
+          const box = input(key);
+          if (box) box.placeholder = I18n.t("已保存 · 留空保留原值");
+        }
+      }
+    }
+    if (!tracked || !linkField()) return;
+    const p = tracked.room.platform;
+    const step = tracked.setup ? s.setups?.[p] : undefined;
+    const chat = s.chats?.[p];
+    const message =
+      step && step.stage !== "done"
+        ? stageText(step)
+        : [labelState(chat?.state || "CONNECTING"), I18n.t(chat?.detail || "")]
+            .filter(Boolean)
+            .join(" · ");
+    show(description(tracked.room, message));
+  }
+}

@@ -31,6 +31,7 @@ var staticFiles = map[string]string{
 	"/views.js":         "assets/views.js",
 	"/views.css":        "assets/views.css",
 	"/controls.js":      "assets/controls.js",
+	"/rooms.js":         "assets/rooms.js",
 	"/destinations.js":  "assets/destinations.js",
 	"/destinations.css": "assets/destinations.css",
 	"/emotes.js":        "assets/emotes.js",
@@ -112,11 +113,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
-	if r.Host != s.host {
+	p := r.URL.EscapedPath()
+	_, port, _ := net.SplitHostPort(s.host)
+	// Twitch permits HTTP callbacks on the literal localhost name. Only its
+	// state-protected callback accepts that alias; console APIs keep their
+	// original Host, Origin, session and CSRF checks.
+	localCallback := r.Method == "GET" && p == "/oauth/twitch" && r.Host == net.JoinHostPort("localhost", port)
+	if r.Host != s.host && !localCallback {
 		fail(w, 403, "仅接受本机控制台请求")
 		return
 	}
-	p := r.URL.EscapedPath()
 	if r.Method == "GET" && (p == "/oauth/twitch" || p == "/oauth/youtube") {
 		q := r.URL.Query()
 		c := chat.Callback{Code: q.Get("code"), State: q.Get("state")}
@@ -183,6 +189,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			jsonOut(w, 200, s.status())
 		case "/api/config":
 			jsonOut(w, 200, s.app.Form())
+		case "/api/destinations":
+			jsonOut(w, 200, s.app.Destinations())
 		case "/api/events":
 			s.events(w, r)
 		case "/api/overlay":

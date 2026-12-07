@@ -17,6 +17,7 @@
     <script src="/views.js" defer></script>
     <script src="/destinations.js" defer></script>
     <script src="/controls.js" defer></script>
+    <script src="/rooms.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
   <body>
@@ -87,6 +88,25 @@
           </div>
           <div class="chat-tools"></div>
         </div>
+        <form class="room-connect" id="room-connect-form" novalidate>
+          <label for="room-link">粘贴直播间链接</label>
+          <div class="room-link-row">
+            <input
+              id="room-link"
+              name="link"
+              type="text"
+              inputmode="url"
+              autocomplete="off"
+              spellcheck="false"
+              maxlength="4096"
+              aria-describedby="room-result"
+            />
+            <button class="save" type="submit" id="room-connect" disabled>
+              连接聊天
+            </button>
+          </div>
+          <p id="room-result" class="help" role="status"></p>
+        </form>
         <div class="lanes" id="chat-lanes"></div>
       </section>
       <footer>
