@@ -33,6 +33,20 @@ go test -count=1 -v -tags obscheck ./scripts/obscheck
 
 Windows 上已用 OBS Studio 33.0.3 在一次绑定中连续开停两场。OBS Dock 依次收到了包含实时码率和停播待命状态的 SSE，实测约 546 和 537 kb/s，节目预览通过 160 × 90 深蓝像素校验。测试覆盖重新绑定、解除绑定、已有手动待命、显式停止联动及应用退出的 10 秒上限。控制客户端、推流和控制台均通过 IPv4 回环。OBS 自带的 WebSocket 服务器使用其原生 IPv4 通配监听，测试为其生成临时端口和随机口令，沿用现有防火墙策略。
 
+### 实测三路转推与同步
+
+要同时测试三路接收、音画同步和单路掉线恢复，请安装包含 libx264 的 FFmpeg 开发工具。在上面设置 OBS 路径的 PowerShell 窗口运行以下命令。
+
+```powershell
+$env:MULTISTREAM_OBS_FFMPEG = (Get-Command ffmpeg.exe).Source
+$env:MULTISTREAM_OBS_FANOUT = '1m'
+go test -count=1 -v -tags obscheck -run '^TestInstalledStudio$' -timeout 4m ./scripts/obscheck
+```
+
+长时测试可将 `1m` 改为 `4h`，同时把超时改为 `4h15m`。测试生成每秒闪光一次并同步发声的短片，只使用临时场景。三个接收端都在本机，其中两个使用临时 TLS 证书，仅测试进程信任。带 `obscheck` 标签的专用拨号器在待命前将三个测试地址固定到本机随机端口，拒绝未登记的地址。正常发布版不含该功能。
+
+测试会在约三分之一时断开一路，检查其他两路是否持续播放、重连是否从关键帧开始、音视频时间戳是否递增。接收端在开始、重连后、每半小时及末段保留六秒样本，按原始时间戳解码，比较中央白块和提示音的出现时间。单个样本至少四对有效信号，每对时间差上限 125 毫秒。这是本项目的本地回归标准，真实平台的转码延迟及播放效果仍需在原生播放器检查。
+
 ## 与其他多路推流插件共存
 
 OBS WebSocket 的 `SetStreamServiceSettings` 操作针对 OBS 当前主直播服务。`obs-multi-rtmp` 另外维护自己的推流目标与 `obs-multi-rtmp.json`。迁移某个目标时可在直播台设置中手动配置该平台，然后停止插件中的相同目标，避免两个发布者同时占用平台串流密钥。读取第三方配置可能涉及明文凭据，不应上传到问题单或公开日志。

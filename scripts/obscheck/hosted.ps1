@@ -76,3 +76,13 @@ foreach ($name in $tests) {
     "- $label $name" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
 }
 if ($result) { throw 'OBS capture test failed. See the test output above.' }
+
+# The x64 smoke step provisions an FFmpeg build with libx264. The Windows
+# client ARM runner intentionally has no external encoder dependency.
+if ($env:RUNNER_ARCH -eq 'X64') {
+    $env:MULTISTREAM_OBS_FFMPEG = (Get-Command ffmpeg.exe -ErrorAction Stop).Source
+    $env:MULTISTREAM_OBS_FANOUT = '1m'
+    go test -tags obscheck -count=1 -v -run '^TestInstalledStudio$' -timeout 4m ./scripts/obscheck
+    if ($LASTEXITCODE) { throw 'OBS three-sink A/V and reconnect test failed.' }
+    '- VERIFIED OBS to three loopback sinks, decoded A/V and one reconnect' | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+}

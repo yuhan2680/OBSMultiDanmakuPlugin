@@ -1,0 +1,169 @@
+//go:build windows && obscheck
+
+package obscheck
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/abema/go-mp4"
+	"github.com/bluenviron/gortmplib/pkg/message"
+)
+
+// Generate deterministic A/V cues. The center flashes for five frames
+// every second while a sine wave plays. The corners stay navy to retain
+// the independent program-preview check. No desktop or device is opened.
+func syncFixture(t *testing.T, dir, ffmpeg string) string {
+	t.Helper()
+	dst := filepath.Join(dir, "pulse.flv")
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, ffmpeg, "-hide_banner", "-nostdin", "-v", "error",
+		"-f", "lavfi", "-i", `color=c=navy:s=320x180:r=30,drawbox=x=120:y=50:w=80:h=80:color=white:t=fill:enable='lt(mod(t,1),0.16)'`,
+		"-f", "lavfi", "-i", `aevalsrc='if(lt(mod(t,1),0.16),0.45*sin(2*PI*880*t),0)':s=44100`,
+		"-t", "15", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "60", "-bf", "2", "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-map_metadata", "-1", dst)
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatal("creating generated fixture", err, string(b))
+	}
+	return dst
+}
+
+// Retain small, independently decodable FLV windows from the sink, never
+// the full soak. Timestamps are taken from the transmitted packets, including
+// the signed H.264 composition offset. Both tracks share one time origin.
+type clip struct {
+	data     bytes.Buffer
+	origin   time.Duration
+	duration time.Duration
+}
+
+const clipSpan = 6 * time.Second
+
+func (c *clip) tag(kind byte, dts time.Duration, header, payload []byte) {
+	n := len(header) + len(payload)
+	stamp := uint32((dts - c.origin) / time.Millisecond)
+	c.data.Write([]byte{kind, byte(n >> 16), byte(n >> 8), byte(n), byte(stamp >> 16), byte(stamp >> 8), byte(stamp), byte(stamp >> 24), 0, 0, 0})
+	c.data.Write(header)
+	c.data.Write(payload)
+	c.data.Write(binary.BigEndian.AppendUint32(nil, uint32(n+11)))
+}
+func newClip(at time.Duration, vc, ac []byte) *clip {
+	c := &clip{origin: at}
+	c.data.Write([]byte{'F', 'L', 'V', 1, 5, 0, 0, 0, 9, 0, 0, 0, 0})
+	c.tag(9, at, []byte{0x17, 0, 0, 0, 0}, vc)
+	c.tag(8, at, []byte{0xaf, 0}, ac)
+	return c
+}
+func (c *clip) append(m message.Message) {
+	if c == nil || c.duration >= clipSpan {
+		return
+	}
+	switch v := m.(type) {
+	case *message.Video:
+		if v.DTS >= c.origin {
+			c.duration = v.DTS - c.origin
+			offset := uint32(v.PTSDelta / time.Millisecond)
+			c.tag(9, v.DTS, []byte{byte(v.FrameType)<<4 | 7, 1, byte(offset >> 16), byte(offset >> 8), byte(offset)}, v.AU)
+		}
+	case *message.Audio:
+		if v.DTS >= c.origin {
+			c.tag(8, v.DTS, []byte{0xaf, 1}, v.AU)
+		}
+	}
+}
+func avcBytes(v *message.Video) []byte {
+	var data bytes.Buffer
+	if v.AVCConfig == nil {
+		return nil
+	}
+	if _, err := mp4.Marshal(&data, v.AVCConfig, mp4.Context{}); err != nil {
+		return nil
+	}
+	return data.Bytes()
+}
+
+func pulseTimes(t *testing.T, ffmpeg, file string, audio bool) []float64 {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	// Decode both tracks independently. Keep original PTS so that the
+	// decoder cannot align their beginnings and accidentally hide A/V drift.
+	stream, filter, key, threshold := "0:v:0", "-vf", "lavfi.signalstats.YAVG", 160.0
+	chain := "crop=40:40:140:70,signalstats,metadata=print:key=" + key + ":file=-"
+	if audio {
+		stream, filter, key, threshold = "0:a:0", "-af", "lavfi.astats.Overall.Peak_level", -42.0
+		chain = "aresample=8000,asetnsamples=n=80:p=0,astats=metadata=1:reset=1,ametadata=print:key=" + key + ":file=-"
+	}
+	cmd := exec.CommandContext(ctx, ffmpeg, "-hide_banner", "-nostdin", "-v", "error", "-xerror", "-copyts", "-i", file, "-map", stream, filter, chain, "-f", "null", "-")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	b, err := cmd.Output()
+	if err != nil {
+		t.Fatal("decoder failed", err, stderr.String())
+	}
+	var starts []float64
+	var at float64
+	on := false
+	for _, raw := range strings.Split(string(b), "\n") {
+		line := strings.TrimSpace(raw)
+		if _, value, ok := strings.Cut(line, "pts_time:"); ok {
+			at, err = strconv.ParseFloat(strings.TrimSpace(value), 64)
+			if err != nil {
+				t.Fatal("missing presentation time", line)
+			}
+		}
+		if value, ok := strings.CutPrefix(line, key+"="); ok {
+			n, err := strconv.ParseFloat(value, 64)
+			if err != nil {
+				t.Fatal("invalid sample", line)
+			}
+			if n > threshold && !on && at > 0.25 && at < 5.75 {
+				starts = append(starts, at)
+			}
+			on = n > threshold
+		}
+	}
+	return starts
+}
+
+func checkPulses(t *testing.T, ffmpeg string, c *clip) (int, time.Duration) {
+	t.Helper()
+	if c == nil || c.duration < clipSpan {
+		t.Fatal("incomplete sample")
+	}
+	path := filepath.Join(t.TempDir(), "sink.flv")
+	if err := os.WriteFile(path, c.data.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	flash := pulseTimes(t, ffmpeg, path, false)
+	sound := pulseTimes(t, ffmpeg, path, true)
+	var pairs int
+	var worst time.Duration
+	for _, at := range flash {
+		if at < 0.5 || at > 5.5 {
+			continue
+		}
+		closest := math.Inf(1)
+		for _, tone := range sound {
+			closest = math.Min(closest, math.Abs(tone-at))
+		}
+		if closest > 0.125 {
+			t.Fatalf("A/V skew %.3fs beyond 125ms: flashes %v, tones %v", closest, flash, sound)
+		}
+		pairs++
+		worst = max(worst, time.Duration(math.Round(closest*1e6))*time.Microsecond)
+	}
+	if pairs < 4 || len(flash) > 7 || len(sound) > 7 {
+		t.Fatalf("unexpected decoded flash/tone counts: %v, %v", flash, sound)
+	}
+	return pairs, worst
+}

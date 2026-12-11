@@ -118,8 +118,6 @@ func TestInstalledStudio(t *testing.T) {
 	if _, err = os.Stat(fixture); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 75*time.Second)
-	defer cancel()
 	settings, err := config.Open(filepath.Join(dir, "ui-settings"), false)
 	if err != nil {
 		t.Fatal(err)
@@ -127,6 +125,14 @@ func TestInstalledStudio(t *testing.T) {
 	controller := app.New(settings, func(string) error { return nil })
 	closeController := sync.OnceFunc(controller.Close)
 	defer closeController()
+	outputs := prepareFanout(t, controller, settings)
+	timeout := 75 * time.Second
+	if outputs != nil {
+		timeout += outputs.duration + 45*time.Second
+		fixture = syncFixture(t, dir, outputs.ffmpeg)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), timeout)
+	defer cancel()
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -289,7 +295,9 @@ func TestInstalledStudio(t *testing.T) {
 	if b < 60*257 || r > 45*257 || g > 45*257 {
 		t.Fatal("OBS preview did not contain the navy fixture")
 	}
+	outputs.monitor(t, ctx, controller)
 	stopStream()
+	outputs.verify(t)
 	second := startStream()
 	stopStream()
 	// The binding owns this idle listener. Rebinding transfers ownership,
