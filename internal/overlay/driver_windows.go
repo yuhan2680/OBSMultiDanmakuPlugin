@@ -53,6 +53,7 @@ type pane struct {
 	lastFrame            time.Time
 	surface              *surface
 	painting             bool
+	order                orderState
 }
 type desktop struct {
 	driver      *winDriver
@@ -64,6 +65,8 @@ type desktop struct {
 	layoutValid bool
 	warning     string
 	hotkey      bool
+	raiseHotkey bool
+	lastOrder   time.Time
 	restore     map[string]Options
 	// Hidden native smoke tests exercise the same window procedure and handles.
 	show bool
@@ -171,7 +174,7 @@ func (w *winDriver) status() Status {
 					}
 				}
 			}
-			s.Windows[id] = WindowState{o, d.hotkey}
+			s.Windows[id] = WindowState{Options: o, HotkeyAvailable: d.hotkey, RaiseAvailable: d.raiseHotkey}
 		}
 		s.Error = d.warning
 	})
@@ -271,8 +274,12 @@ func (d *desktop) remove(id string) {
 	p.surface.close()
 	if len(d.windows) == 0 {
 		if d.hotkey {
-			unregisterHotkey.Call(d.driver.host, 1)
+			unregisterHotkey.Call(d.driver.host, hotkeyEdit)
 			d.hotkey = false
+		}
+		if d.raiseHotkey {
+			unregisterHotkey.Call(d.driver.host, hotkeyRaise)
+			d.raiseHotkey = false
 		}
 		killTimer.Call(d.driver.host, 1)
 		if d.feed != nil {
@@ -429,9 +436,11 @@ func (d *desktop) apply(id string, o Options) error {
 			return errDesktop
 		}
 		if d.show {
-			ok, _, _ := registerHotkey.Call(d.driver.host, 1, 0x4000|2|1, 0x77)
+			ok, _, _ := registerHotkey.Call(d.driver.host, hotkeyEdit, 0x4000|2|1, 0x77) // Ctrl+Alt+F8
 			d.hotkey = ok != 0
-		} // Ctrl+Alt+F8
+			ok, _, _ = registerHotkey.Call(d.driver.host, hotkeyRaise, 0x4000|2|1, 0x78) // Ctrl+Alt+F9
+			d.raiseHotkey = ok != 0
+		}
 	}
 	if d.expired(p) {
 		return errors.New("YouTube 私有分组授权已结束")
@@ -495,6 +504,7 @@ func (d *desktop) restoreGroups() {
 	}
 }
 func (d *desktop) update() {
+	d.ensureOrder(time.Now(), false)
 	if d.feed == nil {
 		return
 	}

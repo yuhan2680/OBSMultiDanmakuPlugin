@@ -12,7 +12,15 @@ AcFun、NicoNico、SHOWROOM、Kick、斗鱼和通过浏览器扩展接入的公�
 - 高级样式支持列表与飞屏。列表可调整对齐、淡出时间和保留上限（最多 1500 条）；飞屏按照实测文字宽度分配轨道，使用速度、行数与显示区域设置。轨道拥堵时间超过两秒时跳过该条动画，仍可在列表中查看。编辑模式向上滚动即可阅读历史。
 - 移动和调整后的大小按显示器和逻辑像素保存在用户设置目录下的 `overlay-geometry.json`。显示器断开后，再次打开窗口会选用可用显示器，并将窗口放回工作区内。该文件只包含设备名和窗口几何参数。
 - Windows 通知分辨率或桌面合成状态发生变化时，直播台会重新请求普通置顶，并再次检查私有窗口的排除采集状态。分辨率变化后，部分超出屏幕的窗口也会移回临近显示器的工作区。恢复时保持当前应用的焦点。[显示模式变化通知](https://learn.microsoft.com/en-us/windows/win32/gdi/wm-displaychange) · [Windows 窗口位置与层级](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos)
-- 便携版使用 Win32 TopMost，适合窗口化和无边框全屏游戏。其他置顶窗口仍可能遮住弹幕。直播台不会显示到 UAC 安全桌面。独占全屏实测中悬浮窗不可见，建议改用无边框全屏并在所用游戏中验证。[Windows 窗口层级](https://learn.microsoft.com/en-us/windows/win32/winmsg/window-features)
+## 窗口层级和全屏游戏
+
+推荐先使用窗口化或无边框全屏。点击穿透时，直播台会定期检查有无普通置顶窗口新近遮住弹幕。如果有，就用 `SetWindowPos` 将自己的窗口恢复到普通置顶层前方，不激活窗口，不改动其他程序。编辑状态下暂停自动恢复。按 **Ctrl+Alt+F9** 可随时手动恢复所有已打开的悬浮窗。快捷键已被占用时，可重新应用悬浮窗设置。最后一个悬浮窗关闭后，程序会释放两组快捷键。
+
+- 自动检查只涉及本桌面的窗口层级、样式、可见状态和矩形。它忽略同一进程的其他弹幕窗、隐藏窗口、工具窗、点击穿透窗和不激活的提示窗，不读取其他程序的标题、内容或按键。检测约每 300 毫秒一次，同一窗口持续遮挡时只处理一次。系统明确不允许调整层级时，不会不断争抢焦点。
+- `HWND_TOPMOST` 保证普通非置顶窗位于后面。其他置顶窗仍可重新排到前面。独占全屏可能绕过桌面合成，单靠窗口顺序无法保证可见。遇到这种情况，请切成无边框全屏，或在悬浮窗设置中选择第二台显示器。[Win32 窗口层级](https://learn.microsoft.com/en-us/windows/win32/winmsg/window-features) · [DXGI 显示模型](https://learn.microsoft.com/en-us/windows/win32/direct3ddxgi/for-best-performance--use-dxgi-flip-model)
+- 应用以普通用户身份运行。微软将 `uiAccess="true"` 限定在符合条件的辅助技术场景，并要求可信签名及受保护的安装位置。直播弹幕没有该辅助技术用途，便携版和 MSIX 均不声明该权限，不调用未公开的 `CreateWindowInBand` 或使用 `ZBID_UIACCESS`。自签测试包用于[安装包验证](windows-package.md)，不提供跨窗口带能力。程序不修改 UAC、安全桌面或系统信任策略。[Microsoft 辅助技术安全模型](https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-securityoverview)
+
+实机回归会在独立桌面创建普通窗口和与弹幕重叠的置顶窗口，验证两种恢复操作均保留原活动窗口、点击穿透和排除采集标记。托管虚拟机还会让合成 D3D11 游戏主动请求置顶，并分别使用传统和 Flip Discard 交换链检查无边框与独占全屏。测试需同时满足前台、全屏范围、交换链状态和 OBS 画面正对照，才会判定弹幕是否可见。
 
 ## 录制与隐私
 
@@ -60,7 +68,7 @@ Windows Server x64 的游戏输入持续读到 14,400 个蓝色像素。独立�
 原生绘制通过 GDI 生成预乘透明度位图，再由 Windows 合成到单个窗口。窗口显示之前会读回排除采集标志。测试覆盖 PrintWindow 排除对照、透明像素、文字像素、双轨飞屏、分组布局恢复与点击穿透。不同 OBS 采集后端、独占全屏及不同 DPI 的物理多屏仍需现场验收。[Windows 分层窗口合成 API](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-updatelayeredwindow)
 
 ```powershell
-go test -race -count=1 -run 'TestHiddenDisplayChangeRestoresTopmost|TestDisplayChangeWorkArea|TestIndependentSourceHistories|TestHiddenYouTubeGrantRevocation' ./internal/overlay
+go test -race -count=1 -run 'TestIsolatedTopmostRecovery|TestOrderRateLimit|TestHiddenDisplayChangeRestoresTopmost|TestDisplayChangeWorkArea|TestIndependentSourceHistories|TestHiddenYouTubeGrantRevocation' ./internal/overlay
 go test -v -count=1 -run TestIsolatedCapturePixels ./internal/overlay
 $env:MULTISTREAM_TEST_OBS = 'C:\Program Files\obs-studio\bin\64bit\obs64.exe'
 go test -tags obscheck -v -count=1 -run TestStudioWindowCapture -timeout 3m ./scripts/obscheck

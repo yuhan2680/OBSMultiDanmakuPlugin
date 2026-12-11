@@ -1,5 +1,7 @@
 "use strict";
 const englishCatalog = {
+    "点击穿透时自动恢复置顶。按 Ctrl+Alt+F9 可手动恢复，独占全屏建议改为无边框。": "Click-through overlays restore their position automatically. Press Ctrl+Alt+F9 to bring them forward. Use borderless mode for games.",
+    "置顶快捷键不可用。点击穿透时会自动恢复置顶，也可重新应用设置。": "The raise shortcut is unavailable. Click-through overlays recover automatically. You can also apply settings again.",
     "聊天已连接，部分互动事件未获订阅": "Chat connected. Some activity subscriptions were unavailable.",
     "请核对合作服务器和配对密钥：operator action required": "Check your partner server URL and pairing key.",
     "请核对合作服务器配对、房间授权和现有连接：operator action required": "Check the server pairing, room access and any other active connection.",

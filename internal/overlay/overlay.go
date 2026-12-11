@@ -52,6 +52,7 @@ func (o *Options) validate() error {
 type WindowState struct {
 	Options
 	HotkeyAvailable bool `json:"hotkeyAvailable"`
+	RaiseAvailable  bool `json:"raiseAvailable"`
 }
 
 type Monitor struct {

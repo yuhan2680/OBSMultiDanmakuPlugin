@@ -53,7 +53,7 @@ func TestHiddenDesktopWindow(t *testing.T) {
 		}
 	}
 	inspect(wsExTransparent)
-	if manager.Status().Windows["twitch"].HotkeyAvailable {
+	if state := manager.Status().Windows["twitch"]; state.HotkeyAvailable || state.RaiseAvailable {
 		t.Fatal("hidden fixture unexpectedly registered a system hotkey")
 	}
 	options.Editable = true

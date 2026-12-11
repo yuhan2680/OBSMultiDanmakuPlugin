@@ -157,7 +157,7 @@ func seedGame(t *testing.T, dir, renderer, monitor, password string, port int) {
 	}
 }
 
-func runHostedGame(t *testing.T, obsExe string) {
+func runHostedGame(t *testing.T, obsExe string, flip bool) {
 	t.Helper()
 	renderer := os.Getenv("MULTISTREAM_GAME_EXE")
 	expected := filepath.Join(os.Getenv("RUNNER_TEMP"), "SyntheticD3D", "Release", "SyntheticD3D.exe")
@@ -171,6 +171,13 @@ func runHostedGame(t *testing.T, obsExe string) {
 	desktop := activateHostedFixture(t, name)
 	background := solidFixture(t, name+"Background", name, 0x434343, false)
 	title := name + "Game"
+	prefix := ""
+	var swapFlag uintptr
+	if flip {
+		prefix = "Flip"
+		title = "SyntheticFlip" + name
+		swapFlag = 32
+	}
 	gameProcess := startFixtureProcess(t, name, renderer, title)
 	gameWindow := windowByProcess(t, name, gameProcess, title)
 	settingsDir := t.TempDir()
@@ -329,14 +336,16 @@ func runHostedGame(t *testing.T, obsExe string) {
 		name    string
 		request uintptr
 		flags   uintptr
-	}{{"Borderless", 1, 11}, {"Exclusive", 2, 15}} {
-		t.Run(variant.name, func(t *testing.T) {
+	}{{"Borderless", 1, 11}, {"TopmostBorderless", 4, 27}, {"Exclusive", 2, 15}} {
+		t.Run(prefix+variant.name, func(t *testing.T) {
 			// The overlay is already visible. From here through sampling only
 			// the game's own window is allowed to request a mode/focus change.
 			t.Cleanup(func() { mode(0) })
 			if mode(variant.request) == 0 {
 				t.Skip("the synthetic rendering application could not enter this display mode")
 			}
+			// Give DWM time to settle and the overlay one bounded recovery cycle.
+			time.Sleep(1400 * time.Millisecond)
 			var current counts
 			var flags uintptr
 			fullArea := (int(desktop.width) / scale) * (int(desktop.height) / scale)
@@ -344,7 +353,7 @@ func runHostedGame(t *testing.T, obsExe string) {
 			for until := time.Now().Add(7 * time.Second); time.Now().Before(until); {
 				flags = mode(3)
 				current, _ = read()
-				if flags == variant.flags && current.screenBlue >= fullArea*65/100 {
+				if flags == (variant.flags|swapFlag) && current.screenBlue >= fullArea*65/100 {
 					samples++
 					if current.screenGreen > 100 {
 						withOverlay++
@@ -357,7 +366,7 @@ func runHostedGame(t *testing.T, obsExe string) {
 				}
 				time.Sleep(175 * time.Millisecond)
 			}
-			t.Logf("foreground=%t bounds_cover_monitor=%t DXGI_exclusive=%t blue=%d of %d green_overlay=%d qualifying_frames=%d overlay_frames=%d", flags&1 != 0, flags&2 != 0, flags&4 != 0, current.screenBlue, fullArea, current.screenGreen, samples, withOverlay)
+			t.Logf("foreground=%t bounds_cover_monitor=%t DXGI_exclusive=%t competing_topmost=%t flip_discard=%t blue=%d of %d green_overlay=%d qualifying_frames=%d overlay_frames=%d", flags&1 != 0, flags&2 != 0, flags&4 != 0, flags&16 != 0, flags&32 != 0, current.screenBlue, fullArea, current.screenGreen, samples, withOverlay)
 			if samples < 3 {
 				t.Skip("no positive control for the requested focused full-screen mode")
 			}

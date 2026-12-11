@@ -38,7 +38,10 @@ func TestHostedStudioCapture(t *testing.T) {
 		runCapture(t, exe, captureBackend{"WGCWindowDefault", 2, false}, hostedWindowOnly)
 	})
 	t.Run("D3DGame", func(t *testing.T) {
-		runHostedGame(t, exe)
+		runHostedGame(t, exe, false)
+	})
+	t.Run("D3DFlip", func(t *testing.T) {
+		runHostedGame(t, exe, true)
 	})
 }
 

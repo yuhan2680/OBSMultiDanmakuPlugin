@@ -1,6 +1,8 @@
 "use strict";
 // Traditional Chinese interface strings. Placeholders are filled with original values.
 const traditionalCatalog = {
+    "点击穿透时自动恢复置顶。按 Ctrl+Alt+F9 可手动恢复，独占全屏建议改为无边框。": "點選穿透時自動恢復置頂。按 Ctrl+Alt+F9 可手動恢復，獨佔全螢幕建議改為無邊框。",
+    "置顶快捷键不可用。点击穿透时会自动恢复置顶，也可重新应用设置。": "置頂快捷鍵無法使用。點選穿透時會自動恢復置頂，也可重新套用設定。",
     "聊天已连接，部分互动事件未获订阅": "聊天已連線，部分互動事件未獲訂閱。",
     "请核对合作服务器和配对密钥：operator action required": "請核對合作伺服器與配對金鑰。",
     "请核对合作服务器配对、房间授权和现有连接：operator action required": "請核對合作伺服器配對、房間授權與現有連線。",

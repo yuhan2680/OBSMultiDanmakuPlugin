@@ -8,6 +8,7 @@ namespace OperatorControls {
     opacity: number;
     fontSize: number;
     hotkeyAvailable?: boolean;
+    raiseAvailable?: boolean;
     style?: ReturnType<typeof ChatViews.overlayStyle>;
   };
   type OverlayState = {
@@ -442,6 +443,18 @@ namespace OperatorControls {
         field(I18n.t("窗口不透明度（20–100%）"), opacity),
         field(I18n.t("字号（10–40）"), font),
       );
+      if (old.open)
+        selected.append(
+          node(
+            "p",
+            "help",
+            I18n.t(
+              old.raiseAvailable
+                ? "点击穿透时自动恢复置顶。按 Ctrl+Alt+F9 可手动恢复，独占全屏建议改为无边框。"
+                : "置顶快捷键不可用。点击穿透时会自动恢复置顶，也可重新应用设置。",
+            ),
+          ),
+        );
       if (old.open && old.hotkeyAvailable === false)
         selected.append(
           node(

@@ -2,6 +2,7 @@ package overlay
 
 import (
 	"fmt"
+	"time"
 	"unsafe"
 )
 
@@ -29,7 +30,12 @@ func wndProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 				t.d.update()
 				return 0 // WM_TIMER
 			case 0x312:
-				t.d.toggle()
+				switch wParam {
+				case hotkeyEdit:
+					t.d.toggle()
+				case hotkeyRaise:
+					t.d.ensureOrder(time.Now(), true)
+				}
 				return 0 // WM_HOTKEY
 			}
 		} else {
@@ -92,7 +98,7 @@ func wndProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 	return r
 }
 
-// Repair the ordinary TopMost state only on display transitions. Keep the
+// Repair ordinary TopMost after display or window order changes. Keep the
 // foreground application active and never show an otherwise hidden window.
 func (d *desktop) restorePresentation(p *pane, displayChanged bool) {
 	if d.expired(p) {
