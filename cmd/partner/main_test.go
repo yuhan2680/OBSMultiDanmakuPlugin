@@ -47,6 +47,31 @@ func TestSelectServices(t *testing.T) {
 	if !has(both, "/kick/connect") || !has(both, "/bili/events") {
 		t.Fatal("expected both services")
 	}
+	vars["DOUYIN_WEB_ROOM"] = "123456"
+	vars["DOUYIN_ROOM_ID"] = "1234567890123456789"
+	vars["DOUYIN_PUSH_SECRET"] = "callback"
+	vars["DOUYIN_PAIR_KEY"] = partner.Key()
+	makeService(false)
+	vars["DOUYIN_APPROVED"] = "true"
+	dy := makeService(true)
+	if !has(dy, "/douyin/events") || has(dy, "/kuaishou/connect") {
+		t.Fatal("unexpected interactive routing")
+	}
+	vars["KUAISHOU_APPROVED"] = "true"
+	vars["KUAISHOU_WEB_ROOM"] = "channel"
+	vars["KUAISHOU_ROOM_CODE"] = "bound"
+	vars["KUAISHOU_AUTHOR_OPEN_ID"] = "approved"
+	vars["KUAISHOU_APP_ID"] = "app"
+	vars["KUAISHOU_APP_SECRET"] = "callback2"
+	vars["KUAISHOU_PAIR_KEY"] = vars["DOUYIN_PAIR_KEY"]
+	makeService(false)
+	vars["KUAISHOU_PAIR_KEY"] = partner.Key()
+	all := makeService(true)
+	for _, path := range []string{"/kuaishou/connect", "/douyin/poll", "/kick/events", "/bili/begin"} {
+		if !has(all, path) {
+			t.Error("missing isolated route", path)
+		}
+	}
 	delete(vars, "KICK_CHANNEL")
 	delete(vars, "KICK_CLIENT_ID")
 	delete(vars, "KICK_CLIENT_SECRET")

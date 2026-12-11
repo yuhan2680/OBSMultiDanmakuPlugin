@@ -41,7 +41,8 @@ Windows 双击运行，浏览器会自动打开控制台。macOS 和 Linux 请�
 | Kick | 直接粘贴频道链接，也可选用自己部署的[官方事件接收服务](docs/kick-partner.md)。 |
 | AcFun、NicoNico、SHOWROOM、斗鱼 | 直接粘贴公开直播间链接。斗鱼请用数字房间号。[支持的链接和事件](docs/rooms.md) |
 | TwitCasting | 可选浏览器扩展，或用自己的应用接入[官方只读 API](docs/rooms.md#选择接收方式)。 |
-| ShowLive.tw、抖音、虎牙、快手、TikTok | 安装[可选浏览器扩展](extras/browser-chat/README.md)，在已获许可的公开页面选择评论区，接收新增文字。 |
+| 抖音、快手 | 可选浏览器扩展。已有获批直播玩法的开发者还可接收[本场互动和匹配的指令](docs/interactive.md)。 |
+| ShowLive.tw、虎牙、TikTok | 安装[可选浏览器扩展](extras/browser-chat/README.md)，在已获许可的公开页面选择评论区，接收新增文字。 |
 
 网页只读连接可能因站点改版、地区或登录限制而中断。请在平台许可范围内使用。浏览器扩展需要保留控制台和直播页，勿选择私聊或付费区域。
 

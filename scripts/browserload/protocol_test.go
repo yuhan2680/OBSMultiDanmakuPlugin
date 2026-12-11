@@ -61,6 +61,20 @@ func TestBrowserProtocolChoice(t *testing.T) {
   kick().querySelector(".source-method-body > button").click();
   await wait(()=>statusData.extraReady?.kick);
   if(statusData.chats.kick.state!=="DISCONNECTED"||JSON.stringify(await http("/api/profiles/export")).includes("partner.example.org"))throw Error("unexpected automatic connection or exported partner");
+  for(const [id,link] of [["douyin","https://live.douyin.com/123456"],["kuaishou","https://live.kuaishou.com/u/channel"]]){
+   field.value=link;
+   field.dispatchEvent(new Event("input"));
+   await wait(()=>document.querySelector("#room-protocol-mode")?.value==="browser");
+   const p=document.querySelector("#room-protocol-mode");
+   p.value="official";
+   p.dispatchEvent(new Event("change"));
+   if(!document.querySelector("#room-protocol .help").textContent.includes("指令"))throw Error("missing gameplay scope: "+id);
+   document.querySelector("#room-connect").click();
+   const method=()=>document.querySelector("#extra-"+id+" .source-method");
+   await wait(()=>method()?.open&&statusData.extraModes?.[id]==="official");
+   const guide=method().querySelector('a[href$="/docs/interactive.md"]');
+   if(statusData.chats[id].state!=="ACTION_REQUIRED"||!guide||guide.parentElement.hidden||method().querySelector("input").placeholder!=="https://example.org")throw Error("missing permission notice: "+id);
+  }
   await report("ok");
  }catch(e){await report(String(e.stack||e))}
 })()`)

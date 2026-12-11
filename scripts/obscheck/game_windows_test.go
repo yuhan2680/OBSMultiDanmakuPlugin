@@ -20,7 +20,7 @@ import (
 )
 
 // This child runs the real overlay manager on the parent's isolated desktop.
-// Only the three fixed states written in its disposable directory are accepted.
+// The fixed file markers are exchanged only in its disposable directory.
 func TestHostedOverlayFixture(t *testing.T) {
 	dir := os.Getenv("MULTISTREAM_GRAPHICS_DIR")
 	if dir == "" || os.Getenv("MULTISTREAM_HOSTED_CAPTURE") != "1" || os.Getenv("GITHUB_ACTIONS") != "true" || os.Getenv("RUNNER_ENVIRONMENT") != "github-hosted" {
@@ -29,8 +29,16 @@ func TestHostedOverlayFixture(t *testing.T) {
 	buffer := chat.NewBuffer()
 	manager := overlay.New(buffer, dir)
 	defer manager.Close()
-	buffer.Publish(chat.Event{Platform: "twitch", RoomID: "synthetic", Kind: "chat", AuthorName: "Fixture", Text: "Synthetic chat", ReceivedAt: time.Now()})
-	style := overlay.Style{Font: "Segoe UI", Size: 16, Weight: 400, Line: 1.2, Text: "#ffffff", Author: "#ffffff", Time: "#ffffff", Youtube: "#ffffff", Bilibili: "#ffffff", Twitch: "#ffffff", Opacity: 100, BackgroundAlpha: 100, Border: "none", Align: "left", Limit: 100, Mode: "list", Speed: 100, Rows: 2, Area: 100}
+	sample := func(on bool) {
+		buffer.Clear("twitch")
+		author := ""
+		if on {
+			author = strings.Repeat("█", 9)
+		}
+		buffer.Publish(chat.Event{Platform: "twitch", RoomID: "synthetic", Kind: "text", AuthorName: author, Text: "Synthetic chat", ReceivedAt: time.Now()})
+	}
+	sample(false)
+	style := overlay.Style{Font: "Segoe UI", Size: 16, Weight: 400, Line: 1.2, Text: "#ffffff", Author: "#dd33cd", Time: "#ffffff", Youtube: "#ffffff", Bilibili: "#ffffff", Twitch: "#ffffff", Opacity: 100, BackgroundAlpha: 100, Border: "none", Align: "left", Limit: 100, Mode: "list", Speed: 100, Rows: 2, Area: 100}
 	for _, state := range []string{"public-red", "private-green", "public-green"} {
 		waitForFile(t, filepath.Join(dir, state), 2*time.Minute)
 		style.Background = "#29c753"
@@ -46,7 +54,31 @@ func TestHostedOverlayFixture(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	waitForFile(t, filepath.Join(dir, "stop"), 2*time.Minute)
+	// Change only the chat buffer, never SetWindowPos or manager.Set. This
+	// distinguishes live updates from the desktop's last pre-game frame.
+	done := map[string]bool{}
+	for until := time.Now().Add(2 * time.Minute); time.Now().Before(until); {
+		if _, err := os.Stat(filepath.Join(dir, "stop")); err == nil {
+			return
+		}
+		for _, variant := range []string{"Borderless", "TopmostBorderless", "Exclusive"} {
+			for _, action := range []string{"pulse", "clear"} {
+				name := action + "-" + variant
+				if done[name] {
+					continue
+				}
+				if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
+					sample(action == "pulse")
+					done[name] = true
+					if err := os.WriteFile(filepath.Join(dir, name+"-ready"), []byte("ready"), 0600); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+	t.Fatal("fixture control timeout")
 }
 
 func waitForFile(t *testing.T, path string, timeout time.Duration) {
@@ -259,7 +291,7 @@ func runHostedGame(t *testing.T, obsExe string, flip bool) {
 	if err != nil || len(inputs.Inputs) != 2 || got["Game"] != "game_capture" || got["Screen"] != "monitor_capture" {
 		t.Fatal("unexpected inputs on isolated game desktop")
 	}
-	type counts struct{ gameBlue, gameGreen, screenBlue, screenRed, screenGreen, screenGray int }
+	type counts struct{ gameBlue, gameGreen, screenBlue, screenRed, screenGreen, screenGray, screenAmber, screenMarker int }
 	// Read the two independent source inputs. A screenshot of the program
 	// scene can put the game above the monitor and hide the public overlay.
 	scale := max(2, (int(desktop.width)+959)/960)
@@ -274,6 +306,7 @@ func runHostedGame(t *testing.T, obsExe string, flip bool) {
 		if err2 == nil {
 			c.screenBlue, c.screenRed = colorCount(screen, 33, 79, 192), colorCount(screen, 203, 69, 46)
 			c.screenGreen, c.screenGray = colorCount(screen, 41, 199, 83), colorCount(screen, 67, 67, 67)
+			c.screenAmber, c.screenMarker = colorCount(screen, 232, 158, 35), colorCount(screen, 221, 51, 205)
 		}
 		return c, err2 == nil
 	}
@@ -375,6 +408,42 @@ func runHostedGame(t *testing.T, obsExe string, flip bool) {
 					t.Skip("exclusive foreground game was captured; ordinary topmost overlay was not reliably visible")
 				}
 				t.Fatal("focused borderless game obscured the ordinary topmost product overlay")
+			}
+			// Require fresh pixels from both processes while focus, bounds, swap
+			// effect and exclusivity remain unchanged. No color swap on the layer
+			// window itself: an ordinary new event is its only stimulus.
+			for _, pulse := range []bool{true, false} {
+				action, command := "clear", uintptr(6)
+				if pulse {
+					action, command = "pulse", 5
+				}
+				if mode(command) == 0 {
+					t.Fatal("synthetic game color switch failed")
+				}
+				setState(action + "-" + variant.name)
+				stable := 0
+				var c counts
+				for until := time.Now().Add(5 * time.Second); time.Now().Before(until); {
+					before := mode(3)
+					c, _ = read()
+					game, marker := c.screenBlue, c.screenMarker == 0
+					if pulse {
+						game, marker = c.screenAmber, c.screenMarker > 30
+					}
+					if before == variant.flags|swapFlag && mode(3) == before && game >= fullArea*65/100 && c.screenGreen > 100 && marker {
+						stable++
+						if stable == 3 {
+							break
+						}
+					} else {
+						stable = 0
+					}
+					time.Sleep(160 * time.Millisecond)
+				}
+				t.Logf("%s: blue=%d amber=%d green=%d chat_marker=%d stable_frames=%d", action, c.screenBlue, c.screenAmber, c.screenGreen, c.screenMarker, stable)
+				if stable != 3 {
+					t.Fatal("game and live chat did not update together in the selected mode")
+				}
 			}
 		})
 	}

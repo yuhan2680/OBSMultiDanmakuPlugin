@@ -47,6 +47,17 @@ namespace RoomSetup {
         expected,
         mode: select.value,
       };
+      if (
+        select.value === "official" &&
+        ["douyin", "kuaishou"].includes(site.id)
+      ) {
+        note.textContent = ExtraRooms.text(
+          "仅限已获准的直播玩法，评论只含匹配的指令",
+          "For approved live games only. Comments are limited to matching commands.",
+          "僅限已核准的直播玩法，留言只含符合條件的指令",
+        );
+        return;
+      }
       note.textContent =
         select.value === "official"
           ? statusData?.extraReady?.[site.id]

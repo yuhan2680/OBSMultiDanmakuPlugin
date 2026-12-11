@@ -103,6 +103,36 @@ func TestFeedLifecycle(t *testing.T) {
 	}
 }
 
+func TestPassiveFeed(t *testing.T) {
+	f, svc, active := feedFixture(t)
+	f.Passive = true
+	cfg := chat.Config{Room: "room", ClientID: svc.URL, Secret: func(k string) string { return f.PairKey }}
+	for i := 0; i < 2; i++ {
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+		var states []string
+		var ids []string
+		err := receive(ctx, "test", cfg, func(e chat.Event) {
+			ids = append(ids, e.EventID)
+			if len(ids) == 2 {
+				cancel()
+			}
+		}, func(state, detail string) {
+			states = append(states, state)
+			if detail == "" {
+				t.Error("missing explanation")
+			}
+			if state == "CONNECTING" {
+				for _, id := range []string{"one", "one", "two"} {
+					f.Publish(chat.Event{Platform: "test", RoomID: "room", EventID: id, Text: "hello"})
+				}
+			}
+		}, svc.Client().Transport)
+		cancel()
+		if !errors.Is(err, context.Canceled) || active.Load() || strings.Join(states, ",") != "CONNECTING,CONNECTED" || strings.Join(ids, ",") != "one,two" {
+			t.Fatalf("pass %d: %v %v %v", i, err, states, ids)
+		}
+	}
+}
 func TestFeedDesktop(t *testing.T) {
 	f, svc, active := feedFixture(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)

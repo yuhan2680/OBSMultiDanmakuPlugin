@@ -12,14 +12,15 @@ import (
 
 type ExtraSite struct {
 	rooms.Site
-	Protocols []Protocol `json:"protocols"`
-	Default   string     `json:"defaultMode"`
+	Protocols   []Protocol `json:"protocols"`
+	Default     string     `json:"defaultMode"`
+	AccountKind string     `json:"accountKind,omitempty"`
 }
 
 func ExtraSites() []ExtraSite {
 	available := make([]ExtraSite, 0, len(rooms.Sites))
 	for _, site := range rooms.Sites {
-		available = append(available, ExtraSite{site, protocolsFor(site.ID), site.DefaultMode()})
+		available = append(available, ExtraSite{site, protocolsFor(site.ID), site.DefaultMode(), site.AccountKind()})
 	}
 	return available
 }
@@ -98,8 +99,9 @@ func validateAccount(id, account, credential string) error {
 	if len(account) > 300 || len(credential) > 2048 || strings.IndexFunc(account+credential, unicode.IsControl) >= 0 {
 		return errors.New("平台接口凭据格式无效")
 	}
-	switch id {
-	case "kick":
+	site, _ := rooms.Lookup(id)
+	switch site.AccountKind() {
+	case "partner":
 		if _, err := partner.Origin(account); err != nil {
 			return err
 		}
@@ -107,7 +109,7 @@ func validateAccount(id, account, credential string) error {
 			return nil
 		}
 		return errors.New("请填写合作服务器生成的配对密钥")
-	case "twitcasting":
+	case "app":
 		if !strings.Contains(account, ":") && strings.IndexFunc(account+credential, unicode.IsSpace) < 0 {
 			return nil
 		}

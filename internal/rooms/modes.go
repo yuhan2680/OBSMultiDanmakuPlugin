@@ -18,7 +18,18 @@ func (s Site) Supports(mode string) bool {
 	case "poll":
 		return s.ID == "showroom"
 	case "official":
-		return s.ID == "twitcasting" || s.ID == "kick"
+		return s.AccountKind() != ""
 	}
 	return false
+}
+
+func (s Site) AccountKind() string {
+	switch s.ID {
+	case "kick", "douyin", "kuaishou":
+		return "partner"
+	case "twitcasting":
+		return "app"
+	default:
+		return ""
+	}
 }

@@ -33,6 +33,8 @@ var sources = map[string]map[string]source{
 	"showroom":    {"web": {label: "实时评论与礼物", run: extra.ShowroomLive}, "poll": {label: "评论轮询", run: extra.Showroom}},
 	"kick":        {"web": {label: "只读直连", run: extra.Kick}, "official": {label: "Kick 官方事件", run: partnerSource("kick")}},
 	"douyu":       {"web": {label: "只读直连", run: extra.Douyu}},
+	"douyin":      {"official": {label: "抖音 · 获批玩法互动", run: partnerSource("douyin")}},
+	"kuaishou":    {"official": {label: "快手 · 获批玩法互动", run: partnerSource("kuaishou")}},
 	"twitcasting": {"official": {label: "官方 API v2", run: extra.TwitCasting}},
 	"youtube":     {"official": {label: "官方 YouTube Data API", run: youtube.Run}, "web": {label: "网页只读 · YouTube", run: youtube.RunWeb}},
 	"twitch":      {"official": {"官方 EventSub", twitch.Run, twitch.IsLive}, "irc": {"IRC 只读直连", twitch.RunIRC, twitch.IsLive}},

@@ -1,4 +1,9 @@
 const englishCatalog: Record<string, string> = {
+  "抖音 · 获批玩法互动": "Douyin · approved interactions",
+  "快手 · 获批玩法互动": "Kuaishou · approved interactions",
+  "已连接接收服务，等待已授权的互动消息":
+    "Receiver ready. Waiting for an authorized event.",
+  正在接收已授权的互动消息: "Receiving authorized events",
   "点击穿透时自动恢复置顶。按 Ctrl+Alt+F9 可手动恢复，独占全屏建议改为无边框。":
     "Click-through overlays restore their position automatically. Press Ctrl+Alt+F9 to bring them forward. Use borderless mode for games.",
   "置顶快捷键不可用。点击穿透时会自动恢复置顶，也可重新应用设置。":

@@ -7,6 +7,7 @@
 static IDXGISwapChain *swapchain = nullptr;
 static bool competing = false;
 static bool resizePending = false;
+static bool pulse = false;
 
 static bool acquireTarget(ID3D11Device *device, ID3D11RenderTargetView **target)
 {
@@ -38,7 +39,12 @@ static LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM w, LPARAM l
                    (GetForegroundWindow() == window ? 1 : 0) |
                    (EqualRect(&bounds, &monitor.rcMonitor) ? 2 : 0) | (exclusive ? 4 : 0);
         }
+        if (w == 5 || w == 6) {
+            pulse = (w == 5);
+            return 1;
+        }
         if (w == 0) {
+            pulse = false;
             if (FAILED(swapchain->SetFullscreenState(FALSE, nullptr)))
                 return 0;
             competing = false;
@@ -108,6 +114,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR title, int)
     ID3D11RenderTargetView *target = nullptr;
     if (!acquireTarget(device, &target))
         return 5;
+    const float amber[] = {232.f / 255.f, 158.f / 255.f, 35.f / 255.f, 1.f};
     const float blue[] = {33.f / 255.f, 79.f / 255.f, 192.f / 255.f, 1.f};
     ShowWindow(window, SW_SHOWNOACTIVATE);
     MSG msg = {};
@@ -130,7 +137,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR title, int)
                     !acquireTarget(device, &target))
                     break;
             }
-            context->ClearRenderTargetView(target, blue);
+            context->ClearRenderTargetView(target, pulse ? amber : blue);
             if (FAILED(chain->Present(1, 0)))
                 break;
             Sleep(8);

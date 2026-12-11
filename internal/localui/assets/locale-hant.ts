@@ -1,5 +1,10 @@
 // Traditional Chinese interface strings. Placeholders are filled with original values.
 const traditionalCatalog: Record<string, string> = {
+  "抖音 · 获批玩法互动": "抖音 · 獲准玩法互動",
+  "快手 · 获批玩法互动": "快手 · 獲准玩法互動",
+  "已连接接收服务，等待已授权的互动消息":
+    "已連線至接收服務，等待已授權的互動訊息。",
+  正在接收已授权的互动消息: "正在接收已授權的互動訊息",
   "点击穿透时自动恢复置顶。按 Ctrl+Alt+F9 可手动恢复，独占全屏建议改为无边框。":
     "點選穿透時自動恢復置頂。按 Ctrl+Alt+F9 可手動恢復，獨佔全螢幕建議改為無邊框。",
   "置顶快捷键不可用。点击穿透时会自动恢复置顶，也可重新应用设置。":

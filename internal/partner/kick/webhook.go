@@ -148,20 +148,7 @@ func (s *Server) webhook(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(204)
 		return
 	}
-	if _, ok := s.seen[id]; ok {
-		w.WriteHeader(204)
-		return
-	}
 	if e, ok := d.normalize(s.cfg.Room, kind, id, at); ok {
-		const limit = 8192
-		if len(s.order) == limit {
-			delete(s.seen, s.order[s.next])
-			s.order[s.next] = id
-			s.next = (s.next + 1) % limit
-		} else {
-			s.order = append(s.order, id)
-		}
-		s.seen[id] = struct{}{}
 		s.feed.Publish(e)
 	}
 	w.WriteHeader(204)

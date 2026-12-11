@@ -20,6 +20,9 @@ type Feed struct {
 	Start                   func(context.Context) error
 	Stop                    func(context.Context) error
 	Partial                 func() bool
+	// Passive inputs are supplied by an authorized upstream application. The
+	// transport alone cannot assert that it is delivering events yet.
+	Passive bool
 
 	op       sync.Mutex
 	mu       sync.Mutex
@@ -28,6 +31,9 @@ type Feed struct {
 	cursor   uint64
 	buffer   []entry
 	wake     chan struct{}
+	seen     map[string]struct{}
+	order    []string
+	next     int
 }
 
 type entry struct {
@@ -45,6 +51,7 @@ type hello struct {
 	Room    string `json:"room"`
 	Session string `json:"session,omitempty"`
 	Partial bool   `json:"partial,omitempty"`
+	Waiting bool   `json:"waiting,omitempty"`
 }
 
 const (
@@ -91,7 +98,11 @@ func (f *Feed) connect(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 14*time.Second)
 	defer cancel()
-	if err := f.Start(ctx); err != nil || ctx.Err() != nil {
+	var err error
+	if f.Start != nil {
+		err = f.Start(ctx)
+	}
+	if err != nil || ctx.Err() != nil {
 		_ = f.stop()
 		if errors.Is(err, ErrRejected) {
 			w.WriteHeader(403)
@@ -106,7 +117,7 @@ func (f *Feed) connect(w http.ResponseWriter, r *http.Request) {
 	f.lastPoll = time.Now()
 	f.wake = make(chan struct{}, 1)
 	f.mu.Unlock()
-	JSON(w, 200, hello{Room: f.Room, Session: key, Partial: f.Partial != nil && f.Partial()})
+	JSON(w, 200, hello{Room: f.Room, Session: key, Partial: f.Partial != nil && f.Partial(), Waiting: f.Passive})
 }
 
 func (f *Feed) expired() bool { return time.Since(f.lastPoll) > lease }
@@ -119,9 +130,13 @@ func (f *Feed) reset() {
 	f.session = ""
 	f.buffer = nil
 	f.cursor = 0
+	f.seen, f.order, f.next = nil, nil, 0
 }
 
 func (f *Feed) stop() error {
+	if f.Stop == nil {
+		return nil
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	return f.Stop(ctx)
@@ -173,6 +188,23 @@ func (f *Feed) Publish(e chat.Event) {
 	defer f.mu.Unlock()
 	if f.session == "" || f.expired() {
 		return
+	}
+	if id := e.EventID; id != "" {
+		if _, dup := f.seen[id]; dup || len(id) > 512 {
+			return
+		}
+		if f.seen == nil {
+			f.seen = map[string]struct{}{}
+		}
+		const limit = 8192
+		if len(f.order) == limit {
+			delete(f.seen, f.order[f.next])
+			f.order[f.next] = id
+			f.next = (f.next + 1) % limit
+		} else {
+			f.order = append(f.order, id)
+		}
+		f.seen[id] = struct{}{}
 	}
 	if len(f.buffer) == maxQueue {
 		f.buffer[0] = entry{}
@@ -280,7 +312,12 @@ func receive(ctx context.Context, platform string, c chat.Config, emit func(chat
 	if start.Partial {
 		notice = "聊天已连接，部分互动事件未获订阅"
 	}
-	report("CONNECTED", notice)
+	state := "CONNECTED"
+	if start.Waiting {
+		state = "CONNECTING"
+		notice = "已连接接收服务，等待已授权的互动消息"
+	}
+	report(state, notice)
 	var cursor uint64
 	retries := 0
 	for ctx.Err() == nil {
@@ -302,10 +339,15 @@ func receive(ctx context.Context, platform string, c chat.Config, emit func(chat
 		if page.Skipped > ^uint64(0)-cursor || page.Cursor < cursor+page.Skipped || page.Cursor-cursor-page.Skipped != uint64(len(page.Events)) || len(page.Events) > maxQueue {
 			return ErrRejected
 		}
+		if state == "CONNECTING" && len(page.Events) > 0 {
+			state = "CONNECTED"
+			notice = "正在接收已授权的互动消息"
+			report(state, notice)
+		}
 		if page.Skipped > 0 {
 			report("CONNECTED", "积压过多，已跳过部分旧事件")
 		} else if retries > 0 {
-			report("CONNECTED", notice)
+			report(state, notice)
 		}
 		retries = 0
 		for _, e := range page.Events {

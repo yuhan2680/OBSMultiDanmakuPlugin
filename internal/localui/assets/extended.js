@@ -258,7 +258,7 @@ var ExtraRooms;
         select.value = card.mode;
         const hint = node("p", "help");
         const inputs = node("div", "source-inputs");
-        const callback = site.id === "kick";
+        const callback = site.accountKind === "partner";
         const account = field(inputs, site.id + "-account", callback
             ? text("合作服务器地址", "Partner server URL", "合作伺服器網址")
             : "Client ID");
@@ -299,8 +299,11 @@ var ExtraRooms;
         const save = button(text("应用设置", "Apply settings", "套用設定"), () => apply(false));
         const clear = button(text("清除官方凭据", "Remove API credentials", "清除官方憑證"), () => apply(true));
         inputs.append(clear);
+        const scope = node("p", "help", text("仅接收已获准玩法的互动和匹配的指令评论。请核对本场绑定。", "Only approved in-game events and matching commands are available. Check this broadcast’s binding.", "僅接收已核准玩法的互動及符合條件的指令留言。請核對本場綁定。"));
+        scope.append(" ", link(text("接入说明", "Setup", "接入說明"), "https://github.com/yuhan2680/OBSMultiDanmakuPlugin/blob/main/docs/interactive.md"));
         const sync = () => {
             const official = select.value === "official";
+            scope.hidden = !official || !["douyin", "kuaishou"].includes(site.id);
             inputs.hidden = !official;
             const saved = !!statusData?.extraReady?.[site.id];
             clear.hidden = !saved;
@@ -328,7 +331,7 @@ var ExtraRooms;
                 select.value = card.mode;
             }
         });
-        content.append(select, hint, inputs, save);
+        content.append(select, hint, scope, inputs, save);
         panel.append(content);
         return panel;
     }
@@ -438,6 +441,8 @@ var ExtraRooms;
             cheer: text("打赏", "Cheer", "贊助"),
             deletion: text("撤回", "Deleted", "撤回"),
             follow: text("关注", "Follow", "追蹤"),
+            like: text("点赞", "Like", "按讚"),
+            share: text("分享", "Share", "分享"),
         };
         return Object.hasOwnProperty.call(map, kind) ? map[kind] : "";
     }

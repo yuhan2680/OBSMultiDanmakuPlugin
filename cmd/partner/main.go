@@ -19,6 +19,7 @@ import (
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/partner"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/partner/bililive"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/partner/interactive"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/partner/kick"
 )
 
@@ -39,24 +40,45 @@ func configure(mux *http.ServeMux, env func(string) string) (*services, error) {
 		return nil, err
 	}
 	key := env("PARTNER_KEY")
+	keys := map[string]bool{}
+	duplicate := errors.New("请为每个平台单独生成配对密钥")
 	if env("BILI_CLIENT_ID") != "" || env("BILI_CLIENT_SECRET") != "" {
 		area, _ := strconv.Atoi(env("BILI_AREA_ID"))
 		svc.bili, err = bililive.NewServer(bililive.Config{Origin: origin, PairKey: key, ClientID: env("BILI_CLIENT_ID"), Secret: env("BILI_CLIENT_SECRET"), Business: env("BILI_BIZ_CODE"), Area: area, Approved: env("BILI_APPROVED") == "true"}, nil)
 		if err != nil {
 			return nil, err
 		}
+		keys[key] = true
 		svc.bili.Register(mux)
 	}
 	if env("KICK_CHANNEL") != "" || env("KICK_CLIENT_ID") != "" || env("KICK_CLIENT_SECRET") != "" {
 		pair := env("KICK_PAIR_KEY")
-		if svc.bili != nil && pair == key {
-			return nil, errors.New("请为每个平台单独生成配对密钥")
+		if keys[pair] {
+			return nil, duplicate
 		}
+		keys[pair] = true
 		server, err := kick.NewServer(kick.Config{Room: env("KICK_CHANNEL"), PairKey: pair, ClientID: env("KICK_CLIENT_ID"), Secret: env("KICK_CLIENT_SECRET")}, nil)
 		if err != nil {
 			return nil, errors.New("Kick 频道、配对密钥或应用设置无效")
 		}
 		svc.feeds = append(svc.feeds, server)
+	}
+	for _, cfg := range []interactive.Config{
+		{Platform: "douyin", WebRoom: env("DOUYIN_WEB_ROOM"), RoomID: env("DOUYIN_ROOM_ID"), Secret: env("DOUYIN_PUSH_SECRET"), PairKey: env("DOUYIN_PAIR_KEY"), Approved: env("DOUYIN_APPROVED") == "true"},
+		{Platform: "kuaishou", WebRoom: env("KUAISHOU_WEB_ROOM"), RoomID: env("KUAISHOU_ROOM_CODE"), HostID: env("KUAISHOU_AUTHOR_OPEN_ID"), AppID: env("KUAISHOU_APP_ID"), Secret: env("KUAISHOU_APP_SECRET"), PairKey: env("KUAISHOU_PAIR_KEY"), Approved: env("KUAISHOU_APPROVED") == "true"},
+	} {
+		if !cfg.Approved && cfg.WebRoom == "" && cfg.PairKey == "" {
+			continue
+		}
+		if keys[cfg.PairKey] {
+			return nil, duplicate
+		}
+		keys[cfg.PairKey] = true
+		s, err := interactive.NewServer(cfg)
+		if err != nil {
+			return nil, err
+		}
+		svc.feeds = append(svc.feeds, s)
 	}
 	if svc.bili == nil && len(svc.feeds) == 0 {
 		return nil, errors.New("请先配置至少一个合作应用")

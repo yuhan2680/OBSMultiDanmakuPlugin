@@ -43,9 +43,6 @@ type Server struct {
 	mu     sync.Mutex
 	user   int64
 	active map[string]string // subscription id -> event type
-	seen   map[string]struct{}
-	order  []string
-	next   int
 
 	keys      sync.Mutex
 	public    *rsa.PublicKey
@@ -239,16 +236,14 @@ func (s *Server) subscribe(ctx context.Context) error {
 	}
 	s.partial = len(found) != len(types)
 	s.mu.Lock()
-	s.active, s.user, s.seen = ids, uid, map[string]struct{}{}
-	s.order, s.next = nil, 0
+	s.active, s.user = ids, uid
 	s.mu.Unlock()
 	return nil
 }
 
 func (s *Server) unsubscribe(ctx context.Context) error {
 	s.mu.Lock()
-	s.active, s.seen, s.user = nil, nil, 0
-	s.order, s.next = nil, 0
+	s.active, s.user = nil, 0
 	s.mu.Unlock()
 	if len(s.owned) != 0 {
 		q := url.Values{"id": s.owned}

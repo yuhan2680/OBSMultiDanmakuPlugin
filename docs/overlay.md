@@ -45,16 +45,22 @@ GitHub Actions 在专用 Windows 虚拟机上使用官方 OBS 33.0.3 的固定 S
 
 Windows Server x64 的游戏输入持续读到 14,400 个蓝色像素。独立的 DXGI 显示器输入先读到游戏蓝色 10,030 与公开悬浮窗红色 4,370，切入私有状态后两路连续三帧的新增绿色均为 0。恢复允许采集后，显示器读到绿色 4,001，游戏输入仍为蓝色。Windows 11 ARM64 的同轮原生 OBS 游戏输入缺少蓝色正对照，游戏采集记为跳过。OBS 的 Windows on Arm 说明也将游戏采集列为尚未支持。[x64 游戏采集实测](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/47709002162/job/146270035446) · [ARM64 实测](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/47709002162/job/146271040881) · [OBS Windows on Arm 说明](https://obsproject.com/kb/windows-on-arm)
 
-以下记录来自增加显示状态恢复功能之前的版本。测试先打开允许采集的绿色原生悬浮窗，再由同一 Direct3D 程序申请前台并切换显示模式。测试读取前台窗口、物理屏幕边界及 DXGI 交换链独占标志。切换后，测试仅采样，不再移动或提升悬浮窗。Windows Server x64 和 Windows 11 ARM64 在各自独立的 DXGI 显示器采集输入中得到了相同结果。[x64 全屏实测](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/47709747880/job/146272404611) · [ARM64 全屏实测](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/47709747880/job/146273611450) · [Microsoft DXGI 全屏状态](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-setfullscreenstate)
+### 全屏显示回归
+
+在 [x64 虚拟机](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/48899286849/job/150385833593) 和 [ARM64 虚拟机](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/48899286849/job/150388476168) 上，启用恢复后分别使用传统交换链和 Flip Discard。每种交换链测试普通无边框、游戏主动置顶的无边框和 DXGI 报告独占三种状态。每组切换后等待稳定，游戏必须在前台且完整覆盖显示器，允许采集的原生悬浮窗均连续三帧可见。独占组末帧均有绿色悬浮窗像素 4,001 个和蓝色游戏像素 192,238 个。这里用 OBS 显示器画面验证主播可见性。私有模式的排除采集由上面的另一组实验验证。
+
+这是虚拟显示器的合成游戏结果。实机显卡、驱动、其他游戏和更高窗口带仍可能影响结果。遇到遮挡时先按 **Ctrl+Alt+F9** 或改用无边框全屏。
+
+**旧版本对照**。以下记录来自增加显示状态恢复功能之前的版本。测试先打开允许采集的绿色原生悬浮窗，再由同一 Direct3D 程序申请前台并切换显示模式。测试读取前台窗口、物理屏幕边界及 DXGI 交换链独占标志。切换后，测试仅采样，不再移动或提升悬浮窗。Windows Server x64 和 Windows 11 ARM64 在各自独立的 DXGI 显示器采集输入中得到了相同结果。[x64 全屏实测](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/47709747880/job/146272404611) · [ARM64 全屏实测](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/47709747880/job/146273611450) · [Microsoft DXGI 全屏状态](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-setfullscreenstate)
 
 | 合成游戏的实际状态 | 显示器采集的三帧结果 | 主播悬浮窗 |
 | --- | --- | --- |
 | 游戏获得焦点，覆盖屏幕，DXGI 确认处于无边框窗口模式 | 3/3 帧可见绿色悬浮窗，末帧为蓝色 192,238、绿色 4,001 | 普通置顶可见 |
 | 游戏获得焦点，覆盖屏幕，DXGI 确认处于独占状态 | 3/3 帧全蓝，末帧为蓝色 196,608、绿色 0 | 两台虚拟机的独占画面均未出现悬浮窗；该项可见性记为未通过 |
 
-需要在游戏上看弹幕时，请使用已验证的无边框全屏模式。ARM64 的全屏层级结果来自独立显示器采集；该平台 OBS 原生游戏输入仍缺蓝色正对照。
+ARM64 的全屏层级结果来自独立显示器采集；该平台 OBS 原生游戏输入仍缺蓝色正对照。
 
-新增的 Windows 回归测试只操作测试进程创建的隐藏窗口。测试先取消置顶，再向该窗口发送显示模式和合成状态变化通知，检查置顶、点击穿透、不激活和排除采集状态，同时确认隐藏窗口未被显示。这项测试不切换系统显示模式，无法证明弹幕在独占全屏下可见。
+本地的另一个 Windows 回归测试只操作测试进程创建的隐藏窗口。测试先取消置顶，再向该窗口发送显示模式和合成状态变化通知，检查置顶、点击穿透、不激活和排除采集状态，同时确认隐藏窗口未被显示。这项测试不切换系统显示模式，无法证明弹幕在独占全屏下可见。
 
 ## 实现选型
 

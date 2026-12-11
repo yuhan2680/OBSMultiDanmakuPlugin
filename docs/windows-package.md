@@ -19,7 +19,7 @@ Get-FileHash dist\inspect\multistream.exe, dist\multistream.exe
 
 推送到主分支后，Windows 11 ARM 托管虚拟机运行 [MSIX 验收脚本](../scripts/msix/hosted.ps1)。脚本只允许在指定的一次性虚拟机中执行。它会生成三小时有效、密钥不可导出的测试证书，仅将这张非 CA 证书加入访客系统的 `TrustedPeople`。测试 EXE 与包均本地签名，不上传签名包、证书或密钥。
 
-每种架构分别安装两个连续版本。脚本核对安装后的文件摘要，通过 Windows 应用标识启动，检查进程的包族、控制台 HTTP 响应和回环监听，随后卸载并清理证书。验收结果请看对应版本的 GitHub Actions 作业。正式分发仍需下方的发布者证书和受信任时间戳。[Microsoft 测试证书要求](https://learn.microsoft.com/en-us/windows/msix/package/create-certificate-package-signing) · [应用激活接口](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-iapplicationactivationmanager-activateapplication)
+每种架构分别安装两个连续版本。脚本核对安装后的文件摘要，通过 Windows 应用标识启动，检查进程的包族、控制台 HTTP 响应和回环监听，随后卸载并清理证书。[一次性 Windows 11 ARM 系统的实测记录](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/48899286849/job/150388476168)中，ARM64 和 x64 包分别完成了从 0.1.0.0 到 0.1.1.0 的升级、激活和卸载，临时证书也已清理。正式分发仍需下方的发布者证书和受信任时间戳。[Microsoft 测试证书要求](https://learn.microsoft.com/en-us/windows/msix/package/create-certificate-package-signing) · [应用激活接口](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-iapplicationactivationmanager-activateapplication)
 
 ## 使用发布者证书签名
 
