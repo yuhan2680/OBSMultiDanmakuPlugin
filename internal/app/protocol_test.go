@@ -113,6 +113,48 @@ func TestExtraProtocolIsolation(t *testing.T) {
 	}
 }
 
+func TestProtocolBeforeConnection(t *testing.T) {
+	store, err := config.Open(t.TempDir(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := New(store, nil)
+	defer a.Close()
+	choice := ProtocolChoice{Platform: "kick", Room: "room", Mode: "official", Expected: "web"}
+	connect := func(choice ProtocolChoice) (RoomConnection, error) {
+		return a.ConnectSelectedRoom(t.Context(), "default", "https://kick.com/room", true, false, &choice)
+	}
+	for _, bad := range []ProtocolChoice{{"kick", "room", "web", "poll"}, {"kick", "else", "web", "official"}, {"douyu", "room", "web", "browser"}, {"kick", "room", "official", "browser"}} {
+		if _, err := connect(bad); err == nil || len(store.Settings().Extra) > 0 {
+			t.Fatal("stale or unsupported choice")
+		}
+	}
+	if result, err := connect(choice); err != nil || result.Next != "credentials" || store.Settings().ExtraMode("kick") != "official" {
+		t.Fatal(result, err)
+	}
+	in := ProtocolEdit{Platform: "kick", Room: "room", Expected: "official", Mode: "official", SessionOnly: true, Account: "http://bad.example.org", Credential: strings.Repeat("A", 43)}
+	if a.SetProtocol("default", in) == nil {
+		t.Fatal("plaintext origin accepted")
+	}
+	in.Account = "https://relay.example.org"
+	in.Credential = "test"
+	if a.SetProtocol("default", in) == nil {
+		t.Fatal("invalid pairing key")
+	}
+	in.Credential = strings.Repeat("A", 43)
+	if err = a.SetProtocol("default", in); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = connect(choice); err == nil {
+		t.Fatal("accepted stale preview")
+	}
+	choice.Expected = "official"
+	choice.Mode = "browser"
+	if result, err := connect(choice); err != nil || result.Next != "browser" {
+		t.Fatal(result, err)
+	}
+}
+
 func TestBrowserEventsBoundedAndRetractable(t *testing.T) {
 	store, err := config.Open(t.TempDir(), false)
 	if err != nil {

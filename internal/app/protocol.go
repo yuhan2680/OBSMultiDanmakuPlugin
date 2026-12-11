@@ -6,6 +6,7 @@ import (
 	"unicode"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/partner"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 )
 
@@ -98,6 +99,14 @@ func validateAccount(id, account, credential string) error {
 		return errors.New("平台接口凭据格式无效")
 	}
 	switch id {
+	case "kick":
+		if _, err := partner.Origin(account); err != nil {
+			return err
+		}
+		if partner.ValidKey(credential) {
+			return nil
+		}
+		return errors.New("请填写合作服务器生成的配对密钥")
 	case "twitcasting":
 		if !strings.Contains(account, ":") && strings.IndexFunc(account+credential, unicode.IsSpace) < 0 {
 			return nil

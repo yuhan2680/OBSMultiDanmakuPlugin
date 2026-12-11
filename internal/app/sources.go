@@ -9,6 +9,7 @@ import (
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/partner"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/bilibili"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/extra"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/niconico"
@@ -30,12 +31,18 @@ var sources = map[string]map[string]source{
 	"acfun":       {"web": {label: "只读直连", run: extra.AcFun}},
 	"niconico":    {"web": {label: "只读直连", run: niconico.Run}},
 	"showroom":    {"web": {label: "实时评论与礼物", run: extra.ShowroomLive}, "poll": {label: "评论轮询", run: extra.Showroom}},
-	"kick":        {"web": {label: "只读直连", run: extra.Kick}},
+	"kick":        {"web": {label: "只读直连", run: extra.Kick}, "official": {label: "Kick 官方事件", run: partnerSource("kick")}},
 	"douyu":       {"web": {label: "只读直连", run: extra.Douyu}},
 	"twitcasting": {"official": {label: "官方 API v2", run: extra.TwitCasting}},
 	"youtube":     {"official": {label: "官方 YouTube Data API", run: youtube.Run}, "web": {label: "网页只读 · YouTube", run: youtube.RunWeb}},
 	"twitch":      {"official": {"官方 EventSub", twitch.Run, twitch.IsLive}, "irc": {"IRC 只读直连", twitch.RunIRC, twitch.IsLive}},
 	"bilibili":    {"official": {label: "官方开放平台", run: bilibili.Run}, "web": {"获准的直播间 Web 直连", bilibili.RunPublic, bilibili.IsLive}},
+}
+
+func partnerSource(id string) sourceRun {
+	return func(ctx context.Context, c chat.Config, emit func(chat.Event), report func(string, string)) error {
+		return partner.Receive(ctx, id, c, emit, report)
+	}
 }
 
 type Protocol struct {

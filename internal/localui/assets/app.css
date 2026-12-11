@@ -609,6 +609,24 @@ button.save {
   border-color: var(--line);
   opacity: 1;
 }
+#room-protocol:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 7px 0 3px;
+  font-size: 12px;
+}
+#room-protocol select {
+  width: auto;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 3px 8px;
+  font-size: inherit;
+}
+#room-protocol .help {
+  flex: 1 1 175px;
+}
 .room-connect p:not(:empty) {
   margin: 4px 0 0;
 }

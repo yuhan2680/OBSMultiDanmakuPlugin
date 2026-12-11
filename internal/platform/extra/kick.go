@@ -14,6 +14,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/kickchat"
 )
 
 var clusterRE = regexp.MustCompile("^[a-z0-9-]{2,20}$")
@@ -119,6 +120,7 @@ func kickEvent(room, name string, raw []byte) (chat.Event, bool) {
 		Sender  struct {
 			ID       int64
 			Username string
+			Identity struct{ Badges []kickchat.Badge }
 		}
 		Message         struct{ ID string }
 		Username        string
@@ -135,6 +137,7 @@ func kickEvent(room, name string, raw []byte) (chat.Event, bool) {
 	e.PublishedAt, _ = time.Parse(time.RFC3339Nano, data.Created)
 	switch strings.TrimPrefix(name, "App\\Events\\") {
 	case "ChatMessageEvent":
+		kickchat.Decorate(&e, data.Sender.Identity.Badges)
 		if data.ID == "" || data.Content == "" {
 			return chat.Event{}, false
 		}

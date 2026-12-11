@@ -18,7 +18,7 @@ func (s Site) Supports(mode string) bool {
 	case "poll":
 		return s.ID == "showroom"
 	case "official":
-		return s.ID == "twitcasting"
+		return s.ID == "twitcasting" || s.ID == "kick"
 	}
 	return false
 }

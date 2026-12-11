@@ -49,7 +49,7 @@ namespace I18n {
           : undefined;
     return catalog && Object.prototype.hasOwnProperty.call(catalog, key)
       ? catalog[key]
-      : key;
+      : key.replace(/：operator action required$/, "");
   }
   export function f(key: string, ...args: unknown[]): string {
     return t(key).replace(/\{(\d+)\}/g, (placeholder, index) =>

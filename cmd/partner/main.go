@@ -4,10 +4,9 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
-	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/partner"
-	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/partner/bililive"
 	"io"
 	"log"
 	"net"
@@ -17,7 +16,67 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/partner"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/partner/bililive"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/partner/kick"
 )
+
+type callback interface {
+	Register(*http.ServeMux)
+	Cleanup(shutdown bool) error
+}
+
+type services struct {
+	bili  *bililive.Server
+	feeds []callback
+}
+
+func configure(mux *http.ServeMux, env func(string) string) (*services, error) {
+	var svc services
+	origin, err := partner.Origin(env("PARTNER_ORIGIN"))
+	if err != nil {
+		return nil, err
+	}
+	key := env("PARTNER_KEY")
+	if env("BILI_CLIENT_ID") != "" || env("BILI_CLIENT_SECRET") != "" {
+		area, _ := strconv.Atoi(env("BILI_AREA_ID"))
+		svc.bili, err = bililive.NewServer(bililive.Config{Origin: origin, PairKey: key, ClientID: env("BILI_CLIENT_ID"), Secret: env("BILI_CLIENT_SECRET"), Business: env("BILI_BIZ_CODE"), Area: area, Approved: env("BILI_APPROVED") == "true"}, nil)
+		if err != nil {
+			return nil, err
+		}
+		svc.bili.Register(mux)
+	}
+	if env("KICK_CHANNEL") != "" || env("KICK_CLIENT_ID") != "" || env("KICK_CLIENT_SECRET") != "" {
+		pair := env("KICK_PAIR_KEY")
+		if svc.bili != nil && pair == key {
+			return nil, errors.New("请为每个平台单独生成配对密钥")
+		}
+		server, err := kick.NewServer(kick.Config{Room: env("KICK_CHANNEL"), PairKey: pair, ClientID: env("KICK_CLIENT_ID"), Secret: env("KICK_CLIENT_SECRET")}, nil)
+		if err != nil {
+			return nil, errors.New("Kick 频道、配对密钥或应用设置无效")
+		}
+		svc.feeds = append(svc.feeds, server)
+	}
+	if svc.bili == nil && len(svc.feeds) == 0 {
+		return nil, errors.New("请先配置至少一个合作应用")
+	}
+	for _, f := range svc.feeds {
+		f.Register(mux)
+	}
+	return &svc, nil
+}
+
+func (s *services) cleanup(shutdown bool) {
+	if s.bili != nil {
+		s.bili.Cleanup()
+	}
+	for _, f := range s.feeds {
+		if f.Cleanup(shutdown) != nil {
+			log.Print("官方事件清理失败，请核对应用订阅状态")
+		}
+	}
+}
 
 func main() {
 	generate := flag.Bool("generate-key", false, "generate a private pairing key and exit")
@@ -30,14 +89,11 @@ func main() {
 	if *port < 1 || *port > 65535 {
 		log.Fatal("端口无效")
 	}
-	origin, key := os.Getenv("PARTNER_ORIGIN"), os.Getenv("PARTNER_KEY")
-	area, _ := strconv.Atoi(os.Getenv("BILI_AREA_ID"))
 	mux := http.NewServeMux()
-	bili, err := bililive.NewServer(bililive.Config{Origin: origin, PairKey: key, ClientID: os.Getenv("BILI_CLIENT_ID"), Secret: os.Getenv("BILI_CLIENT_SECRET"), Business: os.Getenv("BILI_BIZ_CODE"), Area: area, Approved: os.Getenv("BILI_APPROVED") == "true"}, nil)
+	svc, err := configure(mux, os.Getenv)
 	if err != nil {
 		log.Fatal(err)
 	}
-	bili.Register(mux)
 	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(*port))
 	listener, err := net.Listen("tcp4", addr)
 	if err != nil {
@@ -56,13 +112,16 @@ func main() {
 		case <-ctx.Done():
 			shutdown, cancel := context.WithTimeout(context.Background(), 16*time.Second)
 			defer cancel()
-			if app.Shutdown(shutdown) != nil {
+			shutdownErr := app.Shutdown(shutdown)
+			svc.cleanup(true)
+			if shutdownErr != nil {
 				log.Fatal("回调服务关闭超时，请检查平台状态")
 			}
 			return
 		case <-tick.C:
-			bili.Cleanup()
+			svc.cleanup(false)
 		case <-done:
+			svc.cleanup(true)
 			log.Fatal("回调服务已停止，请检查本机端口")
 		}
 	}

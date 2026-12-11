@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
@@ -13,10 +14,23 @@ type RoomConnection struct {
 	Detail string `json:"detail,omitempty"`
 }
 
+type ProtocolChoice struct {
+	Platform string `json:"platform"`
+	Room     string `json:"room"`
+	Expected string `json:"expected"`
+	Mode     string `json:"mode"`
+}
+
 // ConnectRoom preserves unrelated platform, output and account settings. A
 // missing account returns a continuation for the console instead of starting
 // a connection that cannot succeed. The request does not enable any output.
 func (a *App) ConnectRoom(ctx context.Context, profileID, link string, temporary bool, chooseWeb ...bool) (RoomConnection, error) {
+	return a.ConnectSelectedRoom(ctx, profileID, link, temporary, len(chooseWeb) > 0 && chooseWeb[0], nil)
+}
+
+// ConnectSelectedRoom binds a choice to the exact room shown in the preview.
+// No connection is opened to the default source while selecting an alternative.
+func (a *App) ConnectSelectedRoom(ctx context.Context, profileID, link string, temporary, web bool, choice *ProtocolChoice) (RoomConnection, error) {
 	r, err := rooms.Resolve(ctx, link)
 	if err != nil {
 		return RoomConnection{}, err
@@ -30,13 +44,16 @@ func (a *App) ConnectRoom(ctx context.Context, profileID, link string, temporary
 		return RoomConnection{}, err
 	}
 	if _, ok := rooms.Lookup(r.Platform); ok {
-		return a.connectExtra(r)
+		return a.connectExtra(r, choice)
+	}
+	if choice != nil {
+		return RoomConnection{}, errors.New("直播间或协议已更改，请重新打开设置")
 	}
 	next := a.store.Settings()
 	previous := next.Get(r.Platform)
 	target := previous
 	target.Room = r.Room
-	if target.ID == "youtube" && len(chooseWeb) > 0 && chooseWeb[0] {
+	if target.ID == "youtube" && web {
 		target.Mode = "web"
 		target.AutoLive = false
 	}

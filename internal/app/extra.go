@@ -87,16 +87,29 @@ func (a *App) BrowserChat(profile, id, room, session string, entries []BrowserEn
 
 // All protocols share cancellation and event buffering. Only an explicitly
 // selected official source can read its own credentials. Caller holds op.
-func (a *App) connectExtra(r rooms.Room) (RoomConnection, error) {
+func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice) (RoomConnection, error) {
 	id := r.Platform
 	settings := a.store.Settings()
 	mode := settings.ExtraMode(id)
+	if choice != nil {
+		site, ok := rooms.Lookup(id)
+		if !ok || choice.Platform != id || choice.Room != r.Room || choice.Expected != mode || !site.Supports(choice.Mode) {
+			return RoomConnection{}, errors.New("直播间或协议已更改，请重新打开设置")
+		}
+		mode = choice.Mode
+	}
 	target := config.Target{ID: id, Room: r.Room, Mode: mode}
 	adapter, ok := sourceFor(target)
 	if !ok && mode != "browser" {
 		return RoomConnection{}, errors.New("未找到可用的聊天源")
 	}
-	if settings.Extra[id] != r.Room {
+	if settings.Extra[id] != r.Room || mode != settings.ExtraMode(id) {
+		if mode != settings.ExtraMode(id) {
+			if settings.ExtraModes == nil {
+				settings.ExtraModes = map[string]string{}
+			}
+			settings.ExtraModes[id] = mode
+		}
 		if settings.Extra == nil {
 			settings.Extra = make(map[string]string)
 		}
@@ -175,7 +188,7 @@ func (a *App) ExtraAction(profile, id, room, action string) error {
 	}
 	switch action {
 	case "connect":
-		_, err = a.connectExtra(r)
+		_, err = a.connectExtra(r, nil)
 		return err
 	case "disconnect":
 		a.stopJob(id)

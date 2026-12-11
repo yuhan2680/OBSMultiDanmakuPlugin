@@ -1,6 +1,14 @@
 "use strict";
 // Traditional Chinese interface strings. Placeholders are filled with original values.
 const traditionalCatalog = {
+    "聊天已连接，部分互动事件未获订阅": "聊天已連線，部分互動事件未獲訂閱。",
+    "请核对合作服务器和配对密钥：operator action required": "請核對合作伺服器與配對金鑰。",
+    "请核对合作服务器配对、房间授权和现有连接：operator action required": "請核對合作伺服器配對、房間授權與現有連線。",
+    "合作服务返回了错误的直播间：operator action required": "合作服務回傳了錯誤的直播間。",
+    "Kick 官方事件": "Kick 官方事件",
+    请填写合作服务器生成的配对密钥: "請填寫合作伺服器產生的配對金鑰",
+    "官方事件连接中断，正在恢复": "官方事件連線中斷，正在恢復",
+    "积压过多，已跳过部分旧事件": "積壓過多，已跳過部分舊事件",
     实时评论与礼物: "即時留言與禮物",
     "官方 API v2": "官方 API v2",
     只读直连: "唯讀直連",

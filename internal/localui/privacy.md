@@ -12,7 +12,11 @@ OBS 多平台直播台由主播在自己的设备上运行。设置、凭据引�
 
 选择合作应用开播后，哔哩哔哩的授权、昵称、账号标识和本场凭据经过你指定的合作服务器。请仅使用可信服务。配对密钥只用于创建会话，临时推流地址、授权令牌不写入方案。直播台会在你确认开播后调用开播接口，启用输出才转发音视频。下播或解除授权后清除对应服务器会话。
 
+使用官方事件接收服务时，已授权平台会把所选直播间的聊天、互动和公开身份信息发送给你指定的服务器。服务器只向配对的本机提供这一房间的事件，临时队列保存在内存中。断开会清除队列，主动创建的订阅会尝试取消。请仅使用可信服务。
+
 ## 繁體中文
+
+使用官方事件接收服務時，已授權平台會將所選直播間的聊天、互動和公開身分資訊傳送給指定的伺服器。伺服器僅將該房間的事件提供給配對的本機，暫存佇列保存在記憶體中。中斷連線會清除佇列並嘗試取消新建的訂閱。請僅使用可信服務。
 
 使用合作開播時，指定的合作伺服器會處理嗶哩嗶哩授權、暱稱、帳號識別碼與本場憑證。請僅使用可信服務。配對金鑰只用於建立工作階段，臨時推流網址及授權權杖不寫入方案。明確確認後才會開播，啟用輸出才會轉發影音。下播或解除授權後會清除對應伺服器工作階段。
 
@@ -23,6 +27,8 @@ OBS 多平台直播台由主播在自己的设备上运行。设置、凭据引�
 嗶哩嗶哩 Web 登入資料與推流金鑰採用相同的儲存方式。AcFun 訪客連線由獨立子程序執行。擴充平台的房間識別碼和協定選擇隨方案儲存和匯出，官方介面憑證預設僅於本次執行保留。瀏覽器擴充功能只在手動開啟後轉送所選公開區域的新增作者、留言文字和自選的互動類型、訊息編號、徽章、表情文字、金額、單位及撤回標記，不讀取 Cookie。請勿選取私聊、付費區域或個人資料。停止接收或切換方案會結束該次接收。
 
 ## English
+
+If you select an official webhook service, the authorized platform sends chat, interactions and public user details to the server you choose. The server keeps a temporary in-memory queue for the paired desktop and the configured channel. Disconnecting clears the queue and requests removal of any subscriptions created for this connection. Use only a server you trust.
 
 Optional Bilibili partner broadcasts send authorization data, display name, account ID and broadcast credentials through your chosen server. Use a trusted operator only. Pairing creates a session. Temporary stream URLs and OAuth tokens stay out of profiles. Going live requires confirmation and sending OBS media requires enabling output. Ending the broadcast or revoking access clears the corresponding server session.
 

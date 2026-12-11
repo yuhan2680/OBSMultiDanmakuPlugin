@@ -22,9 +22,10 @@ func (s *Server) sourceCommand(w http.ResponseWriter, r *http.Request, p string)
 	switch p {
 	case "/api/rooms/resolve", "/api/rooms/connect":
 		var in struct {
-			Link        string `json:"link"`
-			Web         bool   `json:"web"`
-			SessionOnly bool   `json:"sessionOnly"`
+			Link        string              `json:"link"`
+			Web         bool                `json:"web"`
+			Choice      *app.ProtocolChoice `json:"choice,omitempty"`
+			SessionOnly bool                `json:"sessionOnly"`
 		}
 		if !body(w, r, &in, false) {
 			return true
@@ -37,7 +38,7 @@ func (s *Server) sourceCommand(w http.ResponseWriter, r *http.Request, p string)
 				jsonOut(w, 200, room)
 			}
 		} else {
-			room, err := s.app.ConnectRoom(ctx, r.Header.Get("X-Profile-ID"), in.Link, in.SessionOnly, in.Web)
+			room, err := s.app.ConnectSelectedRoom(ctx, r.Header.Get("X-Profile-ID"), in.Link, in.SessionOnly, in.Web, in.Choice)
 			if err != nil {
 				reply(w, err)
 			} else {

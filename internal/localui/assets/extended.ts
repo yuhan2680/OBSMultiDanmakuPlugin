@@ -32,6 +32,9 @@ namespace ExtraRooms {
     const lang = document.documentElement.lang;
     return lang === "en" ? en : lang === "zh-TW" ? tw : cn;
   }
+  export function lookup(id: string) {
+    return sites.get(id);
+  }
   export function name(id: string) {
     return I18n.t(sites.get(id)?.name || names[id as Platform] || id);
   }
@@ -300,7 +303,7 @@ namespace ExtraRooms {
       ].some((v) => v?.toLocaleLowerCase().includes(query))
     );
   }
-  export function focus(id: string) {
+  export function focus(id: string, setup = false) {
     const card = cards.get(id);
     if (!card) return;
     showWorkspace("chat");
@@ -308,6 +311,11 @@ namespace ExtraRooms {
       const select = el<HTMLSelectElement>("filter");
       select.value = "all";
       select.dispatchEvent(new Event("change"));
+    }
+    if (setup) {
+      const panel =
+        card.root.querySelector<HTMLDetailsElement>(".source-method");
+      if (panel) panel.open = true;
     }
     card.root.focus({ preventScroll: true });
     card.root.scrollIntoView({ block: "nearest" });
@@ -358,13 +366,22 @@ namespace ExtraRooms {
     select.value = card.mode;
     const hint = node("p", "help");
     const inputs = node("div", "source-inputs");
-    const account = field(inputs, site.id + "-account", "Client ID");
+    const callback = site.id === "kick";
+    const account = field(
+      inputs,
+      site.id + "-account",
+      callback
+        ? text("合作服务器地址", "Partner server URL", "合作伺服器網址")
+        : "Client ID",
+    );
     account.autocomplete = "off";
     account.maxLength = 300;
     const credential = field(
       inputs,
       site.id + "-credential",
-      "Client Secret",
+      callback
+        ? text("服务器配对密钥", "Server pairing key", "伺服器配對金鑰")
+        : "Client Secret",
       "",
       "",
       "password",
@@ -442,23 +459,31 @@ namespace ExtraRooms {
       account.placeholder = credential.placeholder = saved
         ? I18n.t("已保存 · 留空保留原值")
         : "";
-      hint.textContent = official
-        ? text(
-            "仅填写自己注册的只读应用，切勿使用账号密码。",
-            "Enter credentials for your own read-only app. Never use your login password.",
-            "僅填寫自己註冊的唯讀應用，切勿使用帳號密碼。",
-          )
-        : select.value === "browser"
+      if (callback && !saved) account.placeholder = "https://example.org";
+      hint.textContent =
+        official && callback
           ? text(
-              "需要浏览器扩展。接收范围由你在直播页选择。",
-              "Requires the browser extension. Select a public area on the live page.",
-              "需要瀏覽器擴充功能。請在直播頁選取公開區域。",
+              "仅使用已登记平台回调的可信 HTTPS 服务器。请勿填写应用密钥或登录密码。",
+              "Use a trusted HTTPS server registered for platform events. Never enter an app secret or login password.",
+              "僅使用已登記平台回呼的可信 HTTPS 伺服器。請勿填寫應用金鑰或登入密碼。",
             )
-          : text(
-              "非官方只读连接，可能受平台规则、风控或协议变化影响。请先确认读取权限。",
-              "Unofficial read-only access. Check platform rules and permission. Site changes or limits may interrupt it.",
-              "非官方唯讀連線，可能受平台規則、風控或協定變更影響。請先確認讀取權限。",
-            );
+          : official
+            ? text(
+                "仅填写自己注册的只读应用，切勿使用账号密码。",
+                "Enter credentials for your own read-only app. Never use your login password.",
+                "僅填寫自己註冊的唯讀應用，切勿使用帳號密碼。",
+              )
+            : select.value === "browser"
+              ? text(
+                  "需要浏览器扩展。接收范围由你在直播页选择。",
+                  "Requires the browser extension. Select a public area on the live page.",
+                  "需要瀏覽器擴充功能。請在直播頁選取公開區域。",
+                )
+              : text(
+                  "非官方只读连接，可能受平台规则、风控或协议变化影响。请先确认读取权限。",
+                  "Unofficial read-only access. Check platform rules and permission. Site changes or limits may interrupt it.",
+                  "非官方唯讀連線，可能受平台規則、風控或協定變更影響。請先確認讀取權限。",
+                );
     };
     sync();
     select.addEventListener("change", sync);

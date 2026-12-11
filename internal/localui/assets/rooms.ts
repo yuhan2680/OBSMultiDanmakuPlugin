@@ -17,6 +17,66 @@ namespace RoomSetup {
   };
   let editGeneration = 0;
   let previewTimer: number | undefined;
+  let choice:
+    | { platform: string; room: string; expected: string; mode: string }
+    | undefined;
+  function previewMode(room?: Room) {
+    choice = undefined;
+    const root = el("room-protocol");
+    root.hidden = true;
+    root.replaceChildren();
+    if (!room) return;
+    const site = ExtraRooms.lookup(room.platform);
+    if (!site || site.protocols.length < 2) return;
+    const expected = statusData?.extraModes?.[site.id] || site.defaultMode;
+    const label = node(
+      "label",
+      "",
+      ExtraRooms.text("接入协议", "Chat protocol", "接入協定"),
+    );
+    const select = node("select");
+    label.htmlFor = select.id = "room-protocol-mode";
+    for (const p of site.protocols)
+      select.add(new Option(I18n.t(p.label), p.id));
+    select.value = expected;
+    const note = node("span", "help");
+    const sync = () => {
+      choice = {
+        platform: room.platform,
+        room: room.room,
+        expected,
+        mode: select.value,
+      };
+      note.textContent =
+        select.value === "official"
+          ? statusData?.extraReady?.[site.id]
+            ? ExtraRooms.text(
+                "使用本方案的官方凭据",
+                "Uses this profile's saved credentials",
+                "使用本方案的官方憑證",
+              )
+            : ExtraRooms.text(
+                "连接时设置官方凭据",
+                "Enter credentials at setup",
+                "連線時設定官方憑證",
+              )
+          : select.value === "browser"
+            ? ExtraRooms.text(
+                "需手动选取公开评论区",
+                "Select public comments in the browser",
+                "需手動選取公開留言區",
+              )
+            : ExtraRooms.text(
+                "非官方只读连接，请确认读取权限和平台规则。",
+                "Unofficial read-only chat. Check permissions and site rules.",
+                "非官方唯讀連線，請確認讀取權限和平台規則。",
+              );
+    };
+    sync();
+    select.addEventListener("change", sync);
+    root.append(label, select, note);
+    root.hidden = false;
+  }
   let waiting: Room | undefined;
   let tracked: { room: Room; setup: boolean } | undefined;
   let selectingBroadcast: Platform | undefined;
@@ -53,6 +113,8 @@ namespace RoomSetup {
   function setBusy(working: boolean) {
     busy = working;
     linkField().readOnly = working;
+    const mode = el("room-protocol").querySelector("select");
+    if (mode) mode.disabled = working;
     submit().disabled = working || !linkField().value.trim();
   }
   export function mount() {
@@ -70,14 +132,17 @@ namespace RoomSetup {
       tracked = undefined;
       field.removeAttribute("aria-invalid");
       show("");
+      previewMode();
       const link = field.value.trim();
       submit().disabled = !link || busy;
       if (!link) return;
       previewTimer = window.setTimeout(async () => {
         try {
           const room = await http<Room>("/api/rooms/resolve", "POST", { link });
-          if (generation === editGeneration)
+          if (generation === editGeneration) {
+            previewMode(room);
             show(description(room, I18n.t("已识别")));
+          }
         } catch (err) {
           if (generation !== editGeneration) return;
           field.setAttribute("aria-invalid", "true");
@@ -115,9 +180,11 @@ namespace RoomSetup {
     const room = await http<ConnectResult>("/api/rooms/connect", "POST", {
       link,
       web,
+      choice,
       sessionOnly,
     });
     linkField().value = room.url;
+    previewMode();
     if (room.next === "choose-web") {
       if (
         !web &&
@@ -135,7 +202,7 @@ namespace RoomSetup {
     }
     if (!platforms.includes(room.platform as Platform)) {
       await refresh();
-      ExtraRooms.focus(room.platform);
+      ExtraRooms.focus(room.platform, room.next === "credentials");
       show(
         description(
           room,

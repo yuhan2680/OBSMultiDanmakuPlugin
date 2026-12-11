@@ -42,6 +42,25 @@ func TestBrowserProtocolChoice(t *testing.T) {
   apply();
   await wait(()=>statusData.extraModes?.twitcasting==="browser"&&card().querySelector(".extra-how"));
   if(document.querySelector(".source-inputs input").value)throw Error("retained credential");
+  const field=document.querySelector("#room-link");
+  field.value="https://kick.com/channel";
+  field.dispatchEvent(new Event("input"));
+  await wait(()=>document.querySelector("#room-protocol-mode")?.length===3);
+  const protocol=document.querySelector("#room-protocol-mode");
+  if(protocol.value!=="web")throw Error("Kick default");
+  protocol.value="official";
+  protocol.dispatchEvent(new Event("change"));
+  document.querySelector("#room-connect").click();
+  const kick=()=>document.querySelector("#extra-kick .source-method");
+  await wait(()=>kick()?.open&&statusData.extraModes?.kick==="official");
+  if(statusData.chats.kick.state!=="ACTION_REQUIRED"||kick().querySelector("select").value!=="official"||kick().textContent.includes("Client Secret"))throw Error("wrong Kick setup");
+  const pair=kick().querySelectorAll(".source-inputs input");
+  if(pair[1].type!=="password"||!pair[2].checked||pair[0].placeholder!=="https://example.org")throw Error("insecure pairing");
+  pair[0].value="https://partner.example.org";
+  pair[1].value="A".repeat(43);
+  kick().querySelector(".source-method-body > button").click();
+  await wait(()=>statusData.extraReady?.kick);
+  if(statusData.chats.kick.state!=="DISCONNECTED"||JSON.stringify(await http("/api/profiles/export")).includes("partner.example.org"))throw Error("unexpected automatic connection or exported partner");
   await report("ok");
  }catch(e){await report(String(e.stack||e))}
 })()`)

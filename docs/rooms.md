@@ -6,9 +6,10 @@
 
 ## 选择接收方式
 
-支持多种接收方式的房间会显示 **接入协议**。选好后点击 **应用设置**，再点房间旁的连接按钮。更改会断开旧连接并清空本房间记录，程序会为当前方案记住选择。遇到限流、权限不足或站点改版时，请核对平台规则，再决定是否手动改用另一种方式。
+粘贴扩展房间链接后，等到显示 **已识别**，可在链接下方先选协议再连接。已添加的房间可直接展开 **接入协议**。选好后点击 **应用设置**，再点房间旁的连接按钮。更改会断开旧连接并清空本房间记录，程序会为当前方案记住选择。遇到限流、权限不足或站点改版时，请核对平台规则，再决定是否手动改用另一种方式。
 
 - **浏览器扩展** 支持下列全部扩展房间，只接收你选中的公开区域。窗口中可选礼物、醒目留言、会员、徽章和撤回标识。如何匹配取决于网页实际显示的信息。
+- **Kick 官方事件** 需要有公网回调的自有应用。选择这个协议后，在本机填写可信的 HTTPS 服务器地址和配对密钥。支持公开聊天、徽章、原生表情、关注、订阅、赠订和 KICKs 礼物。[部署与权限说明](kick-partner.md)
 - **TwitCasting 官方 API v2** 适合已注册应用的用户。填写自己的 Client ID 和 Client Secret，默认只在本次运行中保存。程序仅请求公开的当前直播和评论，约每两秒读取一次，每次最多 50 条，不会访问受保护直播。[官方授权、配额与评论接口](https://apiv2-doc.twitcasting.tv/)
 - **SHOWROOM** 默认接收实时评论和礼物。可在 **接入协议** 中改成仅轮询近期评论。
 - **虎牙** 的[旧开放 API](https://dev.huya.com/docs/miniapp/dev/open/proto/)已标记下线。当前使用浏览器扩展。
@@ -22,7 +23,7 @@
 | AcFun | `live.acfun.cn/live/123456` | 使用主播 UID。文字、礼物、守护团、关注和富文本。连接时会临时启动一个同名子进程，断开后结束。 |
 | NicoNico 生放送 | `live.nicovideo.jp/watch/lv123456789` 或 `nico.ms/lv123456789` | 使用节目编号。支持个人直播和官方节目，读取实时评论、徽章和礼物点数。需要允许访客进入的直播节目。 |
 | SHOWROOM | `www.showroom-live.com/r/room_name` 或 `www.showroom-live.com/room/profile?room_id=123` | 显示最近评论，再用 WebSocket 接收新评论和礼物。点数是目录里每件礼物的标称值，未知礼物保留编号。另可选择每 5 秒轮询评论，高峰时可能遗漏。 |
-| Kick | `kick.com/channel` 或 `kick.com/popout/channel/chat` | 公开聊天、撤回、订阅和赠送订阅。 |
+| Kick | `kick.com/channel` 或 `kick.com/popout/channel/chat` | 公开聊天、徽章、原生表情、撤回、订阅和赠送订阅。 |
 | 斗鱼 | `www.douyu.com/123456` | 文字、徽章、礼物、酬勤、进房和开关播事件。请用数字房间号。 |
 
 这些站点使用各自的公开网页协议，随站点变更可能失效。协议线索与依赖包括 [AcFun danmu](https://github.com/orzogc/acfundanmu)、[NicoNico 消息定义](https://github.com/n-air-app/nicolive-comment-protobuf)、[NDGRClient](https://github.com/tsukumijima/NDGRClient)、[SHOWROOM 评论](https://github.com/wlerin/showroom/blob/master/showroom/api/endpoints/live.py)、[实时订阅格式](https://qiita.com/TYoichiro/items/535137094d6ca413b10f)、[Kick 消息](https://github.com/malithedeveloper/streamer-bot-kick-socket/blob/main/docs/WEBSOCKET-EVENTS.md) 和 [斗鱼弹幕](https://github.com/Kexiii/pydouyu)。

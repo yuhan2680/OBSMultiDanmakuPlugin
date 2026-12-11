@@ -36,7 +36,7 @@ var I18n;
                 : undefined;
         return catalog && Object.prototype.hasOwnProperty.call(catalog, key)
             ? catalog[key]
-            : key;
+            : key.replace(/：operator action required$/, "");
     }
     I18n.t = t;
     function f(key, ...args) {
