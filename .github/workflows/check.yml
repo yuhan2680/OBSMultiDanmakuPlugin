@@ -165,3 +165,7 @@ jobs:
       - name: Check OBS capture coverage on a dedicated Windows 11 ARM VM
         shell: pwsh
         run: ./scripts/obscheck/hosted.ps1
+      - name: Exercise temporary test-signed MSIX packages on Windows 11
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        shell: powershell
+        run: ./scripts/msix/hosted.ps1

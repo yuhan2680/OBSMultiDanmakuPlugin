@@ -1,6 +1,6 @@
 # Windows 安装包与代码签名
 
-维护者可以用同一份 x64 EXE 生成 MSIX。该包使用普通桌面应用的权限，从开始菜单启动直播台。构建机需要 Windows 和 Windows SDK 中的 MakeAppx，正式签名还需同版 SignTool。默认直接从 PATH 查找这些工具，也可以用 `-SdkBin` 指定 SDK 的 x64 二进制目录。[Microsoft 桌面应用封装指南](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-manual-conversion)
+维护者可以用 x64 或 ARM64 EXE 生成对应架构的 MSIX。该包使用普通桌面应用的权限，从开始菜单启动直播台。构建机需要 Windows 和 Windows SDK 中的 MakeAppx，正式签名还需同版 SignTool。默认直接从 PATH 查找这些工具，也可以用 `-SdkBin` 指定与构建机匹配的 SDK 二进制目录。[Microsoft 桌面应用封装指南](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-manual-conversion)
 
 ## 检查包内容
 
@@ -12,6 +12,14 @@ Get-FileHash dist\inspect\multistream.exe, dist\multistream.exe
 ```
 
 版本号需包含四段整数，每段介于 0 与 65535。脚本将 EXE、应用图标和清单写入临时目录，通过 MakeAppx 的语义校验后生成包及其 SHA-256 摘要。已在 Windows 使用 SDK 10.0.26100 的 MakeAppx 完成打包、解包并核对 EXE 哈希。未签名包供检查构建内容，可安装发行包需要受设备信任的签名。[MakeAppx 用法](https://learn.microsoft.com/en-us/windows/msix/package/create-app-package-with-makeappx-tool)
+
+打包工具从输入文件的 PE 头识别 x64 和 ARM64，输出文件名和包清单中的架构随之调整。可通过 `-Executable` 指定对应的 Windows 单文件。开发机已对两个架构执行 MakeAppx 打包、解包，检查清单和解包后文件的 SHA-256。
+
+## 临时签名与安装测试
+
+推送到主分支后，Windows 11 ARM 托管虚拟机运行 [MSIX 验收脚本](../scripts/msix/hosted.ps1)。脚本只允许在指定的一次性虚拟机中执行。它会生成三小时有效、密钥不可导出的测试证书，仅将这张非 CA 证书加入访客系统的 `TrustedPeople`。测试 EXE 与包均本地签名，不上传签名包、证书或密钥。
+
+每种架构分别安装两个连续版本。脚本核对安装后的文件摘要，通过 Windows 应用标识启动，检查进程的包族、控制台 HTTP 响应和回环监听，随后卸载并清理证书。验收结果请看对应版本的 GitHub Actions 作业。正式分发仍需下方的发布者证书和受信任时间戳。[Microsoft 测试证书要求](https://learn.microsoft.com/en-us/windows/msix/package/create-certificate-package-signing) · [应用激活接口](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-iapplicationactivationmanager-activateapplication)
 
 ## 使用发布者证书签名
 

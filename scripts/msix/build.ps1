@@ -36,11 +36,16 @@ try {
     if ($reader.ReadUInt16() -ne 0x5A4D) { throw 'Expected a Windows executable.' }
     $reader.BaseStream.Position = 0x3c
     $reader.BaseStream.Position = $reader.ReadUInt32()
-    if ($reader.ReadUInt32() -ne 0x4550 -or $reader.ReadUInt16() -ne 0x8664) { throw 'Expected an x64 PE executable.' }
+    if ($reader.ReadUInt32() -ne 0x4550) { throw 'Expected a PE image.' }
+    $architecture = switch ($reader.ReadUInt16()) {
+        0x8664 { 'x64' }
+        0xAA64 { 'arm64' }
+        default { throw 'Expected an x64 or ARM64 Windows executable.' }
+    }
 } finally { $reader.Dispose() }
 $outDir = [IO.Directory]::CreateDirectory($OutputDirectory).FullName
 $suffix = if ($signed) { '' } else { '-unsigned' }
-$dest = Join-Path $outDir "multistream-$Version-x64$suffix.msix"
+$dest = Join-Path $outDir "multistream-$Version-$architecture$suffix.msix"
 if ([IO.File]::Exists($dest)) { throw "Package already exists at $dest" }
 $workspace = Join-Path $outDir ('.msix-' + [guid]::NewGuid().ToString('N'))
 $assets = [IO.Directory]::CreateDirectory((Join-Path $workspace 'content/Assets')).FullName
@@ -50,6 +55,7 @@ try {
     [IO.File]::Copy($inputFile, $program)
     [xml]$manifest = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'AppxManifest.xml'))
     $manifest.Package.Identity.SetAttribute('Version', $Version.ToString())
+    $manifest.Package.Identity.SetAttribute('ProcessorArchitecture', $architecture)
     if ($signed) {
         Sign-Artifact $program
         $manifest.Package.Identity.SetAttribute('Publisher', $cert.Subject)
