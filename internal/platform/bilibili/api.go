@@ -3,21 +3,17 @@ package bilibili
 import (
 	"bytes"
 	"context"
-	"crypto/hmac"
-	"crypto/md5"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/bilisign"
 )
 
 const apiBase = "https://live-open.biliapi.com/v2/app/"
@@ -41,25 +37,7 @@ type project struct {
 }
 
 func sign(req *http.Request, body []byte, cred credentials, now time.Time, nonce string) {
-	hash := md5.Sum(body) // Bilibili's required content checksum. Authentication uses HMAC-SHA256.
-	fields := [][2]string{
-		{"x-bili-accesskeyid", cred.accessKey},
-		{"x-bili-content-md5", hex.EncodeToString(hash[:])},
-		{"x-bili-signature-method", "HMAC-SHA256"},
-		{"x-bili-signature-nonce", nonce},
-		{"x-bili-signature-version", "1.0"},
-		{"x-bili-timestamp", strconv.FormatInt(now.Unix(), 10)},
-	}
-	lines := make([]string, 0, len(fields))
-	for _, f := range fields {
-		req.Header.Set(f[0], f[1])
-		lines = append(lines, f[0]+":"+f[1])
-	}
-	mac := hmac.New(sha256.New, []byte(cred.secret))
-	mac.Write([]byte(strings.Join(lines, "\n")))
-	req.Header.Set("Authorization", hex.EncodeToString(mac.Sum(nil)))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json")
+	bilisign.Sign(req, body, cred.accessKey, cred.secret, "1.0", now, nonce)
 }
 
 type api struct {

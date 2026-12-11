@@ -219,6 +219,10 @@ function createRows() {
         const actions = node("div", "dest-actions");
         actions.append(button(I18n.t("设置"), settings), button(I18n.t("启用"), async () => {
             const target = cfg.targets.find((x) => x.id === p);
+            if (p === "bilibili" && statusData.biliLive?.revision) {
+                await BiliLive.toggle(statusData.biliLive);
+                return;
+            }
             await http(`/api/targets/${p}/${target.enabled ? "stop" : "start"}`, "POST");
             await refresh();
         }, p + "-toggle"));
@@ -292,7 +296,9 @@ function render(s) {
         const p = t.id;
         if (!platforms.includes(p))
             continue;
-        if (t.enabled)
+        const partner = p === "bilibili" && s.biliLive?.revision ? s.biliLive : undefined;
+        const targetOn = partner ? partner.enabled : t.enabled;
+        if (targetOn)
             enabled++;
         const out = s.outputs?.[p], chat = s.chats?.[p];
         const defaultLabel = {
@@ -302,11 +308,13 @@ function render(s) {
         }[p];
         el(p + "-label").textContent =
             t.label && t.label !== defaultLabel ? t.label : I18n.t(defaultLabel);
-        const configured = s.setups?.[p]?.ingestSaved || (t.has?.ingestURL && t.has?.streamKey)
-            ? I18n.t("推流地址和密钥已保存")
-            : t.has?.ingestURL
-                ? I18n.t("推流地址已保存")
-                : I18n.t("待设置推流地址");
+        const configured = partner
+            ? I18n.t(BiliLive.caption(partner))
+            : s.setups?.[p]?.ingestSaved || (t.has?.ingestURL && t.has?.streamKey)
+                ? I18n.t("推流地址和密钥已保存")
+                : t.has?.ingestURL
+                    ? I18n.t("推流地址已保存")
+                    : I18n.t("待设置推流地址");
         el(p + "-configured").textContent =
             (t.label && t.label !== defaultLabel ? names[p] + " · " : "") +
                 configured;
@@ -322,7 +330,11 @@ function render(s) {
             .join(" · ");
         el(p + "-rate").textContent = bitrate(out?.bitrate);
         el(p + "-bytes").textContent = bytes(out?.bytesSent ?? 0);
-        el(p + "-toggle").textContent = t.enabled ? I18n.t("停用") : I18n.t("启用");
+        const toggle = el(p + "-toggle");
+        toggle.disabled =
+            !!partner &&
+                (partner.stage !== "live" || (!partner.enabled && !!partner.detail));
+        toggle.textContent = targetOn ? I18n.t("停用") : I18n.t("启用");
         const ch = chat?.state || "DISCONNECTED";
         const navState = el(p + "-nav-state");
         navState.dataset.state = ch;
@@ -363,6 +375,7 @@ function render(s) {
     OperatorControls.update(s);
     Destinations.status(s.outputs);
     RoomSetup.update(s);
+    BiliLive.update(s.biliLive);
     ExtraRooms.update(s);
 }
 async function refresh() {
@@ -586,7 +599,7 @@ async function saveSettings() {
         t.secrets = {};
         for (const name of secrets[editing]) {
             const box = input(name);
-            if (box?.value && !box.closest("[hidden]"))
+            if (box?.value && !box.disabled && !box.closest("[hidden]"))
                 t.secrets[name] = box.value;
         }
     }
@@ -633,6 +646,7 @@ function buildTarget(root, p) {
         center.target = "_blank";
         center.rel = "noopener noreferrer";
         media.append(center);
+        BiliLive.mount(media);
     }
     else {
         const setup = button(I18n.t("授权并获取推流码"), () => RoomSetup.authorize(p, true), "authorize-ingest");

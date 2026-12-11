@@ -39,10 +39,13 @@ func TestConsoleSession(t *testing.T) {
 		s.ServeHTTP(w, r)
 		return w
 	}
+	if req("GET", "/api/bili-live/qr", "", "", "").Code != 401 {
+		t.Fatal("unauthorized qr")
+	}
 	if req("GET", "/api/status", "", "", "").Code != 401 {
 		t.Fatal("status without session")
 	}
-	for _, path := range []string{"/api/diagnostics", "/api/profiles/export", "/api/chat/export", "/api/dock/ticket", "/api/obs/profile/write", "/api/rooms/resolve", "/api/rooms/connect", "/api/platform/setup"} {
+	for _, path := range []string{"/api/diagnostics", "/api/profiles/export", "/api/chat/export", "/api/dock/ticket", "/api/obs/profile/write", "/api/rooms/resolve", "/api/rooms/connect", "/api/platform/setup", "/api/bili-live"} {
 		if req("POST", path, "{}", base, "").Code != 401 {
 			t.Fatal("unauthenticated access", path)
 		}
@@ -68,7 +71,7 @@ func TestConsoleSession(t *testing.T) {
 	if req("POST", "/api/ingest/rotate", "{}", base, "").Code != 403 {
 		t.Fatal("missing csrf")
 	}
-	for _, path := range []string{"/api/overlay/twitch", "/api/chat/export", "/api/platform/send", "/api/profiles/select", "/api/dock/ticket", "/api/rooms/resolve", "/api/rooms/connect", "/api/platform/setup"} {
+	for _, path := range []string{"/api/overlay/twitch", "/api/chat/export", "/api/platform/send", "/api/profiles/select", "/api/dock/ticket", "/api/rooms/resolve", "/api/rooms/connect", "/api/platform/setup", "/api/bili-live"} {
 		if req("POST", path, "{}", base, "").Code != 403 {
 			t.Fatal("accepted command without CSRF", path)
 		}

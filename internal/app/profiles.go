@@ -29,6 +29,9 @@ func (a *App) SelectProfile(id string) error {
 	if a.store.Profiles().Active == id {
 		return nil
 	}
+	if a.bili != nil {
+		return errLiveBusy
+	}
 	if a.engine.Status().Input != "IDLE" {
 		return errors.New("切换方案前，请先停止转推")
 	}

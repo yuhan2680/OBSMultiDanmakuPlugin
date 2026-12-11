@@ -62,6 +62,9 @@ type App struct {
 	manualStop      map[string]bool
 	inputWatch      sync.WaitGroup
 	studioWatch     sync.WaitGroup
+	bili            *biliSession // guarded by op, never stored in the profile
+	biliStatus      BiliStatus   // snapshot guarded by mu
+	biliWatch       sync.WaitGroup
 }
 
 func New(store *config.Store, launch func(string) error) *App {
@@ -112,9 +115,10 @@ func (a *App) status(profileID string) map[string]any {
 	}
 	setups := maps.Clone(a.setups)
 	studio := a.studioStatus
+	bili := a.biliStatus
 	a.mu.Unlock()
 	mix, until := a.Events.MixStatus()
-	return map[string]any{"emoteSession": a.EmoteCache().Session, "youtubeMixCandidate": a.Events.MixCandidate(), "youtubeMixSession": mix, "youtubeMixUntil": until, "profileID": profileID, "extraRooms": settings.Extra, "rooms": rooms, "armed": m.Input != "IDLE", "obsURL": fmt.Sprintf("rtmp://127.0.0.1:%d/live", settings.Port),
+	return map[string]any{"biliLive": bili, "emoteSession": a.EmoteCache().Session, "youtubeMixCandidate": a.Events.MixCandidate(), "youtubeMixSession": mix, "youtubeMixUntil": until, "profileID": profileID, "extraRooms": settings.Extra, "rooms": rooms, "armed": m.Input != "IDLE", "obsURL": fmt.Sprintf("rtmp://127.0.0.1:%d/live", settings.Port),
 		"input": map[string]any{"state": m.Input, "error": m.Error, "bitrate": m.InputBitrate, "codec": m.Codec, "uptime": m.Uptime}, "outputs": m.Targets, "chats": states, "setups": setups, "studio": studio}
 }
 
@@ -270,6 +274,9 @@ func (a *App) Configure(f Form) error {
 			}
 		}
 	}
+	if a.bili != nil && mediaChanged["bilibili"] {
+		return errLiveBusy
+	}
 	if err := next.Validate(); err != nil {
 		return err
 	}
@@ -397,6 +404,9 @@ func (a *App) armRelay() error {
 func (a *App) Target(id string, start bool) error {
 	a.op.Lock()
 	defer a.op.Unlock()
+	if a.bili != nil && id == "bilibili" {
+		return errLiveBusy
+	}
 	s := a.store.Settings()
 	ep := endpoint{}
 	if start {
@@ -424,6 +434,9 @@ func (a *App) ClearSecrets(profileID, id string) error {
 	defer a.op.Unlock()
 	if err := a.checkProfile(profileID); err != nil {
 		return err
+	}
+	if a.bili != nil && id == "bilibili" {
+		return errLiveBusy
 	}
 	a.stopJob(id)
 	s := a.store.Settings()
@@ -680,4 +693,5 @@ func (a *App) Close() {
 	a.emoteCache.Load().Close()
 	a.op.Unlock()
 	a.studioWatch.Wait()
+	a.biliWatch.Wait()
 }

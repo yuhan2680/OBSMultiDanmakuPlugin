@@ -28,6 +28,7 @@ var content embed.FS
 var staticFiles = map[string]string{
 	"/":                 "assets/index.html",
 	"/app.js":           "assets/app.js",
+	"/bililive.js":      "assets/bililive.js",
 	"/app.css":          "assets/app.css",
 	"/views.js":         "assets/views.js",
 	"/views.css":        "assets/views.css",
@@ -188,6 +189,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		switch p {
+		case "/api/bili-live/qr":
+			s.biliQR(w, r)
 		case "/api/rooms/sites":
 			jsonOut(w, 200, rooms.Sites)
 		case "/api/status":
@@ -222,6 +225,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if !equal(r.Header.Get("X-CSRF-Token"), s.csrf) {
 		fail(w, 403, "操作校验失败，请刷新控制台")
+		return
+	}
+	if r.Method == "POST" && p == "/api/bili-live" {
+		s.biliCommand(w, r)
 		return
 	}
 	if s.emoteCommand(w, r, p) || s.operatorCommand(w, r, p) || s.profileCommand(w, r, p) || s.destinationCommand(w, r, p) || s.sourceCommand(w, r, p) {

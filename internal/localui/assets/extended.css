@@ -140,3 +140,33 @@
 .extra-options .extra-tools {
   padding-top: 6px;
 }
+.partner-panel {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.partner-panel summary {
+  padding: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.partner-section:not([hidden]) {
+  display: grid;
+  padding: 0 12px 12px;
+  gap: 10px;
+}
+.partner-section p {
+  margin: 0;
+  line-height: 1.6;
+}
+.partner-account {
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+.partner-qr {
+  margin: auto;
+  width: min(100%, 280px);
+  border-radius: 6px;
+  image-rendering: pixelated;
+}

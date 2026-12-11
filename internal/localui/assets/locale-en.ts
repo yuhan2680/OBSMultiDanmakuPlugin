@@ -1,4 +1,75 @@
 const englishCatalog: Record<string, string> = {
+  合作应用开播: "Go live with an approved partner app",
+  "仅适用于获得专项批准的合作应用。请使用自己的服务器，普通主播可直接粘贴上方推流地址。":
+    "For approved partner apps with a private server. Most streamers can paste their stream URL above.",
+  合作服务器: "Partner server",
+  服务器配对密钥: "Server pairing key",
+  "只用于本次配对，请勿填写 B 站应用密钥。":
+    "For this pairing only. Never enter the Bilibili app secret here.",
+  "我已取得本应用的专项开播许可，并信任此服务器。":
+    "This app has Bilibili live approval and I trust this server.",
+  在浏览器授权: "Authorize in browser",
+  "请确认应用已获批，并填写服务器配对密钥":
+    "Confirm approval and enter your server pairing key.",
+  "正在连接合作服务器…": "Connecting to partner server…",
+  "请在系统浏览器中确认哔哩哔哩账号。":
+    "Confirm your Bilibili account in your browser.",
+  "用哔哩哔哩手机客户端扫码确认本场，切勿分享二维码。":
+    "Scan in the Bilibili mobile app. Keep this QR code private.",
+  "扫码成功。请核对账号和分区，确认后平台会立即开播。":
+    "Scan confirmed. Check the account and category. Confirming starts a real broadcast.",
+  "正在向平台申请开播，请勿重复操作。": "Requesting a broadcast. Please wait.",
+  "本场推流码仅在内存中保留。停止转推不会下播，结束本场或退出程序会请求下播。":
+    "The stream key stays in memory. Stopping the relay leaves the broadcast open. Ending the show or exiting the app requests a stop.",
+  "正在结束本场…": "Ending this broadcast…",
+  授权未完成: "Authorization incomplete",
+  请检查直播中心: "Check your Live Center",
+  "合作开播 · 本场推流码已就绪": "Partner broadcast · Stream key ready",
+  "合作开播 · 请打开设置查看": "Partner broadcast · Open settings",
+  "本场直播状态已更改，请查看最新状态后重试":
+    "The broadcast has changed. Check its current status and try again.",
+  "启用本场哔哩哔哩输出？OBS 画面和声音将转发至 {0}。":
+    "Enable Bilibili output for this broadcast? OBS video and audio will be sent to {0}.",
+  "{0} · 分区 {1}": "{0} · Category {1}",
+  本场开播二维码: "Broadcast approval QR code",
+  确认开播并取得推流码: "Go live and fetch stream key",
+  "立即在账号 {0}、分区 {1} 开播？取得推流码后仍需单独启用输出。":
+    "Go live now as {0} in category {1}? You will enable the output separately.",
+  暂停本场输出: "Pause output",
+  启用本场输出: "Enable output",
+  结束本场并下播: "End broadcast",
+  取消本场授权: "Cancel this request",
+  "停止本机哔哩哔哩输出并请求平台下播？":
+    "Stop Bilibili output and request the platform to end the broadcast?",
+  移除本场记录: "Dismiss this broadcast",
+  "请先在直播中心确认已下播。仅移除合作记录，继续？":
+    "Check Live Center first. This only removes the session record. Continue?",
+  请先停用哔哩哔哩的手动推流目标: "Disable manual Bilibili output first.",
+  请先结束或取消当前哔哩哔哩合作开播:
+    "End or cancel the current Bilibili partner broadcast first.",
+  "请填写合作服务器的 HTTPS 域名，不要包含路径、参数或账号":
+    "Use the server's HTTPS origin without paths, parameters or credentials.",
+  合作服务器端口无效: "Invalid partner server port.",
+  "合作服务暂不可用，请检查服务器地址和网络连接":
+    "Partner service unavailable. Check the server address and connection.",
+  "合作会话已失效，请核对平台状态后重新授权":
+    "Session expired. Check the platform before authorizing again.",
+  "合作服务未接受操作，请核对配对密钥、审批与会话状态":
+    "Partner service declined. Check pairing, approval and session state.",
+  "无法打开哔哩哔哩授权页，请检查默认浏览器":
+    "Could not open Bilibili authorization. Check your default browser.",
+  "无法确认下播，请重试或在直播中心确认已下播再移除本场":
+    "Could not verify the end. Retry or check Live Center before dismissing.",
+  "开播状态未知，已停用本机输出。请在直播中心核对状态":
+    "Broadcast status unknown. Local output disabled. Check Live Center.",
+  "合作服务返回的场次不匹配，请核对直播中心":
+    "Broadcast mismatch. Check Live Center.",
+  "未能授权或开播，请核对账号、合作权限与身份验证":
+    "Could not authorize or go live. Check the account, permissions and identity verification.",
+  "开播结果未知，请在直播中心核对，勿重复开播":
+    "Result unknown. Check Live Center before attempting another start.",
+  "已开播，但推流地址无效或已更改，请结束本场":
+    "The broadcast started but the ingest URL is invalid or changed. End this broadcast.",
   导出失败: "Export failed",
   暂停: "Pause",
   继续: "Resume",
