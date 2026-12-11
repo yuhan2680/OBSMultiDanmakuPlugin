@@ -11,7 +11,7 @@
 | 站点 | 链接示例 | 目前接收的内容 |
 | --- | --- | --- |
 | AcFun | `live.acfun.cn/live/123456` | 使用主播 UID。文字、礼物、守护团、关注和富文本。连接时会临时启动一个同名子进程，断开后结束。 |
-| NicoNico 生放送 | `live.nicovideo.jp/watch/lv123456789` 或 `nico.ms/lv123456789` | 使用节目编号。实时评论、徽章和礼物点数。需要允许访客进入的直播节目。 |
+| NicoNico 生放送 | `live.nicovideo.jp/watch/lv123456789` 或 `nico.ms/lv123456789` | 使用节目编号。支持个人直播和官方节目，读取实时评论、徽章和礼物点数。需要允许访客进入的直播节目。 |
 | SHOWROOM | `www.showroom-live.com/r/room_name` 或 `www.showroom-live.com/room/profile?room_id=123` | 按时间显示最近的评论，再每 5 秒更新。高峰时超过站点返回窗口的评论可能遗漏。 |
 | Kick | `kick.com/channel` 或 `kick.com/popout/channel/chat` | 公开聊天、撤回、订阅和赠送订阅。 |
 | 斗鱼 | `www.douyu.com/123456` | 文字、徽章、礼物、酬勤、进房和开关播事件。请用数字房间号。 |

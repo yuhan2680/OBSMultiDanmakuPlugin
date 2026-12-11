@@ -142,12 +142,23 @@ func TestWatchHeartbeatViewRotationAndGifts(t *testing.T) {
 	}
 }
 
+func TestUserBroadcastDiscovery(t *testing.T) {
+	const endpoint = "wss://a.live2.nicovideo.jp/unama/wsapi/v2/watch/456"
+	client := &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
+		data := `{"program":{"nicoliveProgramId":"lv5","status":"ON_AIR"},"site":{"relive":{"webSocketUrl":"` + endpoint + `"}}}`
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`<script id="embedded-data" data-props="` + html.EscapeString(data) + `"></script>`))}, nil
+	})}
+	if got, err := discover(t.Context(), client, "https://live.nicovideo.jp/watch/lv5", "lv5"); err != nil || got != endpoint {
+		t.Fatal(got, err)
+	}
+}
+
 func TestProgramRestrictionsAndMalformedFrames(t *testing.T) {
 	for _, tc := range []struct {
 		props  string
 		expect error
 	}{
-		{`"status":"ENDED"`, chat.ErrEnded}, {`"status":"BEFORE_OPEN"`, chat.ErrWaiting}, {`"status":"ON_AIR","isMemberOnly":true`, chat.ErrAction},
+		{`"status":"RELEASED"`, chat.ErrWaiting}, {`"status":"ENDED"`, chat.ErrEnded}, {`"status":"BEFORE_OPEN"`, chat.ErrWaiting}, {`"status":"ON_AIR","isMemberOnly":true`, chat.ErrAction},
 	} {
 		client := &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
 			v := `{"program":{"nicoliveProgramId":"lv5",` + tc.props + `},"site":{"relive":{"webSocketUrl":"wss://a.live2.nicovideo.jp/wsapi/v2/test"}}}`

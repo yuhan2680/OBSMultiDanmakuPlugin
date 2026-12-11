@@ -170,7 +170,7 @@ func discover(ctx context.Context, client *http.Client, pageURL, room string) (s
 			switch info.Program.Status {
 			case "ENDED":
 				return "", errEnded
-			case "BEFORE_OPEN", "BEFORE_START", "RESERVED":
+			case "BEFORE_OPEN", "BEFORE_START", "RESERVED", "RELEASED":
 				return "", fmt.Errorf("Niconico 节目尚未开播：%w", chat.ErrWaiting)
 			case "ON_AIR":
 			default:
@@ -179,7 +179,9 @@ func discover(ctx context.Context, client *http.Client, pageURL, room string) (s
 			if info.Program.IsMemberOnly || info.Program.IsPayProgram || info.Site.Relive.WebSocketURL == "" {
 				return "", errAccess
 			}
-			if !validEndpoint(info.Site.Relive.WebSocketURL, "wss", "/wsapi/") {
+			// User-hosted programs and official broadcasts use distinct watch paths.
+			endpoint := info.Site.Relive.WebSocketURL
+			if !validEndpoint(endpoint, "wss", "/wsapi/") && !validEndpoint(endpoint, "wss", "/unama/wsapi/") {
 				return "", errFormat
 			}
 			return info.Site.Relive.WebSocketURL, nil
