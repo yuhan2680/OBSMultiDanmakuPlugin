@@ -1,0 +1,107 @@
+package app
+
+import (
+	"errors"
+	"strings"
+	"unicode"
+
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
+)
+
+type ExtraSite struct {
+	rooms.Site
+	Protocols []Protocol `json:"protocols"`
+	Default   string     `json:"defaultMode"`
+}
+
+func ExtraSites() []ExtraSite {
+	available := make([]ExtraSite, 0, len(rooms.Sites))
+	for _, site := range rooms.Sites {
+		available = append(available, ExtraSite{site, protocolsFor(site.ID), site.DefaultMode()})
+	}
+	return available
+}
+
+type ProtocolEdit struct {
+	Platform    string `json:"platform"`
+	Room        string `json:"room"`
+	Expected    string `json:"expected"`
+	Mode        string `json:"mode"`
+	Account     string `json:"account,omitempty"`
+	Credential  string `json:"credential,omitempty"`
+	SessionOnly bool   `json:"sessionOnly,omitempty"`
+	Clear       bool   `json:"clear,omitempty"`
+}
+
+func (a *App) extraReady(cfg config.Settings) map[string]bool {
+	result := map[string]bool{}
+	for id := range cfg.Extra {
+		if a.store.Has(id+"/account") && a.store.Has(id+"/credential") {
+			result[id] = true
+		}
+	}
+	return result
+}
+
+// SetProtocol commits the protocol and any new credential pair as one edit.
+// A change invalidates the previous source, including buffered browser batches.
+func (a *App) SetProtocol(profile string, in ProtocolEdit) error {
+	a.op.Lock()
+	defer a.op.Unlock()
+	if err := a.checkProfile(profile); err != nil {
+		return err
+	}
+	cfg := a.store.Settings()
+	id := in.Platform
+	site, ok := rooms.Lookup(id)
+	if !ok || in.Room == "" || cfg.Extra[id] != in.Room || cfg.ExtraMode(id) != in.Expected {
+		return errors.New("直播间或协议已更改，请重新打开设置")
+	}
+	if !site.Supports(in.Mode) {
+		return errors.New("该平台不支持所选聊天协议")
+	}
+	account, credential := strings.TrimSpace(in.Account), strings.TrimSpace(in.Credential)
+	changes := map[string]string{}
+	supplied := account != "" || credential != ""
+	if supplied || in.Clear {
+		if !site.Supports("official") || in.Clear && supplied {
+			return errors.New("平台接口凭据格式无效")
+		}
+		if !in.Clear {
+			if in.Mode != "official" || account == "" || credential == "" {
+				return errors.New("请同时填写本平台的两项凭据，或同时留空保留原值")
+			}
+			if err := validateAccount(id, account, credential); err != nil {
+				return err
+			}
+		}
+		changes[id+"/account"], changes[id+"/credential"] = account, credential
+	}
+	if in.Mode == in.Expected && len(changes) == 0 {
+		return nil
+	}
+	if cfg.ExtraModes == nil {
+		cfg.ExtraModes = make(map[string]string)
+	}
+	cfg.ExtraModes[id] = in.Mode
+	if err := a.store.Update(&cfg, changes, in.SessionOnly); err != nil {
+		return err
+	}
+	a.stopJob(id)
+	a.Events.ForgetSource(id)
+	return nil
+}
+
+func validateAccount(id, account, credential string) error {
+	if len(account) > 300 || len(credential) > 2048 || strings.IndexFunc(account+credential, unicode.IsControl) >= 0 {
+		return errors.New("平台接口凭据格式无效")
+	}
+	switch id {
+	case "twitcasting":
+		if !strings.Contains(account, ":") && strings.IndexFunc(account+credential, unicode.IsSpace) < 0 {
+			return nil
+		}
+	}
+	return errors.New("平台接口凭据格式无效")
+}

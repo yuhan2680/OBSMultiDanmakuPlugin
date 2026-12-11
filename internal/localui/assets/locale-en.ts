@@ -1,4 +1,19 @@
 const englishCatalog: Record<string, string> = {
+  实时评论与礼物: "Live comments and gifts",
+  "官方 API v2": "Official API v2",
+  只读直连: "Read-only direct",
+  评论轮询: "Comment polling",
+  浏览器扩展: "Browser extension",
+  请配置本平台的官方接口凭据:
+    "Configure this platform’s official API credentials.",
+  消息已撤回: "Message deleted",
+  该平台不支持所选聊天协议:
+    "This platform does not support the selected protocol.",
+  平台接口凭据格式无效: "Invalid API credentials format.",
+  "直播间或协议已更改，请重新打开设置":
+    "Room or protocol changed. Reopen settings.",
+  "请同时填写本平台的两项凭据，或同时留空保留原值":
+    "Enter both fields, or leave both empty to keep the current credentials.",
   合作应用开播: "Go live with an approved partner app",
   "仅适用于获得专项批准的合作应用。请使用自己的服务器，普通主播可直接粘贴上方推流地址。":
     "For approved partner apps with a private server. Most streamers can paste their stream URL above.",

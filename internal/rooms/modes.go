@@ -1,0 +1,24 @@
+package rooms
+
+// The default preserves existing profiles. Only the operator can change
+// transport. A service refusal never falls back to a different protocol.
+func (s Site) DefaultMode() string {
+	if s.Browser {
+		return "browser"
+	}
+	return "web"
+}
+
+func (s Site) Supports(mode string) bool {
+	switch mode {
+	case "browser":
+		return true
+	case "web":
+		return !s.Browser
+	case "poll":
+		return s.ID == "showroom"
+	case "official":
+		return s.ID == "twitcasting"
+	}
+	return false
+}

@@ -1,0 +1,57 @@
+package browserload_test
+
+import (
+	"encoding/json"
+	"testing"
+)
+
+func TestBrowserProtocolChoice(t *testing.T) {
+	f := startBrowser(t, `
+(async()=>{
+ const report=x=>fetch("/test-result",{method:"POST",body:JSON.stringify(x)});
+ const wait=async fn=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,20));}throw Error(String(fn))};
+ try{
+  await wait(()=>document.querySelector("#ui-connection.online"));
+  await http("/api/rooms/connect","POST",{link:"https://twitcasting.tv/channel"});
+  await refresh();
+  const card=()=>document.querySelector("#extra-twitcasting");
+  const options=()=>card().querySelector(".source-method");
+  const select=()=>options().querySelector("select");
+  const change=v=>{select().value=v;select().dispatchEvent(new Event("change"))};
+  const apply=()=>options().querySelector(".source-method-body > button").click();
+  await wait(()=>card());
+  if(select().value!=="browser"||select().length<2)throw Error("default or missing protocol");
+  options().open=true;
+  change("official");
+  apply();
+  await wait(()=>statusData.extraModes?.twitcasting==="official");
+  if(!card().querySelector(".extra-head button").textContent.includes("设置"))throw Error("missing setup step");
+  card().querySelector(".extra-head button").click();
+  await wait(()=>options().open);
+  const fields=options().querySelectorAll(".source-inputs input");
+  if(fields[1].type!=="password"||!fields[2].checked)throw Error("credential display");
+  fields[0].value="account-test";
+  fields[1].value="session-test-value";
+  apply();
+  await wait(()=>statusData.extraReady?.twitcasting);
+  const exported=await http("/api/profiles/export");
+  if(JSON.stringify(exported).includes("session-test-value")||exported.extraModes.twitcasting!=="official")throw Error("unexpected export");
+  if(statusData.chats.twitcasting.state!=="DISCONNECTED")throw Error("saving sent request");
+  options().open=true;
+  change("browser");
+  apply();
+  await wait(()=>statusData.extraModes?.twitcasting==="browser"&&card().querySelector(".extra-how"));
+  if(document.querySelector(".source-inputs input").value)throw Error("retained credential");
+  await report("ok");
+ }catch(e){await report(String(e.stack||e))}
+})()`)
+	select {
+	case raw := <-f.result:
+		var msg string
+		if json.Unmarshal(raw, &msg) != nil || msg != "ok" {
+			t.Fatal(string(raw))
+		}
+	case <-f.ctx.Done():
+		t.Fatal("protocol switch timeout")
+	}
+}

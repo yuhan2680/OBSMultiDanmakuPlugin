@@ -77,6 +77,21 @@ func TestBrowserShowLiveImport(t *testing.T) {
     await wait(() => rows().length === 1 && rows()[0].textContent.includes(second.text), "message search failed");
     fill(find, "");
     await wait(() => rows().length === 2, "clearing the search did not restore history");
+    const rich={kind:"super_chat",author:"Supporter",text:"paid-original",eventID:"fixture-1",badges:"PRO",emotes:"[wave]",amount:{decimal:"9.90",currency:"TWD"},sourceUnits:"1 份"};
+    post(room,[rich]);
+    await wait(()=>rows().length===3,"missing rich event");
+    check(["醒目留言","PRO","[wave]","9.90 TWD","1 份"].every(s=>rows()[2].textContent.includes(s)),"rich labels or units missing");
+    const pause=Array.from(card().querySelectorAll("button")).find(b=>b.textContent==="暂停");
+    pause.click();
+    fill(find, "paid-original");
+    const removedAt=performance.now();
+    post(room,[{author:"",text:"",kind:"deletion",relatedID:"fixture-1"}]);
+    await wait(()=>!rows().some(r=>r.textContent.includes("paid-original")),"deleted text remained");
+    check(performance.now()-removedAt<2400,"deletion waited for SSE reconnect");
+    fill(find,"");pause.click();
+    await wait(()=>rows().length===3&&rows()[2].dataset.kind==="deletion","missing retraction");
+    const filtered=await http("/api/chat/export","POST",{platform:"showlive",format:"json",confirm:true});
+    check(filtered.length===3&&filtered[2].protocol==="browser"&&!JSON.stringify(filtered).includes("paid-original"),"withdrawn entry exported");
     toggle.click();
     await wait(() => state() === "DISCONNECTED", "receiver did not stop");
     await new Promise(resolve => {
@@ -84,7 +99,7 @@ func TestBrowserShowLiveImport(t *testing.T) {
       post(room, [{author:"X", text:"after stop"}]);
     });
     const stopped = await http("/api/chat/export", "POST", {platform:"showlive", format:"json", confirm:true});
-    check(stopped.length === 2, "stopped receiver accepted another message");
+    check(stopped.length === 3, "stopped receiver accepted another message");
     const options = card().querySelector(".extra-options");
     options.querySelector("summary").click();
     const remove = [...options.querySelectorAll("button")].find(b => b.textContent === "移除房间");

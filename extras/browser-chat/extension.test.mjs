@@ -16,7 +16,16 @@ test("identifies public rooms, preserving case and requiring distinct ShowLive p
     ["https://live.kuaishou.com/u/a-B", "kuaishou", "a-B"]
   ]) assert.deepEqual(sourceRoom(url), {platform, room});
 
+  for (const [raw,platform,room] of [
+    ["https://live.acfun.cn/live/984","acfun","984"],
+    ["https://live.nicovideo.jp/watch/lv723","niconico","lv723"],
+    ["https://www.showroom-live.com/r/Mixed_Case","showroom","Mixed_Case"],
+    ["https://www.showroom-live.com/room/profile?room_id=42","showroom","id_42"],
+    ["https://kick.com/popout/Case/chat","kick","case"],
+    ["https://www.douyu.com/348","douyu","348"]
+  ]) assert.deepEqual(sourceRoom(raw),{platform,room});
   for (const url of [
+    "https://kick.com/settings","https://www.showroom-live.com/r/","https://live.nicovideo.jp/watch/foo",
     "https://showlive.tw/2024/viewfile.php?id=3", "https://showlive.tw/2024/viewfile.php?webhost=other&id=3",
     "https://showlive.tw/2024/viewfile.php?id=1&id=2&webhost=showlive", "http://live.douyin.com/313",
     "https://www.huya.com.invalid/AbCd", "https://www.huya.com:8080/AbCd", "https://www.huya.com/a/b",
@@ -51,6 +60,12 @@ test("relay verifies the sender, live room, chosen console and bounded plain tex
     assert.deepEqual(await send(), {ok: true});
     assert.deepEqual(messages[0], [3, {kind: "relay", platform: "huya", room: "MyRoom", origin: batch.origin,
       entries: [{author: "A", text: "你好"}]}, {frameId: 0}]);
+    const rich={author:"A",text:"hello",kind:"super_chat",badges:"MOD",sourceUnits:"2 gifts",emotes:"[wave]",eventID:"id",amount:{decimal:"10.00",currency:"JPY"}};
+    assert.equal(validEntries([{...rich,kind:"unauthorized"}]),false);
+    assert.equal(validEntries([{...rich,amount:{decimal:"NaN",currency:"EUR"}}]),false);
+    assert.equal(validEntries([{...rich,kind:"deletion"}]),false);
+    assert.deepEqual(await send({...batch,entries:[{...rich, ignored:"must disappear",amount:{...rich.amount,extra:"discard"}},{author:"X",text:"old",kind:"deletion",relatedID:"id"}]}), {ok:true});
+    assert.deepEqual(messages.pop()[1].entries,[rich,{author:"",text:"",kind:"deletion",relatedID:"id"}]);
     assert.equal(await send(batch, {...sender, frameId: 2}), undefined);
     assert.equal(await send(batch, {...sender, id: "other"}), undefined);
     assert.deepEqual(await send({...batch, room: "myroom"}), {ok: false});

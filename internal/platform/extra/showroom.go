@@ -28,30 +28,15 @@ func (m srComment) event(room string) chat.Event {
 }
 
 func Showroom(ctx context.Context, c chat.Config, emit Emit, report Report) error {
-	query := "room_url_key=" + url.QueryEscape(c.Room)
-	if raw, ok := strings.CutPrefix(c.Room, "id_"); ok {
-		if _, err := strconv.ParseUint(raw, 10, 63); err == nil {
-			var profile struct {
-				Key string `json:"room_url_key"`
-			}
-			if err := request(ctx, srAPI+"room/profile?room_id="+raw, nil, &profile); err != nil {
-				return err
-			}
-			if profile.Key == "" {
-				return protocolError
-			}
-			query = "room_url_key=" + url.QueryEscape(profile.Key)
-		}
+	query, err := showroomQuery(ctx, c.Room)
+	if err != nil {
+		return err
 	}
-	type status struct {
-		ID   int64 `json:"room_id"`
-		Live bool  `json:"is_live"`
-	}
-	var room status
+	var room srStatus
 	var seen = map[string]bool{}
 	for poll := 0; ; poll++ {
 		if poll%8 == 0 {
-			room = status{}
+			room = srStatus{}
 			if err := request(ctx, srAPI+"room/status?"+query, nil, &room); err != nil {
 				return err
 			}
@@ -65,36 +50,75 @@ func Showroom(ctx context.Context, c chat.Config, emit Emit, report Report) erro
 				return chat.ErrEnded
 			}
 		}
-		var page struct {
-			Comments *[]srComment `json:"comment_log"`
-		}
-		if err := request(ctx, srAPI+"live/comment_log?room_id="+strconv.FormatInt(room.ID, 10), nil, &page); err != nil {
+		comments, err := showroomComments(ctx, room.ID)
+		if err != nil {
 			return err
-		}
-		if page.Comments == nil {
-			return protocolError
 		}
 		if poll == 0 {
 			report("CONNECTED", "")
 		}
-		current := make(map[string]bool)
-		// SHOWROOM returns newest first, with an overlapping window per poll.
-		for i := len(*page.Comments) - 1; i >= 0; i-- {
-			m := (*page.Comments)[i]
-			if m.Comment == "" || m.Created <= 0 {
-				continue
-			}
-			e := m.event(c.Room)
-			if !seen[e.EventID] && !current[e.EventID] {
-				emit(e)
-			}
-			current[e.EventID] = true
-		}
-		seen = current
+		seen = emitComments(comments, c.Room, seen, emit)
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-time.After(5 * time.Second):
 		}
 	}
+}
+
+type srStatus struct {
+	ID     int64  `json:"room_id"`
+	Live   bool   `json:"is_live"`
+	LiveID int64  `json:"live_id"`
+	Host   string `json:"broadcast_host"`
+	Key    string `json:"broadcast_key"`
+}
+
+func showroomQuery(ctx context.Context, room string) (string, error) {
+	query := "room_url_key=" + url.QueryEscape(room)
+	if raw, ok := strings.CutPrefix(room, "id_"); ok {
+		if _, err := strconv.ParseUint(raw, 10, 63); err == nil {
+			var profile struct {
+				Key string `json:"room_url_key"`
+			}
+			if err := request(ctx, srAPI+"room/profile?room_id="+raw, nil, &profile); err != nil {
+				return "", err
+			}
+			if profile.Key == "" {
+				return "", protocolError
+			}
+			query = "room_url_key=" + url.QueryEscape(profile.Key)
+		}
+	}
+	return query, nil
+}
+
+func showroomComments(ctx context.Context, id int64) ([]srComment, error) {
+	var page struct {
+		Comments *[]srComment `json:"comment_log"`
+	}
+	if err := request(ctx, srAPI+"live/comment_log?room_id="+strconv.FormatInt(id, 10), nil, &page); err != nil {
+		return nil, err
+	}
+	if page.Comments == nil {
+		return nil, protocolError
+	}
+	return *page.Comments, nil
+}
+
+func emitComments(comments []srComment, room string, seen map[string]bool, emit Emit) map[string]bool {
+	current := make(map[string]bool)
+	// SHOWROOM returns newest first, with an overlapping window per poll.
+	for i := len(comments) - 1; i >= 0; i-- {
+		m := comments[i]
+		if m.Comment == "" || m.Created <= 0 {
+			continue
+		}
+		e := m.event(room)
+		if !seen[e.EventID] && !current[e.EventID] {
+			emit(e)
+		}
+		current[e.EventID] = true
+	}
+	return current
 }

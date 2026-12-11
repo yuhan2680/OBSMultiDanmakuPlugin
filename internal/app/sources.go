@@ -10,8 +10,11 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/bilibili"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/extra"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/niconico"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/twitch"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/youtube"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 )
 
 type sourceRun func(context.Context, chat.Config, func(chat.Event), func(string, string)) error
@@ -24,9 +27,15 @@ type source struct {
 // Registration is by platform and protocol. Alternate transports are never
 // implicitly selected on authorization errors, service refusal or rate limits.
 var sources = map[string]map[string]source{
-	"youtube":  {"official": {label: "官方 YouTube Data API", run: youtube.Run}, "web": {label: "网页只读 · YouTube", run: youtube.RunWeb}},
-	"twitch":   {"official": {"官方 EventSub", twitch.Run, twitch.IsLive}, "irc": {"IRC 只读直连", twitch.RunIRC, twitch.IsLive}},
-	"bilibili": {"official": {label: "官方开放平台", run: bilibili.Run}, "web": {"获准的直播间 Web 直连", bilibili.RunPublic, bilibili.IsLive}},
+	"acfun":       {"web": {label: "只读直连", run: extra.AcFun}},
+	"niconico":    {"web": {label: "只读直连", run: niconico.Run}},
+	"showroom":    {"web": {label: "实时评论与礼物", run: extra.ShowroomLive}, "poll": {label: "评论轮询", run: extra.Showroom}},
+	"kick":        {"web": {label: "只读直连", run: extra.Kick}},
+	"douyu":       {"web": {label: "只读直连", run: extra.Douyu}},
+	"twitcasting": {"official": {label: "官方 API v2", run: extra.TwitCasting}},
+	"youtube":     {"official": {label: "官方 YouTube Data API", run: youtube.Run}, "web": {label: "网页只读 · YouTube", run: youtube.RunWeb}},
+	"twitch":      {"official": {"官方 EventSub", twitch.Run, twitch.IsLive}, "irc": {"IRC 只读直连", twitch.RunIRC, twitch.IsLive}},
+	"bilibili":    {"official": {label: "官方开放平台", run: bilibili.Run}, "web": {"获准的直播间 Web 直连", bilibili.RunPublic, bilibili.IsLive}},
 }
 
 type Protocol struct {
@@ -53,6 +62,9 @@ func protocolsFor(platform string) []Protocol {
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
+	if _, ok := rooms.Lookup(platform); ok {
+		protocols = append(protocols, Protocol{"browser", "浏览器扩展"})
+	}
 	return protocols
 }
 
@@ -60,6 +72,9 @@ func sourceFor(t config.Target) (source, bool) {
 	mode := t.Mode
 	if mode == "" {
 		mode = "official"
+		if site, ok := rooms.Lookup(t.ID); ok {
+			mode = site.DefaultMode()
+		}
 	}
 	s, ok := sources[t.ID][mode]
 	return s, ok

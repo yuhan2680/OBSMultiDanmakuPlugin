@@ -1,0 +1,152 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
+)
+
+func TestExtraProtocolIsolation(t *testing.T) {
+	for _, site := range ExtraSites() {
+		modes := map[string]bool{}
+		for _, p := range site.Protocols {
+			if !site.Supports(p.ID) || modes[p.ID] {
+				t.Fatal("protocol mismatch", site.ID, p.ID)
+			}
+			modes[p.ID] = true
+			if p.ID != "browser" {
+				if adapter, ok := sourceFor(config.Target{ID: site.ID, Mode: p.ID}); !ok || adapter.run == nil {
+					t.Fatal("missing adapter")
+				}
+			}
+		}
+		if !modes[site.Default] || !modes["browser"] || modes["official"] != site.Supports("official") {
+			t.Fatal("site metadata", site.ID)
+		}
+	}
+	const platform = "twitcasting"
+	real := sources[platform]["official"]
+	defer func() { sources[platform]["official"] = real }()
+	received := make(chan bool, 1)
+	sources[platform]["official"] = source{run: func(ctx context.Context, c chat.Config, emit func(chat.Event), report func(string, string)) error {
+		if c.Mode != "official" || c.ClientID != "example-account" || c.Secret("credential") != "example-private" || c.Secret("streamKey") != "" || c.Save != nil {
+			t.Error("incorrect credential access")
+		}
+		report("CONNECTED", "")
+		emit(chat.Event{RoomID: c.Room, EventID: "1", Kind: "text", Text: "hello"})
+		received <- true
+		<-ctx.Done()
+		return ctx.Err()
+	}}
+	store, err := config.Open(t.TempDir(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := New(store, nil)
+	defer a.Close()
+	ctx := t.Context()
+	r, err := a.ConnectRoom(ctx, "default", "https://twitcasting.tv/a_b", true)
+	if err != nil || r.Next != "browser" {
+		t.Fatal(r, err)
+	}
+	k, err := a.BrowserChat("default", platform, "a_b", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := ProtocolEdit{Platform: platform, Room: "a_b", Expected: "browser", Mode: "official", SessionOnly: true}
+	if err = a.SetProtocol("default", in); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = a.BrowserChat("default", platform, "a_b", k, nil); err == nil {
+		t.Fatal("stale browser session")
+	}
+	r, err = a.ConnectRoom(ctx, "default", r.URL, true)
+	if err != nil || r.Next != "credentials" {
+		t.Fatal("silently switched protocol", r, err)
+	}
+	if a.SetProtocol("default", in) == nil {
+		t.Fatal("stale protocol edit")
+	}
+	in.Expected = "official"
+	in.Account = "example-account"
+	if a.SetProtocol("default", in) == nil {
+		t.Fatal("partial edit")
+	}
+	in.Credential = "example-private"
+	if err = a.SetProtocol("default", in); err != nil {
+		t.Fatal(err)
+	}
+	if err = a.Configure(a.Form()); err != nil {
+		t.Fatal(err)
+	}
+	if err = a.ExtraAction("default", platform, "a_b", "connect"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-received:
+	case <-time.After(time.Second):
+		t.Fatal("missing official connection")
+	}
+	for _, v := range []any{a.Form(), a.Status(), a.ExportSettings(), a.Diagnostics()} {
+		b, _ := json.Marshal(v)
+		if strings.Contains(string(b), "example-account") || strings.Contains(string(b), "example-private") {
+			t.Fatal("exposed credential")
+		}
+	}
+	if events := a.Events.Snapshot(platform); len(events) != 1 || events[0].Protocol != "official" {
+		t.Fatal(events)
+	}
+	in.Account, in.Credential, in.Mode = "", "", "browser"
+	if err = a.SetProtocol("default", in); err != nil || len(a.Events.Snapshot(platform)) != 0 {
+		t.Fatal("switch retained old messages", err)
+	}
+	if !store.Has(platform + "/credential") {
+		t.Fatal("lost credentials before clear")
+	}
+	if err = a.ExtraAction("default", platform, "a_b", "remove"); err != nil || store.Has(platform+"/credential") || len(store.Settings().ExtraModes) != 0 {
+		t.Fatal("removal retained credentials", err)
+	}
+}
+
+func TestBrowserEventsBoundedAndRetractable(t *testing.T) {
+	store, err := config.Open(t.TempDir(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := New(store, nil)
+	defer a.Close()
+	_, err = a.ConnectRoom(t.Context(), "default", "https://showlive.tw/2024/viewfile.php?id=42", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	send := func(key string, batch []BrowserEntry) (string, error) {
+		return a.BrowserChat("default", "showlive", "42", key, batch)
+	}
+	session, err := send("", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := BrowserEntry{EventID: "visible", Author: "fixture", Text: "content", Kind: "super_chat", Badges: "Gold", Amount: &chat.Money{Decimal: "12.30", Currency: "TWD"}, SourceUnits: "2 gifts", Emotes: "[x]"}
+	for _, bad := range []BrowserEntry{{Kind: "redacted"}, {Kind: "deletion"}, {Text: strings.Repeat("A", 2049)}, {Amount: &chat.Money{Decimal: "NaN", Currency: "TWD"}}} {
+		if _, err = send(session, []BrowserEntry{original, bad}); err == nil || len(a.Events.Snapshot("showlive")) != 0 {
+			t.Fatal("bad batch partially committed")
+		}
+	}
+	if _, err = send(session, []BrowserEntry{original, original}); err != nil {
+		t.Fatal(err)
+	}
+	if v := a.Events.Snapshot("showlive"); len(v) != 1 || v[0].Amount.Decimal != "12.30" || v[0].Badges != "Gold" || v[0].Emotes != "[x]" {
+		t.Fatal(v)
+	}
+	if _, err = send(session, []BrowserEntry{{Kind: "deletion", RelatedID: "visible", Text: "old"}, original}); err != nil {
+		t.Fatal(err)
+	}
+	if v := a.Events.Snapshot("showlive"); len(v) != 1 || v[0].Kind != "deletion" || strings.Contains(v[0].Text, "old") {
+		t.Fatal("retraction not applied", v)
+	}
+}

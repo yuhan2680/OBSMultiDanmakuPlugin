@@ -1,4 +1,4 @@
-import {consoleOrigin, sourceRoom, validEntries} from "./rooms.mjs";
+import {consoleOrigin, sourceRoom, validEntries, publicEntry} from "./rooms.mjs";
 
 async function relay(message, sender) {
   const source = sourceRoom(sender.url);
@@ -13,7 +13,7 @@ async function relay(message, sender) {
     platform: source.platform,
     room: source.room,
     origin: message.origin,
-    entries: message.entries.map(({author, text}) => ({author, text}))
+    entries: message.entries.map(publicEntry)
   }, {frameId: 0});
   return reply?.ok === true;
 }

@@ -118,7 +118,7 @@ func (a *App) status(profileID string) map[string]any {
 	bili := a.biliStatus
 	a.mu.Unlock()
 	mix, until := a.Events.MixStatus()
-	return map[string]any{"biliLive": bili, "emoteSession": a.EmoteCache().Session, "youtubeMixCandidate": a.Events.MixCandidate(), "youtubeMixSession": mix, "youtubeMixUntil": until, "profileID": profileID, "extraRooms": settings.Extra, "rooms": rooms, "armed": m.Input != "IDLE", "obsURL": fmt.Sprintf("rtmp://127.0.0.1:%d/live", settings.Port),
+	return map[string]any{"biliLive": bili, "emoteSession": a.EmoteCache().Session, "youtubeMixCandidate": a.Events.MixCandidate(), "youtubeMixSession": mix, "youtubeMixUntil": until, "profileID": profileID, "extraRooms": settings.Extra, "extraModes": settings.ExtraModes, "extraReady": a.extraReady(settings), "rooms": rooms, "armed": m.Input != "IDLE", "obsURL": fmt.Sprintf("rtmp://127.0.0.1:%d/live", settings.Port),
 		"input": map[string]any{"state": m.Input, "error": m.Error, "bitrate": m.InputBitrate, "codec": m.Codec, "uptime": m.Uptime}, "outputs": m.Targets, "chats": states, "setups": setups, "studio": studio}
 }
 
@@ -224,7 +224,7 @@ func (a *App) Configure(f Form) error {
 	if f.Port != old.Port && a.engine.Status().Input != "IDLE" {
 		return errors.New("请先停止转推，再更改本机端口")
 	}
-	next := config.Settings{Version: f.Version, Port: f.Port, Automation: old.Automation, Custom: old.Custom, Extra: old.Extra}
+	next := config.Settings{Version: f.Version, Port: f.Port, Automation: old.Automation, Custom: old.Custom, Extra: old.Extra, ExtraModes: old.ExtraModes}
 	if f.Automation != nil {
 		next.Automation = *f.Automation
 	}
@@ -612,6 +612,10 @@ func (a *App) runChat(ctx context.Context, t config.Target, c chat.Config, adapt
 		err := run(ctx, c, func(e chat.Event) {
 			if ctx.Err() == nil {
 				e.Platform = id
+				e.Protocol = t.Mode
+				if e.Protocol == "" {
+					e.Protocol = "official"
+				}
 				a.Events.Publish(e)
 			}
 		}, func(state, detail string) {

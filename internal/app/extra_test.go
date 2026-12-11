@@ -11,14 +11,14 @@ import (
 
 func TestExtraRoomLifecycle(t *testing.T) {
 	for _, s := range rooms.Sites {
-		if s.Browser == (extraAdapters[s.ID] != nil) {
+		if s.Browser == (sources[s.ID]["web"].run != nil) {
 			t.Fatal(s.ID)
 		}
 	}
 	received := make(chan string, 2)
-	real := extraAdapters["kick"]
-	defer func() { extraAdapters["kick"] = real }()
-	extraAdapters["kick"] = func(ctx context.Context, c chat.Config, emit func(chat.Event), report func(string, string)) error {
+	real := sources["kick"]["web"]
+	defer func() { sources["kick"]["web"] = real }()
+	sources["kick"]["web"] = source{run: func(ctx context.Context, c chat.Config, emit func(chat.Event), report func(string, string)) error {
 		if c.Secret != nil || c.Save != nil {
 			t.Error("inherited account access")
 		}
@@ -27,7 +27,7 @@ func TestExtraRoomLifecycle(t *testing.T) {
 		received <- c.Room
 		<-ctx.Done()
 		return ctx.Err()
-	}
+	}}
 	store, err := config.Open(t.TempDir(), false)
 	if err != nil {
 		t.Fatal(err)
@@ -82,7 +82,7 @@ func TestExtensionIsBoundToRoomProfileAndSession(t *testing.T) {
 	if err != nil || key == "" {
 		t.Fatal(err)
 	}
-	batch := []BrowserEntry{{"Tester", "<fixture>"}, {"", " "}}
+	batch := []BrowserEntry{{Author: "Tester", Text: "<fixture>"}, {Text: " "}}
 	for _, args := range [][4]string{{"other", "showlive", "123", key}, {"default", "showlive", "124", key}, {"default", "showlive", "123", ""}, {"default", "showlive", "123", "invalid"}, {"default", "kick", "123", key}} {
 		if _, err := a.BrowserChat(args[0], args[1], args[2], args[3], batch); err == nil {
 			t.Fatal("accepted invalid source")

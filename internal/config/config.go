@@ -55,6 +55,7 @@ type CustomTarget struct {
 }
 type Settings struct {
 	Extra      map[string]string `json:"extraRooms,omitempty"`
+	ExtraModes map[string]string `json:"extraModes,omitempty"`
 	Version    int               `json:"version"`
 	Port       int               `json:"port"`
 	Targets    []Target          `json:"targets"`
@@ -72,6 +73,16 @@ type file struct {
 	Settings
 	Refs    map[string]string `json:"credentialRefs,omitempty"`
 	Retired []string          `json:"retiredCredentialRefs,omitempty"`
+}
+
+func (s Settings) ExtraMode(id string) string {
+	if mode := s.ExtraModes[id]; mode != "" {
+		return mode
+	}
+	if site, ok := rooms.Lookup(id); ok {
+		return site.DefaultMode()
+	}
+	return ""
 }
 
 func (s Settings) Get(id string) Target {
@@ -93,6 +104,11 @@ func IsCustomID(id string) bool { return customID.MatchString(id) }
 func (s Settings) Validate() error {
 	if s.Version != 1 || s.Port < 1 || s.Port > 65535 || s.Port == UIPort || len(s.Targets) != len(IDs) {
 		return errors.New("设置版本、监听端口或目标数量无效")
+	}
+	for id, mode := range s.ExtraModes {
+		if site, ok := rooms.Lookup(id); !ok || s.Extra[id] == "" || !site.Supports(mode) {
+			return errors.New("该平台不支持所选聊天协议")
+		}
 	}
 	for id, room := range s.Extra {
 		if _, err := rooms.Extra(id, room); err != nil {
@@ -137,6 +153,9 @@ func SecretNames(id string) []string {
 	names := []string{"ingestURL", "streamKey"}
 	if IsCustomID(id) {
 		return names
+	}
+	if site, ok := rooms.Lookup(id); ok && site.Supports("official") {
+		return []string{"account", "credential"}
 	}
 	switch id {
 	case "youtube":
@@ -309,6 +328,7 @@ func (s *Store) Settings() Settings {
 	v.Targets = slices.Clone(v.Targets)
 	v.Custom = slices.Clone(v.Custom)
 	v.Extra = maps.Clone(v.Extra)
+	v.ExtraModes = maps.Clone(v.ExtraModes)
 	return v
 }
 func (s *Store) Get(k string) (string, error) {

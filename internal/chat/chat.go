@@ -34,6 +34,7 @@ type Callback struct{ Code, State string }
 
 type Event struct {
 	Platform    string    `json:"platform"`
+	Protocol    string    `json:"protocol,omitempty"`
 	RoomID      string    `json:"roomID"`
 	EventID     string    `json:"eventID,omitempty"`
 	Kind        string    `json:"kind"`
@@ -145,6 +146,7 @@ func (b *Buffer) Publish(e Event) {
 	}
 	for ch := range b.readers {
 		if redraw {
+			drain(ch)
 			close(ch)
 			delete(b.readers, ch)
 			continue
@@ -171,6 +173,21 @@ func (b *Buffer) Subscribe() ([]Event, <-chan Event, func()) {
 	ch := make(chan Event, 128)
 	b.readers[ch] = struct{}{}
 	return h, ch, func() { b.mu.Lock(); delete(b.readers, ch); b.mu.Unlock() }
+}
+
+// A queued message may already have been withdrawn or cleared. Receivers
+// redraw from an authoritative snapshot as soon as they see the close.
+func drain(ch chan Event) {
+	for {
+		select {
+		case _, ok := <-ch:
+			if !ok {
+				return
+			}
+		default:
+			return
+		}
+	}
 }
 
 func (b *Buffer) forget(e Event) {
@@ -221,12 +238,7 @@ func (b *Buffer) removeLocked(remove func(Event) bool, forceSnapshot bool) {
 	}
 	b.size = n
 	for ch := range b.readers {
-		for len(ch) > 0 {
-			select {
-			case <-ch:
-			default:
-			}
-		}
+		drain(ch)
 		close(ch)
 		delete(b.readers, ch)
 	}

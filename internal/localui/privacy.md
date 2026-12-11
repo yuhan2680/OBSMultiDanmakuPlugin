@@ -8,7 +8,7 @@ OBS 多平台直播台由主播在自己的设备上运行。设置、凭据引�
 
 停止使用某个平台时，可断开连接、撤销 OAuth，并在平台设置中清除该方案的本机凭据。可在 Google 或 Twitch 账户中检查和撤销第三方访问。使用 YouTube 的功能须遵守其服务条款和隐私政策。
 
-可选的哔哩哔哩 Web 登录凭据与推流凭据采用相同的存储方式。AcFun 的访客连接使用独立子进程。扩展房间标识随直播方案保存和导出。可选浏览器扩展只在手动开启后转发选定公开区域的新增作者和评论文字，不读取 Cookie。请勿选择私聊、付费区或个人资料。关闭接收或切换方案会使该接收会话失效。
+可选的哔哩哔哩 Web 登录凭据与推流凭据采用相同的存储方式。AcFun 的访客连接使用独立子进程。扩展房间标识和协议选择随直播方案保存和导出，官方接口凭据默认只在本次运行中保留。可选浏览器扩展只在手动开启后转发选定公开区域的新增作者、评论文字和主动选择的互动类型、消息编号、徽章、表情文字、金额、单位及撤回标记，不读取 Cookie。请勿选择私聊、付费区或个人资料。关闭接收或切换方案会使该接收会话失效。
 
 选择合作应用开播后，哔哩哔哩的授权、昵称、账号标识和本场凭据经过你指定的合作服务器。请仅使用可信服务。配对密钥只用于创建会话，临时推流地址、授权令牌不写入方案。直播台会在你确认开播后调用开播接口，启用输出才转发音视频。下播或解除授权后清除对应服务器会话。
 
@@ -20,7 +20,7 @@ OBS 多平台直播台由主播在自己的设备上运行。设置、凭据引�
 
 最近 5,000 個聊天事件保存在記憶體中，YouTube 事件約 29 天後清除。結束程式、清空本機記錄，或在平台設定中撤銷授權、清除憑證，即可管理本機資料。自行下載的聊天檔案由主播保存與刪除。匿名化診斷僅含環境、狀態與計數。手動同步表情包會聯絡選定服務，啟用版本提醒則會檢查 GitHub Releases。
 
-嗶哩嗶哩 Web 登入資料與推流金鑰採用相同的儲存方式。AcFun 訪客連線由獨立子程序執行。擴充平台的房間識別碼隨方案儲存和匯出。選用的瀏覽器擴充功能只在手動開啟後轉送所選公開區域的新增作者與留言文字，不讀取 Cookie。請勿選取私聊、付費區域或個人資料。停止接收或切換方案會結束該次接收。
+嗶哩嗶哩 Web 登入資料與推流金鑰採用相同的儲存方式。AcFun 訪客連線由獨立子程序執行。擴充平台的房間識別碼和協定選擇隨方案儲存和匯出，官方介面憑證預設僅於本次執行保留。瀏覽器擴充功能只在手動開啟後轉送所選公開區域的新增作者、留言文字和自選的互動類型、訊息編號、徽章、表情文字、金額、單位及撤回標記，不讀取 Cookie。請勿選取私聊、付費區域或個人資料。停止接收或切換方案會結束該次接收。
 
 ## English
 
@@ -37,4 +37,4 @@ Disconnect a source, revoke its OAuth access, and clear its stored credentials i
 - YouTube 服务条款 / YouTube Terms of Service: https://www.youtube.com/t/terms
 - Google 隐私政策 / Google Privacy Policy: https://policies.google.com/privacy
 
-Optional Bilibili web credentials use the same storage as stream keys. AcFun guest access runs in a separate process. Additional room IDs are saved and exported with your profile. The optional browser extension relays new author names and text from the public comment area you select after you start it. It does not read cookies. Keep private, paid and personal data out of the selection. Stopping reception or switching profiles ends the receiving session.
+Optional Bilibili web credentials use the same storage as stream keys. AcFun guest access runs in a separate process. Additional room IDs and protocol choices are saved and exported with your profile. API credentials for these rooms default to session-only storage. After you start it, the optional browser extension relays new author names and text, plus selected event types, message IDs, badges, emote text, amounts, units and retractions from your chosen public area. It does not read cookies. Keep private, paid and personal data out of the selection. Stopping reception or switching profiles ends the receiving session.

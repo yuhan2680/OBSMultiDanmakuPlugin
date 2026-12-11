@@ -24,8 +24,48 @@
     return node.innerText.trim().slice(0, limit);
   }
 
+  function marker(row, selector) {
+    if (!selector) return false;
+    const node = row.matches(selector) ? row : row.querySelector(selector);
+    return node instanceof HTMLElement && !node.closest(protectedNodes) && node.getClientRects().length > 0 &&
+      (!node.checkVisibility || node.checkVisibility({checkOpacity:true, checkVisibilityCSS:true}));
+  }
+
+  function entryFor(s,row) {
+    const fields=s.fields;
+    const read=(key,limit) => fields[key] ? visibleText(fields[key] === ":scope" ? row : row.querySelector(fields[key]), limit) : "";
+    const publicID=read("eventID",64);
+    if (marker(row,fields.deletion)) {
+      const relatedID=s.ids.get(row) || publicID;
+      if (!relatedID || s.withdrawn.has(row)) return null;
+      s.withdrawn.add(row);
+      return {author:"",text:"",kind:"deletion",relatedID};
+    }
+    if (s.seen.has(row)) return null;
+    const entry={author:read("author",160), text:read("body",2048)};
+    for (const kind of ["super_chat","subscription","membership","gift"]) {
+      if (marker(row,fields[kind])) {entry.kind=kind; break;}
+    }
+    for (const [k,max] of [["badges",128],["sourceUnits",64],["emotes",128]]) {
+      const v=read(k,max);
+      if (v) entry[k]=v;
+    }
+    const decimal=read("decimal",64), currency=read("currency",16);
+    if (decimal && currency && /^[0-9]{1,32}([.][0-9]{1,16})?$/.test(decimal) && new TextEncoder().encode(currency).length<=16) {
+      entry.amount={decimal,currency};
+    } else if (decimal || currency) {
+      entry.sourceUnits=[entry.sourceUnits,decimal,currency].filter(Boolean).join(" ").slice(0,64);
+    }
+    if (!entry.text && !entry.emotes && !entry.sourceUnits && !entry.amount) return null;
+    if (publicID || fields.deletion) {
+      entry.eventID=publicID || crypto.randomUUID();
+      s.ids.set(row,entry.eventID);
+    }
+    return entry;
+  }
+
   function consider(s, row) {
-    if (!row || row === s.root || !s.root.contains(row) || s.seen.has(row)) return;
+    if (!row || row === s.root || !s.root.contains(row) || (s.seen.has(row) && (!s.ids.has(row) || !s.fields.deletion || s.withdrawn.has(row)))) return;
     if (s.pending.size >= 256 && !s.pending.has(row)) {
       stop("评论增长过快，已停止。请缩小选择范围后重新启用。");
       return;
@@ -36,6 +76,13 @@
   function changes(s, records) {
     if (s !== session) return;
     for (const record of records) {
+      if (s.fields.deletion && record.target) {
+        let changed=record.target.nodeType===Node.ELEMENT_NODE ? record.target : record.target.parentElement;
+        while (changed && changed!==s.root) {
+          if (s.ids.has(changed)) {consider(s,changed); break;}
+          changed=changed.parentElement;
+        }
+      }
       for (const added of record.addedNodes) {
         if (s !== session) return;
         const el = added.nodeType === Node.ELEMENT_NODE ? added : added.parentElement;
@@ -69,11 +116,9 @@
     for (const row of s.pending) {
       s.pending.delete(row);
       if (!s.root.contains(row)) continue;
-      const textNode = s.fields.body === ":scope" ? row : row.querySelector(s.fields.body);
-      const text = visibleText(textNode, 2048);
-      if (!text) continue;
-      const author = s.fields.author ? visibleText(row.querySelector(s.fields.author), 160) : "";
-      entries.push({author, text});
+      const next=entryFor(s,row);
+      if (!next) continue;
+      entries.push(next);
       s.seen.add(row);
       if (entries.length === 24) break;
     }
@@ -104,7 +149,7 @@
       const probe = document.createElement("div");
       probe.matches(fields.row);
       probe.querySelector(fields.body);
-      if (fields.author) probe.querySelector(fields.author);
+      for (const css of Object.values(fields)) if (css) probe.querySelector(css);
       baseline = root?.querySelectorAll(fields.row);
     } catch {
       throw new Error("CSS 选择器格式有误，请逐项检查。");
@@ -122,11 +167,14 @@
       page: location.pathname + location.search,
       pending: new Set(),
       seen: new WeakSet(baseline),
+      ids: new WeakMap(),
+      withdrawn: new WeakSet(),
       directRow: /^:scope\s*>\s*([-\w.\p{L}\p{M}\p{N}#]+)$/u.exec(fields.row)?.[1],
       sending: false
     };
     s.observer = new MutationObserver(records => changes(s, records));
-    s.observer.observe(root, {subtree: true, childList: true});
+    s.observer.observe(root, {subtree: true, childList: true,
+      ...(fields.deletion ? {attributes:true, attributeFilter:["class","hidden","aria-hidden"], characterData:true} : {})});
     s.timer = setInterval(() => flush(s), 600);
     session = s;
     settings = {target: s.target, fields};

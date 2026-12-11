@@ -5,9 +5,12 @@ namespace ExtraRooms {
     prefix: string;
     example: string;
     browser?: boolean;
+    defaultMode: string;
+    protocols: { id: string; label: string }[];
   };
   type Card = {
     site: Site;
+    mode: string;
     room: string;
     root: HTMLElement;
     list: HTMLElement;
@@ -149,6 +152,17 @@ namespace ExtraRooms {
         if (card.session) void forward(card, []);
     }, 30000);
   }
+  type PublicEntry = {
+    author: string;
+    text: string;
+    kind?: string;
+    eventID?: string;
+    relatedID?: string;
+    badges?: string;
+    emotes?: string;
+    sourceUnits?: string;
+    amount?: { decimal: string; currency: string };
+  };
   function receive(e: MessageEvent) {
     if (
       e.source !== window ||
@@ -159,7 +173,7 @@ namespace ExtraRooms {
     const { platform, room, entries } = e.data,
       card = cards.get(platform);
     if (
-      !card?.site.browser ||
+      card?.mode !== "browser" ||
       !card.session ||
       room !== card.room ||
       !Array.isArray(entries) ||
@@ -172,23 +186,74 @@ namespace ExtraRooms {
           typeof v?.text !== "string" ||
           typeof v?.author !== "string" ||
           v.text.length > 2048 ||
-          v.author.length > 160,
+          v.author.length > 160 ||
+          (v.kind !== undefined &&
+            ![
+              "text",
+              "gift",
+              "super_chat",
+              "super_sticker",
+              "membership",
+              "subscription",
+              "cheer",
+              "deletion",
+            ].includes(v.kind)) ||
+          (v.kind === "deletion" ? !v.relatedID : !!v.relatedID) ||
+          Object.entries({
+            eventID: 64,
+            relatedID: 64,
+            badges: 128,
+            emotes: 128,
+            sourceUnits: 64,
+          }).some(
+            ([k, max]) =>
+              v[k] !== undefined &&
+              (typeof v[k] !== "string" || v[k].length > max),
+          ) ||
+          (v.amount !== undefined &&
+            (typeof v.amount?.decimal !== "string" ||
+              !/^[0-9]{1,32}([.][0-9]{1,16})?$/.test(v.amount.decimal) ||
+              typeof v.amount.currency !== "string" ||
+              !v.amount.currency.trim() ||
+              new TextEncoder().encode(v.amount.currency).length > 16)),
       )
     )
       return;
     void forward(
       card,
-      entries.map(({ author, text }) => ({ author, text })),
+      entries.map(
+        ({
+          author,
+          text,
+          kind,
+          eventID,
+          relatedID,
+          badges,
+          emotes,
+          sourceUnits,
+          amount,
+        }: PublicEntry) => ({
+          author,
+          text,
+          kind,
+          eventID,
+          relatedID,
+          badges,
+          emotes,
+          sourceUnits,
+          amount: amount && {
+            decimal: amount.decimal,
+            currency: amount.currency,
+          },
+        }),
+      ),
     );
   }
-  async function forward(
-    card: Card,
-    entries: { author: string; text: string }[],
-  ) {
+  async function forward(card: Card, entries: PublicEntry[]) {
     const session = card.session;
     try {
       // Keep even fully JSON-escaped Unicode batches below the local API's 96 KiB cap.
-      for (let i = 0; i === 0 || i < entries.length; i += 6) {
+      for (let i = 0; i === 0 || i < entries.length; i += 4) {
         if (
           !session ||
           card.session !== session ||
@@ -199,7 +264,7 @@ namespace ExtraRooms {
           platform: card.site.id,
           room: card.room,
           session,
-          entries: entries.slice(i, i + 6),
+          entries: entries.slice(i, i + 4),
         });
       }
     } catch (err) {
@@ -223,9 +288,16 @@ namespace ExtraRooms {
   function matches(e: ChatEvent) {
     return (
       !query ||
-      [e.authorName, e.text, e.badges].some((v) =>
-        v?.toLocaleLowerCase().includes(query),
-      )
+      [
+        e.authorName,
+        e.text,
+        e.badges,
+        e.emotes,
+        e.sourceUnits,
+        e.amount?.currency,
+        e.amount?.decimal,
+        eventLabel(e.kind),
+      ].some((v) => v?.toLocaleLowerCase().includes(query))
     );
   }
   export function focus(id: string) {
@@ -267,7 +339,141 @@ namespace ExtraRooms {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
-  function create(site: Site, room: string) {
+  function protocolPanel(card: Card) {
+    const { site, room } = card;
+    const panel = node("details", "source-method");
+    const current = site.protocols.find((p) => p.id === card.mode);
+    panel.append(
+      node(
+        "summary",
+        "",
+        I18n.t("接入协议") + " · " + I18n.t(current?.label || card.mode),
+      ),
+    );
+    const content = node("div", "source-method-body");
+    const select = node("select");
+    select.setAttribute("aria-label", I18n.t("接入协议"));
+    for (const p of site.protocols)
+      select.add(new Option(I18n.t(p.label), p.id));
+    select.value = card.mode;
+    const hint = node("p", "help");
+    const inputs = node("div", "source-inputs");
+    const account = field(inputs, site.id + "-account", "Client ID");
+    account.autocomplete = "off";
+    account.maxLength = 300;
+    const credential = field(
+      inputs,
+      site.id + "-credential",
+      "Client Secret",
+      "",
+      "",
+      "password",
+    );
+    credential.maxLength = 2048;
+    const temporary = checkbox(
+      inputs,
+      site.id + "-session",
+      text("仅用于本次运行", "Only for this session", "僅用於本次執行"),
+      true,
+    );
+    const apply = async (clear: boolean) => {
+      const official = select.value === "official" && !clear;
+      const pair = official
+        ? [account.value.trim(), credential.value.trim()]
+        : ["", ""];
+      if (
+        clear &&
+        !confirm(
+          text(
+            "清除本平台官方接口凭据并断开连接？",
+            "Clear the saved API credentials and disconnect?",
+            "清除本平台官方介面憑證並中斷連線？",
+          ),
+        )
+      )
+        return;
+      if (
+        card.active &&
+        !clear &&
+        !confirm(
+          text(
+            "应用更改会断开原连接并清空本房间记录。继续吗？",
+            "Applying changes disconnects and clears this room. Continue?",
+            "套用變更會中斷原連線並清空本房間紀錄。繼續嗎？",
+          ),
+        )
+      )
+        return;
+      await http("/api/rooms/protocol", "POST", {
+        platform: site.id,
+        room,
+        expected: card.mode,
+        mode: clear ? card.mode : select.value,
+        account: pair[0],
+        credential: pair[1],
+        sessionOnly: temporary.checked,
+        clear,
+      });
+      account.value = credential.value = "";
+      panel.open = false;
+      await refresh();
+      notify(
+        text(
+          "已保存。点击房间旁的连接按钮开始接收。",
+          "Saved. Connect next to the room to start receiving.",
+          "已儲存。點選房間旁的連線按鈕開始接收。",
+        ),
+        true,
+      );
+    };
+    const save = button(text("应用设置", "Apply settings", "套用設定"), () =>
+      apply(false),
+    );
+    const clear = button(
+      text("清除官方凭据", "Remove API credentials", "清除官方憑證"),
+      () => apply(true),
+    );
+    inputs.append(clear);
+    const sync = () => {
+      const official = select.value === "official";
+      inputs.hidden = !official;
+      const saved = !!statusData?.extraReady?.[site.id];
+      clear.hidden = !saved;
+      account.placeholder = credential.placeholder = saved
+        ? I18n.t("已保存 · 留空保留原值")
+        : "";
+      hint.textContent = official
+        ? text(
+            "仅填写自己注册的只读应用，切勿使用账号密码。",
+            "Enter credentials for your own read-only app. Never use your login password.",
+            "僅填寫自己註冊的唯讀應用，切勿使用帳號密碼。",
+          )
+        : select.value === "browser"
+          ? text(
+              "需要浏览器扩展。接收范围由你在直播页选择。",
+              "Requires the browser extension. Select a public area on the live page.",
+              "需要瀏覽器擴充功能。請在直播頁選取公開區域。",
+            )
+          : text(
+              "非官方只读连接，可能受平台规则、风控或协议变化影响。请先确认读取权限。",
+              "Unofficial read-only access. Check platform rules and permission. Site changes or limits may interrupt it.",
+              "非官方唯讀連線，可能受平台規則、風控或協定變更影響。請先確認讀取權限。",
+            );
+    };
+    sync();
+    select.addEventListener("change", sync);
+    panel.addEventListener("toggle", () => {
+      if (panel.open) sync();
+      else {
+        account.value = credential.value = "";
+        select.value = card.mode;
+      }
+    });
+    content.append(select, hint, inputs, save);
+    panel.append(content);
+    return panel;
+  }
+  function create(site: Site, room: string, mode: string) {
     const id = site.id,
       root = node("article", "extra-card"),
       head = node("div", "extra-head"),
@@ -289,7 +495,11 @@ namespace ExtraRooms {
     };
     const toggle = button("", async () => {
       if (card.active) return command("disconnect");
-      if (!site.browser) return command("connect");
+      if (mode === "official" && !statusData.extraReady?.[id]) {
+        root.querySelector<HTMLDetailsElement>(".source-method")!.open = true;
+        return;
+      }
+      if (mode !== "browser") return command("connect");
       if (
         !confirm(
           text(
@@ -309,6 +519,7 @@ namespace ExtraRooms {
     });
     const card: Card = {
       site,
+      mode,
       room,
       root,
       list,
@@ -323,7 +534,8 @@ namespace ExtraRooms {
     };
     head.append(node("h3", "", name(id)), link(room, url(site, room)), toggle);
     root.append(head, state);
-    if (site.browser) {
+    if (site.protocols.length > 1) root.append(protocolPanel(card));
+    if (mode === "browser") {
       const hint = node(
         "p",
         "extra-how",
@@ -389,9 +601,9 @@ namespace ExtraRooms {
         if (
           confirm(
             text(
-              "断开并移除此房间和聊天记录？",
-              "Disconnect and remove this room and chat history?",
-              "中斷連線並移除此房間和聊天記錄？",
+              "断开并移除此房间、聊天记录和本平台保存的接口凭据？",
+              "Remove this room, its chat history and its saved API credentials?",
+              "中斷連線並移除此房間、聊天紀錄和已儲存的介面憑證？",
             ),
           )
         )
@@ -407,6 +619,19 @@ namespace ExtraRooms {
     redraw(card);
     return card;
   }
+  function eventLabel(kind: string) {
+    const map: Record<string, string> = {
+      gift: text("礼物", "Gift", "禮物"),
+      membership: text("会员", "Member", "會員"),
+      subscription: text("订阅", "Subscription", "訂閱"),
+      super_chat: text("醒目留言", "Super Chat", "醒目留言"),
+      super_sticker: text("付费贴图", "Paid sticker", "付費貼圖"),
+      cheer: text("打赏", "Cheer", "贊助"),
+      deletion: text("撤回", "Deleted", "撤回"),
+      follow: text("关注", "Follow", "追蹤"),
+    };
+    return Object.hasOwnProperty.call(map, kind) ? map[kind] : "";
+  }
   function message(e: ChatEvent) {
     const line = node("div", "extra-message");
     const date = new Date(e.publishedAt || e.receivedAt);
@@ -417,9 +642,27 @@ namespace ExtraRooms {
         date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       ),
     );
+    const tag = eventLabel(e.kind);
+    if (tag) line.append(node("strong", "extra-kind", tag));
+    line.dataset.kind = e.kind;
+    line.title = [
+      name(e.platform),
+      e.protocol &&
+        I18n.t(
+          sites.get(e.platform)?.protocols.find((p) => p.id === e.protocol)
+            ?.label || e.protocol,
+        ),
+    ]
+      .filter(Boolean)
+      .join(" · ");
     if (e.badges) line.append(node("small", "", e.badges));
     if (e.authorName) line.append(node("b", "", e.authorName));
-    line.append(node("span", "", e.text));
+    const body = node("span");
+    if (e.kind === "deletion") body.textContent = I18n.t("消息已撤回");
+    else body.append(EmotePacks.render(e));
+    line.append(body);
+    if (e.emotes && !e.text.includes(e.emotes))
+      line.append(node("small", "extra-emotes", e.emotes));
     for (const v of [
       e.amount && e.amount.decimal + " " + e.amount.currency,
       e.sourceUnits,
@@ -447,6 +690,12 @@ namespace ExtraRooms {
   function remember(e: ChatEvent) {
     if (platforms.includes(e.platform) || e.kind === "redacted") return false;
     const items = buffer.get(e.platform) ?? [];
+    if (e.kind === "deletion" && e.relatedID) {
+      const index = items.findIndex(
+        (item) => item.roomID === e.roomID && item.eventID === e.relatedID,
+      );
+      if (index >= 0) items.splice(index, 1);
+    }
     items.push(e);
     if (items.length > cap) items.shift();
     buffer.set(e.platform, items);
@@ -460,7 +709,12 @@ namespace ExtraRooms {
   export function push(e: ChatEvent) {
     if (!remember(e)) return;
     const c = cards.get(e.platform);
-    if (!c || c.room !== e.roomID || c.paused || !matches(e)) return;
+    if (!c || c.room !== e.roomID) return;
+    if (e.kind === "deletion" && e.relatedID) {
+      redraw(c);
+      return;
+    }
+    if (c.paused || !matches(e)) return;
     c.queue.push(e);
     if (c.queue.length > cap) c.queue.shift();
     if (!c.pending) c.pending = requestAnimationFrame(() => draw(c));
@@ -470,7 +724,10 @@ namespace ExtraRooms {
     const rooms =
       (s as Status & { extraRooms?: Record<string, string> }).extraRooms ?? {};
     for (const [id, c] of cards)
-      if (c.room !== rooms[id]) {
+      if (
+        c.room !== rooms[id] ||
+        c.mode !== (s.extraModes?.[id] || c.site.defaultMode)
+      ) {
         c.session = "";
         c.root.remove();
         c.nav.remove();
@@ -480,7 +737,9 @@ namespace ExtraRooms {
     for (const [id, room] of Object.entries(rooms)) {
       const site = sites.get(id);
       if (!site) continue;
-      const c = cards.get(id) ?? create(site, room);
+      const c =
+        cards.get(id) ??
+        create(site, room, s.extraModes?.[id] || site.defaultMode);
       const chat = (s.chats as Record<string, ChatStatus>)[id],
         code = chat?.state ?? "DISCONNECTED";
       c.active = ["CONNECTED", "CONNECTING", "RETRY_WAIT"].includes(code);
@@ -493,9 +752,11 @@ namespace ExtraRooms {
       c.nav.lastElementChild!.setAttribute("data-state", code);
       const label = c.active
         ? I18n.t("断开")
-        : site.browser
+        : c.mode === "browser"
           ? text("开启接收", "Enable", "開啟接收")
-          : I18n.t("连接");
+          : c.mode === "official" && !s.extraReady?.[id]
+            ? I18n.t("设置")
+            : I18n.t("连接");
       if (c.toggle.textContent !== label) c.toggle.textContent = label;
     }
   }

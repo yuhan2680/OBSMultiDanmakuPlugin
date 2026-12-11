@@ -107,9 +107,11 @@ var RoomSetup;
         if (!platforms.includes(room.platform)) {
             await refresh();
             ExtraRooms.focus(room.platform);
-            show(description(room, room.next === "browser"
-                ? ExtraRooms.text("等待浏览器接入", "Waiting for browser", "等待瀏覽器接入")
-                : I18n.t("已识别")));
+            show(description(room, room.next === "credentials"
+                ? I18n.t(room.detail || "请配置本平台的官方接口凭据")
+                : room.next === "browser"
+                    ? ExtraRooms.text("等待浏览器接入", "Waiting for browser", "等待瀏覽器接入")
+                    : I18n.t("已识别")));
             return true;
         }
         const platform = room.platform;

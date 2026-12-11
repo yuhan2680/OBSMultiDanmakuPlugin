@@ -19,6 +19,22 @@
         <label>作者（可留空）<input id="author" placeholder=".author" maxlength="512"></label>
         <label>正文<input id="body" placeholder=".message" required maxlength="512"></label>
       </fieldset>
+      <details>
+        <summary>可选 · 礼物、会员与撤回</summary>
+        <p>只选公开信息。用下方 CSS 选择器匹配整行或行内标识。留空即不收集。</p>
+        <label>礼物标识<input id="gift" placeholder=".gift" maxlength="512"></label>
+        <label>醒目留言标识<input id="super_chat" placeholder=".paid" maxlength="512"></label>
+        <label>会员标识<input id="membership" placeholder=".joined" maxlength="512"></label>
+        <label>订阅标识<input id="subscription" placeholder=".subscribed" maxlength="512"></label>
+        <label>撤回标识<input id="deletion" placeholder=".retracted" maxlength="512"></label>
+        <p>以下只读取可见标签。金额请选纯数字，币种和数量保留原单位。</p>
+        <label>消息编号<input id="eventID" placeholder=".public-message-id" maxlength="512"></label>
+        <label>徽章<input id="badges" placeholder=".badge" maxlength="512"></label>
+        <label>表情文字<input id="emotes" placeholder=".emote" maxlength="512"></label>
+        <label>金额<input id="decimal" placeholder=".amount" maxlength="512"></label>
+        <label>币种<input id="currency" placeholder=".currency" maxlength="512"></label>
+        <label>数量及单位<input id="sourceUnits" placeholder=".quantity" maxlength="512"></label>
+      </details>
       <div class="buttons"><button type="submit" id="start" disabled>开始导入</button><button type="button" id="stop" disabled>停止</button></div>
     </form>
     <p id="status" role="status"></p>

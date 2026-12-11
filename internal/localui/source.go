@@ -44,6 +44,11 @@ func (s *Server) sourceCommand(w http.ResponseWriter, r *http.Request, p string)
 				jsonOut(w, 200, room)
 			}
 		}
+	case "/api/rooms/protocol":
+		var in app.ProtocolEdit
+		if body(w, r, &in, false) {
+			reply(w, s.app.SetProtocol(r.Header.Get("X-Profile-ID"), in))
+		}
 	case "/api/rooms/browser":
 		var in struct {
 			Platform, Room, Session string

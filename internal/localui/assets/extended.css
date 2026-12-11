@@ -140,6 +140,38 @@
 .extra-options .extra-tools {
   padding-top: 6px;
 }
+.source-method {
+  margin: 0 12px 10px;
+  background: var(--well);
+  border-radius: 8px;
+}
+.source-method summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.source-method-body,
+.source-inputs:not([hidden]) {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.source-method-body {
+  padding: 4px 10px 10px;
+}
+.source-method .field {
+  font-size: 13px;
+  max-width: 100%;
+  margin: 0;
+  min-width: 0;
+}
+.source-method input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+}
+.source-method .help {
+  margin: 0;
+  line-height: 1.55;
+}
 .partner-panel {
   margin-top: 12px;
   border: 1px solid var(--line);

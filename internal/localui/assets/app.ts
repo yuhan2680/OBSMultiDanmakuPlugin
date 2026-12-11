@@ -47,6 +47,8 @@ type Status = {
   extraRooms?: Record<string, string>;
   setups?: Partial<Record<Platform, RoomSetup.Progress>>;
   biliLive?: BiliLive.Status;
+  extraModes?: Record<string, string>;
+  extraReady?: Record<string, boolean>;
   rooms?: Partial<Record<Platform, string>>;
   youtubeMixCandidate?: ChatViews.MixCandidate;
   emoteSession?: string;
@@ -72,6 +74,7 @@ type ChatEvent = {
   roomID?: string;
   eventID?: string;
   kind: string;
+  protocol?: string;
   authorName?: string;
   amount?: { decimal: string; currency: string };
   sourceUnits?: string;

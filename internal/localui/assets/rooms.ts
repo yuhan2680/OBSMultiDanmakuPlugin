@@ -1,7 +1,13 @@
 namespace RoomSetup {
   type Room = { platform: string; room: string; url: string };
   type ConnectResult = Room & {
-    next: "configure" | "authorize" | "connecting" | "choose-web" | "browser";
+    next:
+      | "configure"
+      | "authorize"
+      | "connecting"
+      | "choose-web"
+      | "browser"
+      | "credentials";
     detail?: string;
   };
   export type Progress = {
@@ -133,13 +139,15 @@ namespace RoomSetup {
       show(
         description(
           room,
-          room.next === "browser"
-            ? ExtraRooms.text(
-                "等待浏览器接入",
-                "Waiting for browser",
-                "等待瀏覽器接入",
-              )
-            : I18n.t("已识别"),
+          room.next === "credentials"
+            ? I18n.t(room.detail || "请配置本平台的官方接口凭据")
+            : room.next === "browser"
+              ? ExtraRooms.text(
+                  "等待浏览器接入",
+                  "Waiting for browser",
+                  "等待瀏覽器接入",
+                )
+              : I18n.t("已识别"),
         ),
       );
       return true;

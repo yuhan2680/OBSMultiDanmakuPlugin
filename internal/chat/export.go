@@ -38,7 +38,7 @@ func WriteExport(w io.Writer, format string, events []Event) error {
 	case "csv":
 		c := csv.NewWriter(w)
 		c.UseCRLF = true
-		if err := c.Write([]string{"platform", "room", "eventID", "kind", "receivedAt", "author", "text", "amount", "currency", "sourceUnits", "relatedID"}); err != nil {
+		if err := c.Write([]string{"platform", "room", "eventID", "kind", "receivedAt", "author", "text", "amount", "currency", "sourceUnits", "relatedID", "protocol", "badges", "emotes"}); err != nil {
 			return err
 		}
 		for _, e := range events {
@@ -47,7 +47,7 @@ func WriteExport(w io.Writer, format string, events []Event) error {
 				amount = e.Amount.Decimal
 				currency = e.Amount.Currency
 			}
-			row := []string{e.Platform, e.RoomID, e.EventID, e.Kind, e.ReceivedAt.Format(time.RFC3339Nano), e.AuthorName, e.Text, amount, currency, e.SourceUnits, e.RelatedID}
+			row := []string{e.Platform, e.RoomID, e.EventID, e.Kind, e.ReceivedAt.Format(time.RFC3339Nano), e.AuthorName, e.Text, amount, currency, e.SourceUnits, e.RelatedID, e.Protocol, e.Badges, e.Emotes}
 			for i, v := range row {
 				row[i] = literalCell(v)
 			}
@@ -59,7 +59,11 @@ func WriteExport(w io.Writer, format string, events []Event) error {
 		return c.Error()
 	case "txt":
 		for _, e := range events {
-			if _, err := fmt.Fprintf(w, "%s [%s/%s] %s　%s\n", e.ReceivedAt.Format(time.RFC3339), e.Platform, e.RoomID, e.AuthorName, e.Text); err != nil {
+			info := []string{e.Protocol, e.Kind, e.Badges, e.Emotes, e.SourceUnits}
+			if e.Amount != nil {
+				info = append(info, e.Amount.Decimal+" "+e.Amount.Currency)
+			}
+			if _, err := fmt.Fprintf(w, "%s [%s/%s] %s　%s　%s\n", e.ReceivedAt.Format(time.RFC3339), e.Platform, e.RoomID, e.AuthorName, e.Text, strings.TrimSpace(strings.Join(info, " "))); err != nil {
 				return err
 			}
 		}

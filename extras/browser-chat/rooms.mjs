@@ -1,4 +1,12 @@
 const sources = {
+  "live.acfun.cn": ["acfun", /^\/live\/([1-9][0-9]{0,17})\/?$/],
+  "m.live.acfun.cn": ["acfun", /^\/live\/([1-9][0-9]{0,17})\/?$/],
+  "live.nicovideo.jp": ["niconico", /^\/watch\/(lv[1-9][0-9]{0,17})\/?$/],
+  "live2.nicovideo.jp": ["niconico", /^\/watch\/(lv[1-9][0-9]{0,17})\/?$/],
+  "sp.live.nicovideo.jp": ["niconico", /^\/watch\/(lv[1-9][0-9]{0,17})\/?$/],
+  "www.douyu.com": ["douyu", /^\/([1-9][0-9]{0,12})\/?$/],
+  "m.douyu.com": ["douyu", /^\/([1-9][0-9]{0,12})\/?$/],
+  "douyu.com": ["douyu", /^\/([1-9][0-9]{0,12})\/?$/],
   "live.douyin.com": ["douyin", /^\/([1-9][0-9]{0,19})\/?$/],
   "www.huya.com": ["huya", /^\/([0-9a-zA-Z_-]{1,50})\/?$/],
   "www.tiktok.com": ["tiktok", /^\/@([a-zA-Z0-9_][a-zA-Z0-9._]{0,39})\/live\/?$/],
@@ -17,6 +25,21 @@ export function sourceRoom(raw) {
       && hosts.length === 1 && hosts[0] === "showlive") return {platform: "showlive", room: ids[0]};
     return null;
   }
+  if (["kick.com", "www.kick.com"].includes(u.hostname)) {
+    const match = /^\/([A-Za-z0-9_][A-Za-z0-9_-]{0,59})\/?$/.exec(u.pathname)
+      || /^\/popout\/([A-Za-z0-9_][A-Za-z0-9_-]{0,59})\/chat\/?$/.exec(u.pathname);
+    const room = match?.[1].toLowerCase();
+    if (!room || ["categories","directory","browse","following","search","video","settings","dashboard","auth","login","signup","account","subscriptions","clips","popout","store","terms-of-service","creator-dashboard"].includes(room)) return null;
+    return {platform: "kick", room};
+  }
+  if (["www.showroom-live.com", "showroom-live.com"].includes(u.hostname)) {
+    const key = /^\/r\/([a-zA-Z0-9_-]{1,100})\/?$/.exec(u.pathname)?.[1];
+    if (key) return {platform: "showroom", room: key};
+    const ids = u.searchParams.getAll("room_id");
+    if (["/room/profile","/room"].includes(u.pathname) && ids.length === 1 && /^[1-9][0-9]{0,17}$/.test(ids[0]))
+      return {platform:"showroom", room:"id_"+ids[0]};
+    return null;
+  }
   if (!Object.hasOwn(sources, u.hostname)) return null;
   const [platform, pattern] = sources[u.hostname];
   const match = pattern.exec(u.pathname);
@@ -33,5 +56,20 @@ export function consoleOrigin(raw) {
 export function validEntries(items) {
   return Array.isArray(items) && items.length > 0 && items.length <= 24 && items.every(item =>
     typeof item?.author === "string" && item.author.length <= 160 &&
-    typeof item.text === "string" && item.text.trim() && item.text.length <= 2048);
+    typeof item.text === "string" && item.text.length <= 2048 &&
+    !!(item.text.trim() || item.emotes || item.amount || item.sourceUnits || item.kind === "deletion") &&
+    (item.kind === undefined || ["text","gift","super_chat","super_sticker","membership","subscription","cheer","deletion"].includes(item.kind)) &&
+    (item.kind === "deletion" ? !!item.relatedID : !item.relatedID) &&
+    Object.entries(limits).every(([key,max]) => item[key] === undefined || (typeof item[key] === "string" && item[key].length <= max)) &&
+    (item.amount === undefined || (typeof item.amount?.decimal === "string" && /^[0-9]{1,32}([.][0-9]{1,16})?$/.test(item.amount.decimal)
+      && typeof item.amount.currency === "string" && !!item.amount.currency.trim() && new TextEncoder().encode(item.amount.currency).length <= 16)));
+}
+
+const limits = {eventID:64, relatedID:64, badges:128, sourceUnits:64, emotes:128};
+export function publicEntry(item) {
+  if (item.kind === "deletion") return {author:"", text:"", kind:"deletion", relatedID:item.relatedID};
+  const entry = {author:item.author, text:item.text};
+  for (const k of ["kind",...Object.keys(limits)]) if (item[k]) entry[k] = item[k];
+  if (item.amount) entry.amount = {decimal:item.amount.decimal, currency:item.amount.currency};
+  return entry;
 }

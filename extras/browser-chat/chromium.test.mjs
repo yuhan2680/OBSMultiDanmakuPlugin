@@ -14,7 +14,7 @@ async function inChromium(html) {
     await writeFile(fixture, html);
     const {stdout, stderr} = await promisify(execFile)(process.env.CHAT_TEST_CHROMIUM, [
       "--headless=new", "--disable-gpu", "--disable-background-networking", "--disable-component-update",
-      "--no-first-run", "--user-data-dir=" + path.join(directory, "profile"), "--virtual-time-budget=3000",
+      "--no-first-run", "--user-data-dir=" + path.join(directory, "profile"), "--virtual-time-budget=6000",
       "--dump-dom", pathToFileURL(fixture).href
     ], {timeout: 30000, windowsHide: true, maxBuffer: 4 << 20});
     const status = /<output id="result">([^<]*)<\/output>/.exec(stdout)?.[1];
@@ -117,6 +117,21 @@ test("Chromium picks two rows, previews selectors and relays only after an expli
         await wait(900);
         check(batches.length === 1 && batches[0].length === 1 && batches[0][0].text === "after start" &&
           batches[0][0].author === "A", "new comment not captured or replayed history");
+        const fields={...draft.fields, super_chat:".paid", badges:".badge", decimal:".money",currency:".currency",sourceUnits:".quantity",emotes:".face",eventID:".public-id",deletion:".withdrawn"};
+        check(command({kind:"capture-start", ...draft,fields, platform:"showlive",room:"42",origin:"http://127.0.0.1:42"}).active,"rich setup");
+        const paid=rows[0].cloneNode(true);
+        paid.querySelector(".msg").textContent="visible";
+        paid.insertAdjacentHTML("beforeend",'<span class="paid">SC</span><b class="badge">Fan</b><b class="money">39.20</b><b class="currency">CNY</b><b class="quantity">2 份</b><i class="face">[smile]</i><i class="public-id">42</i>');
+        list.append(paid);
+        await wait(850);
+        const event=batches[1]?.[0];
+        check(event?.kind==="super_chat" && event.eventID==="42" && event.amount.decimal==="39.20" && event.amount.currency==="CNY" && event.sourceUnits==="2 份" && event.emotes==="[smile]" && event.badges==="Fan","visible fields or units");
+        paid.classList.add("withdrawn");
+        await wait(850);
+        check(batches[2]?.[0].kind==="deletion" && batches[2]?.[0].relatedID==="42" && !batches[2][0].text,"withdrawal");
+        paid.remove();
+        await wait(750);
+        check(batches.length===3,"removal incorrectly treated as deletion");
         result.textContent = "passed";
       } catch (error) { result.textContent = error.message; }
     })();

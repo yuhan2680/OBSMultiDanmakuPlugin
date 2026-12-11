@@ -2,31 +2,13 @@ package app
 
 import (
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/overlay"
-	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/extra"
-	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/niconico"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 )
-
-var extraAdapters = map[string]sourceRun{
-	"acfun":    extra.AcFun,
-	"niconico": niconico.Run,
-	"showroom": extra.Showroom,
-	"kick":     extra.Kick,
-	"douyu":    extra.Douyu,
-}
-
-// BrowserEntry is intentionally plain text. Extension messages must come via
-// the authenticated console, scoped to this profile, room and short-lived job.
-type BrowserEntry struct {
-	Author string `json:"author"`
-	Text   string `json:"text"`
-}
 
 func (a *App) BrowserChat(profile, id, room, session string, entries []BrowserEntry) (string, error) {
 	a.op.Lock()
@@ -34,8 +16,9 @@ func (a *App) BrowserChat(profile, id, room, session string, entries []BrowserEn
 	if err := a.checkProfile(profile); err != nil {
 		return "", err
 	}
-	site, ok := rooms.Lookup(id)
-	if !ok || !site.Browser || room == "" || a.store.Settings().Extra[id] != room || len(entries) > 100 {
+	_, ok := rooms.Lookup(id)
+	settings := a.store.Settings()
+	if !ok || settings.ExtraMode(id) != "browser" || room == "" || settings.Extra[id] != room || len(entries) > 24 {
 		return "", errors.New("请先选择对应的浏览器聊天室")
 	}
 	if session == "" && entries == nil {
@@ -76,26 +59,43 @@ func (a *App) BrowserChat(profile, id, room, session string, entries []BrowserEn
 	case j.browserPulse <- struct{}{}:
 	default:
 	}
-	for _, e := range entries {
-		if text := strings.TrimSpace(e.Text); text != "" {
-			a.states[id] = State{"CONNECTED", "已收到浏览器评论"}
-			a.Events.Publish(chat.Event{Platform: id, RoomID: room, Kind: "text", Text: text, AuthorName: strings.TrimSpace(e.Author)})
+	a.mu.Unlock()
+	batch := make([]chat.Event, 0, len(entries))
+	for _, entry := range entries {
+		event, err := entry.event(id, room, session)
+		if err != nil {
+			return "", err
+		}
+		if event.Kind != "" {
+			batch = append(batch, event)
 		}
 	}
-	a.mu.Unlock()
+	if len(batch) > 0 {
+		a.mu.Lock()
+		if a.jobs[id] != j {
+			a.mu.Unlock()
+			return "", errors.New("浏览器接收已结束，请重新开启")
+		}
+		a.states[id] = State{"CONNECTED", "已收到浏览器评论"}
+		a.mu.Unlock()
+		for _, event := range batch {
+			a.Events.Publish(event)
+		}
+	}
 	return session, nil
 }
 
-// Extra sources share chat buffering and cancellation, but never receive the
-// account credentials or alter the relay. Caller holds op.
+// All protocols share cancellation and event buffering. Only an explicitly
+// selected official source can read its own credentials. Caller holds op.
 func (a *App) connectExtra(r rooms.Room) (RoomConnection, error) {
 	id := r.Platform
-	run := extraAdapters[id]
-	site, ok := rooms.Lookup(id)
-	if !ok || run == nil && !site.Browser {
+	settings := a.store.Settings()
+	mode := settings.ExtraMode(id)
+	target := config.Target{ID: id, Room: r.Room, Mode: mode}
+	adapter, ok := sourceFor(target)
+	if !ok && mode != "browser" {
 		return RoomConnection{}, errors.New("未找到可用的聊天源")
 	}
-	settings := a.store.Settings()
 	if settings.Extra[id] != r.Room {
 		if settings.Extra == nil {
 			settings.Extra = make(map[string]string)
@@ -108,17 +108,39 @@ func (a *App) connectExtra(r rooms.Room) (RoomConnection, error) {
 	} else {
 		a.stopJob(id)
 	}
-	if site.Browser {
+	if mode == "browser" {
 		a.mu.Lock()
 		a.states[id] = State{"DISCONNECTED", "请在浏览器中打开平台并选择获准读取的评论区"}
 		a.mu.Unlock()
 		return RoomConnection{Room: r, Next: "browser"}, nil
 	}
+	c := chat.Config{Room: r.Room, Mode: mode}
+	if mode == "official" {
+		account, errA := a.store.Get(id + "/account")
+		cred, errC := a.store.Get(id + "/credential")
+		if errA != nil || errC != nil || account == "" || cred == "" {
+			detail := "请配置本平台的官方接口凭据"
+			if errors.Is(errA, config.ErrVault) || errors.Is(errC, config.ErrVault) {
+				detail = config.ErrVault.Error()
+			}
+			a.mu.Lock()
+			a.states[id] = State{"ACTION_REQUIRED", detail}
+			a.mu.Unlock()
+			return RoomConnection{Room: r, Next: "credentials", Detail: detail}, nil
+		}
+		c.ClientID = account
+		c.Secret = func(name string) string {
+			if name == "credential" {
+				return cred
+			}
+			return ""
+		}
+	}
 	ctx, j, report := a.newJob(id, true)
 	report("CONNECTING", "")
 	go func() {
 		defer a.finishJob(id, j)
-		a.runChat(ctx, config.Target{ID: id, Room: r.Room}, chat.Config{Room: r.Room}, source{run: run}, report)
+		a.runChat(ctx, target, c, adapter, report)
 	}()
 	return RoomConnection{Room: r, Next: "connecting"}, nil
 }
@@ -161,7 +183,12 @@ func (a *App) ExtraAction(profile, id, room, action string) error {
 		a.Events.Clear(id)
 	case "remove":
 		delete(s.Extra, id)
-		if err := a.store.Update(&s, nil, false); err != nil {
+		delete(s.ExtraModes, id)
+		changes := map[string]string{}
+		for _, name := range config.SecretNames(id) {
+			changes[id+"/"+name] = ""
+		}
+		if err := a.store.Update(&s, changes, false); err != nil {
 			return err
 		}
 		a.closeExtra(id)

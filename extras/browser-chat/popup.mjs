@@ -1,7 +1,7 @@
 import {consoleOrigin, sourceRoom} from "./rooms.mjs";
 
 const byId = id => document.getElementById(id);
-const fields = ["container", "row", "author", "body"];
+const fields = ["container","row","author","body","gift","super_chat","membership","subscription","deletion","eventID","badges","emotes","decimal","currency","sourceUnits"];
 let sourceTab;
 let source;
 const consoles = new Map();

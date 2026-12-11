@@ -19,7 +19,6 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/desktop"
-	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 )
 
 //go:embed assets/*.html assets/*.css assets/*.js assets/icon.* notices.txt privacy.md sbom.json
@@ -192,7 +191,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case "/api/bili-live/qr":
 			s.biliQR(w, r)
 		case "/api/rooms/sites":
-			jsonOut(w, 200, rooms.Sites)
+			jsonOut(w, 200, app.ExtraSites())
 		case "/api/status":
 			jsonOut(w, 200, s.status())
 		case "/api/config":
@@ -311,7 +310,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	history, events, unsub := s.app.Events.Subscribe()
-	defer unsub()
+	defer func() { unsub() }()
 	rc := http.NewResponseController(w)
 	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
 	send := func(name string, v any) error {
@@ -337,7 +336,17 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		case e, ok := <-events:
-			if !ok || (e.MixSession != "" && e.MixSession != s.app.Events.MixSession()) || send("chat", e) != nil {
+			if !ok {
+				// Snapshot invalidation (clear, deletion or overflow) should
+				// remove old rows without waiting for EventSource reconnect.
+				unsub()
+				history, events, unsub = s.app.Events.Subscribe()
+				if send("status", s.status()) != nil || send("snapshot", history) != nil {
+					return
+				}
+				continue
+			}
+			if (e.MixSession != "" && e.MixSession != s.app.Events.MixSession()) || send("chat", e) != nil {
 				return
 			}
 		case <-t.C:
