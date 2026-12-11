@@ -1,0 +1,142 @@
+.extra-picker {
+  width: min(620px, 94vw);
+  padding: 22px;
+}
+.extra-picker h3 {
+  margin: 18px 0 7px;
+  font-size: 14px;
+}
+.extra-picker .help {
+  margin-top: 10px;
+}
+.site-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  gap: 8px;
+}
+.site-list button {
+  display: grid;
+  text-align: left;
+  padding: 12px;
+  gap: 4px;
+  background: var(--well);
+}
+.site-list small {
+  display: block;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+#extended-chat-lanes:not(:empty) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(335px, 100%), 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.extra-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  scroll-margin: 16px;
+}
+.extra-head,
+.extra-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.extra-head h3 {
+  font-size: 15px;
+}
+.extra-head button {
+  margin-left: auto;
+}
+.extra-card .extra-head {
+  padding: 14px 14px 0;
+}
+.extra-card :is(button, select, summary) {
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.extra-head a {
+  font-size: 13px;
+  max-width: 46%;
+  word-break: break-all;
+}
+.extra-card > .help {
+  padding: 5px 14px 10px;
+  overflow-wrap: anywhere;
+}
+.extra-card [data-state="CONNECTED"] {
+  color: var(--green);
+}
+.extra-card [data-state="ACTION_REQUIRED"] {
+  color: var(--warn);
+}
+.extra-how {
+  margin: 0 12px 10px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  font-size: 13px;
+}
+.extra-msgs {
+  border-block: 1px solid var(--line);
+  min-height: 220px;
+  height: clamp(220px, 38vh, 500px);
+  flex: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  padding: 8px 14px;
+  scrollbar-width: thin;
+}
+.extra-msgs:empty {
+  display: grid;
+  place-items: center;
+}
+.extra-msgs:empty::after {
+  content: attr(data-empty);
+  color: var(--muted);
+}
+.extra-message {
+  line-height: 1.65;
+  padding: 5px 0;
+  unicode-bidi: plaintext;
+}
+.extra-message > * + * {
+  margin-inline-start: 7px;
+}
+.extra-message time,
+.extra-message small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.extra-message b {
+  color: var(--accent);
+}
+.extra-message strong {
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-radius: 5px;
+  padding: 2px 4px;
+}
+.extra-card > .extra-tools {
+  padding: 10px 12px;
+}
+.extra-options[open] {
+  width: 100%;
+}
+.extra-options .extra-tools {
+  padding-top: 6px;
+}

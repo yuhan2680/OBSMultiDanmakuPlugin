@@ -19,9 +19,13 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/desktop"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/localui"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/extra"
 )
 
 func main() {
+	if len(os.Args) == 3 && os.Args[1] == "-acfun-chat" {
+		os.Exit(extra.AcFunWorker(os.Args[2]))
+	}
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

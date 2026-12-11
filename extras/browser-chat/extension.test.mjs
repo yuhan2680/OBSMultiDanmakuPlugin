@@ -1,0 +1,158 @@
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {test} from "node:test";
+import vm from "node:vm";
+import {sourceRoom, consoleOrigin, validEntries} from "./rooms.mjs";
+
+const file = name => readFile(new URL(name, import.meta.url), "utf8");
+
+test("identifies public rooms, preserving case and requiring distinct ShowLive parameters", () => {
+  for (const [url, platform, room] of [
+    ["https://showlive.tw/2024/viewfile.php?webhost=showlive&id=42", "showlive", "42"],
+    ["https://live.douyin.com/12", "douyin", "12"],
+    ["https://www.huya.com/AbCd", "huya", "AbCd"],
+    ["https://www.tiktok.com/@Ab.Cd/live?ref=x", "tiktok", "Ab.Cd"],
+    ["https://twitcasting.tv/c:My_Show", "twitcasting", "c:My_Show"],
+    ["https://live.kuaishou.com/u/a-B", "kuaishou", "a-B"]
+  ]) assert.deepEqual(sourceRoom(url), {platform, room});
+
+  for (const url of [
+    "https://showlive.tw/2024/viewfile.php?id=3", "https://showlive.tw/2024/viewfile.php?webhost=other&id=3",
+    "https://showlive.tw/2024/viewfile.php?id=1&id=2&webhost=showlive", "http://live.douyin.com/313",
+    "https://www.huya.com.invalid/AbCd", "https://www.huya.com:8080/AbCd", "https://www.huya.com/a/b",
+    "https://www.tiktok.com/@name", "https://name@twitcasting.tv/channel", "https://www.huya.com/a%2Fb"
+  ]) assert.equal(sourceRoom(url), null, url);
+  assert.equal(consoleOrigin("http://127.0.0.1:17863/"), "http://127.0.0.1:17863");
+  assert.equal(consoleOrigin("http://127.0.0.1:17863/oauth/twitch"), null);
+  assert.equal(consoleOrigin("http://localhost:17863/"), null);
+});
+
+test("relay verifies the sender, live room, chosen console and bounded plain text", async () => {
+  const messages = [];
+  let listener;
+  let targetURL = "http://127.0.0.1:18443/";
+  const chrome = {
+    runtime: {id: "ext", onMessage: {addListener(callback) { listener = callback; }}},
+    tabs: {
+      async get(id) { return {id, url: targetURL}; },
+      async sendMessage(...args) { messages.push(args); return {ok: true}; }
+    }
+  };
+  const module = new URL("./worker.js", import.meta.url);
+  globalThis.chrome = chrome;
+  try {
+    await import(module.href);
+    const sender = {url: "https://www.huya.com/MyRoom", tab: {id: 2}, frameId: 0, id: "ext"};
+    const batch = {kind: "batch", target: 3, origin: "http://127.0.0.1:18443", platform: "huya", room: "MyRoom",
+      entries: [{author: "A", text: "你好", ignored: 123}]};
+    function send(message = batch, from = sender) {
+      return new Promise(resolve => { if (!listener(message, from, resolve)) resolve(undefined); });
+    }
+    assert.deepEqual(await send(), {ok: true});
+    assert.deepEqual(messages[0], [3, {kind: "relay", platform: "huya", room: "MyRoom", origin: batch.origin,
+      entries: [{author: "A", text: "你好"}]}, {frameId: 0}]);
+    assert.equal(await send(batch, {...sender, frameId: 2}), undefined);
+    assert.equal(await send(batch, {...sender, id: "other"}), undefined);
+    assert.deepEqual(await send({...batch, room: "myroom"}), {ok: false});
+    assert.deepEqual(await send({...batch, entries: [{author: "", text: " ".repeat(3)}]}), {ok: false});
+    assert.equal(validEntries(Array(25).fill({author: "", text: "x"})), false);
+    targetURL = "http://127.0.0.1:2222/";
+    assert.deepEqual(await send(), {ok: false});
+    assert.equal(messages.length, 1);
+  } finally {
+    delete globalThis.chrome;
+  }
+});
+
+test("loopback bridge posts the exact envelope only into the marked console", async () => {
+  let listener;
+  let marked = true;
+  const posted = [];
+  const location = new URL("http://127.0.0.1:18443/");
+  vm.runInNewContext(await file("console.js"), {
+    location,
+    chrome: {runtime: {id: "ext", onMessage: {addListener(fn) { listener = fn; }}}},
+    window: {postMessage(data, target) { posted.push([JSON.parse(JSON.stringify(data)), target]); }},
+    document: {querySelector() { return marked; }}
+  });
+  const msg = {kind: "relay", origin: location.origin, platform: "tiktok", room: "MyRoom", entries: [{author: "", text: "a"}]};
+  const reply = () => {};
+  listener(msg, {id: "ext"}, reply);
+  listener(msg, {id: "ext", tab: {id: 8}}, reply);
+  listener({...msg, origin: "http://127.0.0.1:123"}, {id: "ext"}, reply);
+  marked = false;
+  listener(msg, {id: "ext"}, reply);
+  assert.deepEqual(posted, [[{type: "multistream-public-chat", platform: msg.platform, room: msg.room, entries: msg.entries}, location.origin]]);
+});
+
+test("capture ignores initial rows, batches new visible rows once and stops after navigation", async () => {
+  let listener, observer, tick, retired;
+  const sent = [];
+  class Element {
+    constructor(role, innerText = "", parent = null) {
+      this.role = role;
+      this.innerText = innerText;
+      this.parentElement = parent;
+      this.nodeType = 1;
+      this.isConnected = true;
+      this.children = [];
+      if (parent) parent.children.push(this);
+    }
+    matches(key) { return key === "." + this.role; }
+    querySelectorAll(key) { return this.children.flatMap(c => [...(c.matches(key) ? [c] : []), ...c.querySelectorAll(key)]); }
+    querySelector(key) { return this.querySelectorAll(key)[0]; }
+    closest(key) { return this.matches(key) ? this : this.parentElement?.closest(key); }
+    contains(child) { return !!child && (child === this || this.contains(child.parentElement)); }
+    checkVisibility() { return !this.hidden; }
+    getClientRects() { return [{}]; }
+  }
+  const root = new Element("chat");
+  function row(author, text) {
+    const el = new Element("row", "", root);
+    new Element("author", author, el);
+    new Element("body", text, el);
+    return el;
+  }
+  const old = row("Old", "before start");
+  const location = new URL("https://www.huya.com/Room");
+  vm.runInNewContext(await file("capture.js"), {
+    chrome: {runtime: {id: "ext", onMessage: {addListener(fn) { listener = fn; }},
+      async sendMessage(msg) { sent.push(JSON.parse(JSON.stringify(msg))); return {ok: true}; }}},
+    document: {querySelectorAll(css) { return root.matches(css) ? [root] : []; }, createElement() { return new Element("div"); }},
+    HTMLElement: Element, Node: {ELEMENT_NODE: 1}, location, window: {addEventListener() {}},
+    MutationObserver: class {
+      constructor(fn) { observer = fn; }
+      observe() {}
+      disconnect() { retired = true; }
+    },
+    setInterval(fn) { tick = fn; return 1; }, clearInterval() {}
+  });
+  const settings = {kind: "capture-start", platform: "huya", room: "Room", target: 7, origin: "http://127.0.0.1:123",
+    fields: {container: ".chat", row: ".row", author: ".author", body: ".body"}, authorized: true};
+  const command = msg => { let reply; listener(msg, {id: "ext"}, answer => { reply = answer; }); return reply; };
+  assert.equal(command({...settings, authorized: false}).ok, false);
+  assert.equal(command(settings).active, true);
+  const added = row("A", "新增");
+  const hidden = row("B", "隐藏");
+  hidden.querySelector(".body").hidden = true;
+  observer([{addedNodes: [old, added, hidden]}]);
+  await tick();
+  observer([{addedNodes: [added]}]);
+  await tick();
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0].entries, [{author: "A", text: "新增"}]);
+  location.pathname = "/other";
+  observer([{addedNodes: [row("C", "其他房间")]}]);
+  await tick();
+  assert.equal(retired, true);
+  assert.equal(sent.length, 1);
+  assert.equal(command({kind: "capture-status"}).active, false);
+});
+
+test("extension only requests temporary source access and a loopback host grant", async () => {
+  const manifest = JSON.parse(await file("manifest.json"));
+  assert.deepEqual(manifest.permissions.sort(), ["activeTab", "scripting"]);
+  assert.deepEqual(manifest.host_permissions, ["http://127.0.0.1/*"]);
+  assert.equal(manifest.manifest_version, 3);
+  for (const script of manifest.content_scripts) assert.deepEqual(script.matches, manifest.host_permissions);
+});

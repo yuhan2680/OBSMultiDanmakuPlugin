@@ -32,6 +32,7 @@ func (a *App) SelectProfile(id string) error {
 	if a.engine.Status().Input != "IDLE" {
 		return errors.New("切换方案前，请先停止转推")
 	}
+	a.stopExtra()
 	for _, p := range config.IDs {
 		a.stopJob(p)
 	}

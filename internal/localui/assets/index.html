@@ -4,12 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
+    <meta name="multistream-public-chat" content="1" />
     <title>多平台直播台</title>
     <link rel="icon" href="/icon.png" />
     <link rel="stylesheet" href="/app.css" />
     <link rel="stylesheet" href="/views.css" />
     <link rel="stylesheet" href="/destinations.css" />
     <link rel="stylesheet" href="/theme.css" />
+    <link rel="stylesheet" href="/extended.css" />
     <script src="/locale-en.js" defer></script>
     <script src="/locale-hant.js" defer></script>
     <script src="/i18n.js" defer></script>
@@ -18,102 +20,463 @@
     <script src="/destinations.js" defer></script>
     <script src="/controls.js" defer></script>
     <script src="/rooms.js" defer></script>
+    <script src="/extended.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
   <body>
-    <header class="mast">
-      <div class="mast-inner">
+    <svg
+      class="symbol-sheet"
+      aria-hidden="true"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <symbol id="ic-brand" viewBox="0 0 24 24">
+        <path d="M3 12h3l2.8-7 4.1 14 3.4-12 2.1 5H21" stroke-width="2.7" />
+      </symbol>
+      <symbol id="ic-chat" viewBox="0 0 24 24">
+        <path
+          d="M20.5 13.8a3 3 0 0 1-3 3H10l-4.5 3v-3a3 3 0 0 1-2.5-3V7a3 3 0 0 1 3-3h11.5a3 3 0 0 1 3 3z"
+        />
+        <path d="M7.5 8.5h8.8M7.5 12h5.4" />
+      </symbol>
+      <symbol id="ic-outputs" viewBox="0 0 24 24">
+        <path d="M6 4v7c0 1.7 1.4 3 3 3h9M15 10.5l3.5 3.5-3.5 3.5M6 7h8" />
+        <circle cx="6" cy="19" r="1.7" />
+        <circle cx="17" cy="7" r="2.4" />
+      </symbol>
+      <symbol id="ic-monitor" viewBox="0 0 24 24">
+        <rect x="3" y="4.5" width="18" height="13" rx="2" />
+        <path d="M8 21h8m-4-3v3" />
+      </symbol>
+      <symbol id="ic-layers" viewBox="0 0 24 24">
+        <path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5" />
+      </symbol>
+      <symbol id="ic-send" viewBox="0 0 24 24">
+        <path d="m3 10 17.5-7-6.8 18-3.4-7.3L3 10Zm7.3 3.7L20 3.6" />
+      </symbol>
+      <symbol id="ic-profiles" viewBox="0 0 24 24">
+        <rect x="3" y="6" width="18" height="14" rx="2" />
+        <path
+          d="M8 6V4.7A1.7 1.7 0 0 1 9.7 3h4.6A1.7 1.7 0 0 1 16 4.7V6M3.5 11.5c5.3 2.9 11.5 2.9 17 0M10 12.5v2h4v-2"
+        />
+      </symbol>
+      <symbol id="ic-diagnostics" viewBox="0 0 24 24">
+        <path d="M3 12h4l2.4-6.5 4.1 13 2.5-6.5h5" />
+      </symbol>
+      <symbol id="ic-settings" viewBox="0 0 24 24">
+        <path
+          d="m9 3-.5 2.3-2 1.2L4.3 6l-2 3.5 1.8 1.6v2l-1.8 1.6 2 3.5 2.3-.7 1.9 1.1L9 21h4l.7-2.4 2-1.1 2.3.7 2-3.5-1.8-1.6v-2l1.8-1.6L18 6l-2.3.6-2-1.3L13 3z"
+          transform="translate(.55 0)"
+        />
+        <circle cx="11.8" cy="12" r="3" />
+      </symbol>
+      <symbol id="ic-sliders" viewBox="0 0 24 24">
+        <path d="M4 7h7m5 0h4M4 17h4m5 0h7" />
+        <circle cx="13.5" cy="7" r="2.4" />
+        <circle cx="10.5" cy="17" r="2.4" />
+      </symbol>
+      <symbol id="ic-lock" viewBox="0 0 24 24">
+        <rect x="5.5" y="10" width="13" height="10" rx="2" />
+        <path d="M8.5 10V7.5a3.5 3.5 0 1 1 7 0V10" />
+      </symbol>
+      <symbol id="ic-link" viewBox="0 0 24 24">
+        <path
+          d="m9 15 6-6m-8.2 4.1-1 1a3.7 3.7 0 0 0 5.2 5.2l3-3a3.7 3.7 0 0 0 .3-4.8m2.9-.6 1-1a3.7 3.7 0 0 0-5.2-5.2l-3 3a3.7 3.7 0 0 0-.3 4.8"
+        />
+      </symbol>
+      <symbol id="ic-search" viewBox="0 0 24 24">
+        <circle cx="10.5" cy="10.5" r="6.2" />
+        <path d="m15.4 15.4 4.6 4.6" />
+      </symbol>
+      <symbol id="ic-chevron" viewBox="0 0 24 24">
+        <path d="m9 5 7 7-7 7" />
+      </symbol>
+      <symbol id="ic-menu" viewBox="0 0 24 24">
+        <path d="M3.5 6h17m-17 6h17m-17 6h17" />
+      </symbol>
+      <symbol id="ic-close" viewBox="0 0 24 24">
+        <path d="m6 6 12 12M18 6 6 18" />
+      </symbol>
+      <symbol id="ic-play" viewBox="0 0 24 24">
+        <path d="M7 4.5v15l13-7.5z" fill="currentColor" stroke="none" />
+      </symbol>
+      <symbol id="ic-stop" viewBox="0 0 24 24">
+        <rect
+          x="5"
+          y="5"
+          width="14"
+          height="14"
+          rx="2"
+          fill="currentColor"
+          stroke="none"
+        />
+      </symbol>
+      <symbol id="ic-radio" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="2.3" fill="currentColor" stroke="none" />
+        <path
+          d="M7.5 7.5a6.4 6.4 0 0 0 0 9m9-9a6.4 6.4 0 0 1 0 9M4.8 4.8a10.2 10.2 0 0 0 0 14.4m14.4-14.4a10.2 10.2 0 0 1 0 14.4"
+        />
+      </symbol>
+      <symbol id="ic-connection" viewBox="0 0 24 24">
+        <path d="M4 18v-3m5 3v-6m5 6V9m5 9V5" />
+      </symbol>
+      <symbol id="ic-youtube" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M22 7.4c-.2-1.4-1.2-2.4-2.6-2.6-1.5-.3-4.4-.5-7.4-.5s-5.9.2-7.4.5C3.2 5 2.2 6 2 7.4c-.2 1.2-.3 2.9-.3 4.6s.1 3.4.3 4.6c.2 1.4 1.2 2.4 2.6 2.6 1.5.3 4.4.5 7.4.5s5.9-.2 7.4-.5c1.4-.2 2.4-1.2 2.6-2.6.2-1.2.3-2.9.3-4.6s-.1-3.4-.3-4.6ZM10 8.7l5.8 3.3-5.8 3.3z"
+          fill-rule="evenodd"
+        />
+      </symbol>
+      <symbol id="ic-bilibili" viewBox="0 0 24 24">
+        <rect x="2.8" y="7.5" width="18.4" height="13.5" rx="3" />
+        <path
+          d="m7.8 2.8 3.5 4.5m5-4.5-3.5 4.5M7.5 12.5v2m9-2v2m-6.7 1.8c1.5 1 2.8 1 4.3 0"
+        />
+      </symbol>
+      <symbol id="ic-twitch" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          stroke="none"
+          fill-rule="evenodd"
+          d="M4 2h18v13l-5.2 5.2h-4.2L9 23v-2.8H4V2Zm2.2 2v13.5h4.3v2.3l3-2.3h3l3.4-3.4V4H6.2Zm4.4 3h2v6h-2V7Zm5 0h2v6h-2V7Z"
+        />
+      </symbol>
+      <symbol id="ic-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.3" />
+        <path d="M12 7v5l3.5 2" />
+      </symbol>
+      <symbol id="ic-more" viewBox="0 0 24 24">
+        <g fill="currentColor" stroke="none">
+          <circle cx="5" cy="12" r="1.6" />
+          <circle cx="12" cy="12" r="1.6" />
+          <circle cx="19" cy="12" r="1.6" />
+        </g>
+      </symbol>
+      <symbol id="ic-pause" viewBox="0 0 24 24">
+        <path d="M8 5v14m8-14v14" stroke-width="3" />
+      </symbol>
+      <symbol id="ic-trash" viewBox="0 0 24 24">
+        <path
+          d="M4.5 7h15m-13 0 .8 13h9.4l.8-13M9 7V4.5h6V7m-4.7 3.5v6m3.4-6v6"
+        />
+      </symbol>
+      <symbol id="ic-exit" viewBox="0 0 24 24">
+        <path d="M10 4H5v16h5m2-4 5-4-5-4m5 4H8" />
+      </symbol>
+      <symbol id="ic-grid" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="7" height="7" rx="1.4" />
+        <rect x="14" y="3" width="7" height="7" rx="1.4" />
+        <rect x="3" y="14" width="7" height="7" rx="1.4" />
+        <rect x="14" y="14" width="7" height="7" rx="1.4" />
+      </symbol>
+      <symbol id="ic-eye" viewBox="0 0 24 24">
+        <path d="M2 12s3.7-6.1 10-6.1S22 12 22 12s-3.7 6.1-10 6.1S2 12 2 12Z" />
+        <circle cx="12" cy="12" r="2.6" />
+      </symbol>
+      <symbol id="ic-book" viewBox="0 0 24 24">
+        <path
+          d="M5 3.5h13.5v17H7.3A2.3 2.3 0 0 1 5 18.2V3.5Zm0 14c.6-.7 1.3-1 2.5-1h11M8.5 7.5h6m-6 3h4"
+        />
+      </symbol>
+    </svg>
+    <a class="skip-link" href="#workspace-title">跳到工作区</a>
+    <aside class="sidebar mast" id="desktop-nav">
+      <div id="nav-body">
         <div class="brand">
-          <img src="/icon.png" width="35" height="35" alt="" />
-          <h1>多平台直播台</h1>
-        </div>
-        <div class="top-tools">
-          <span class="connection" id="ui-connection">正在连接本机</span
-          ><a href="/licenses" target="_blank" rel="noreferrer">许可证</a
-          ><button id="exit" type="button" class="quiet">退出应用</button>
-        </div>
-      </div>
-    </header>
-    <main>
-      <div id="notice" class="notice" role="status" hidden></div>
-      <section class="input-panel" aria-labelledby="input-heading">
-        <div class="input-name">
-          <h2 id="input-heading">OBS 输入</h2>
-          <strong id="input-state">读取中</strong><span id="input-error"></span>
-        </div>
-        <dl class="input-metrics">
-          <div>
-            <dt>编码</dt>
-            <dd id="input-codec">—</dd>
-          </div>
-          <div>
-            <dt>输入码率</dt>
-            <dd id="input-rate">—</dd>
-          </div>
-          <div>
-            <dt>持续时间</dt>
-            <dd id="input-uptime">—</dd>
-          </div>
-        </dl>
-        <div class="input-actions">
-          <button type="button" id="session" class="primary" disabled>
-            启动转推</button
-          ><button type="button" id="setup-obs" class="on-dark">
-            OBS 接入设置
+          <span class="brand-mark"
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#ic-brand"></use></svg></span
+          ><span>多平台直播台</span
+          ><button
+            id="nav-close"
+            type="button"
+            class="nav-close icon-button"
+            aria-label="关闭导航"
+          >
+            <svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#ic-close"></use>
+            </svg>
           </button>
         </div>
-      </section>
-      <section class="destinations" aria-labelledby="dest-heading">
-        <div class="section-head">
-          <div>
-            <h2 id="dest-heading">推流目标</h2>
-            <p id="uplink">
-              在各平台的创作中心准备直播，并填入推流地址和密钥。
-            </p>
-          </div>
+        <nav aria-label="控制台导航">
+          <p class="nav-heading">工作区</p>
+          <button
+            type="button"
+            class="nav-item"
+            data-workspace="chat"
+            aria-current="page"
+          >
+            <svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#ic-chat"></use></svg
+            ><span>直播工作台</span>
+          </button>
+          <button type="button" class="nav-item" data-workspace="destinations">
+            <svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#ic-outputs"></use></svg
+            ><span>推流目标</span>
+          </button>
+          <p class="nav-heading">直播工具</p>
+          <button type="button" class="nav-item" data-tool="obs">
+            <svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#ic-monitor"></use></svg
+            ><span>OBS 联动</span></button
+          ><button type="button" class="nav-item" data-tool="overlay">
+            <svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#ic-layers"></use></svg
+            ><span>桌面悬浮窗</span></button
+          ><button type="button" class="nav-item" data-tool="chat">
+            <svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#ic-send"></use></svg
+            ><span>聊天操作</span></button
+          ><button type="button" class="nav-item" data-tool="profiles">
+            <svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#ic-profiles"></use></svg
+            ><span>直播方案</span></button
+          ><button type="button" class="nav-item" data-tool="tools">
+            <svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#ic-diagnostics"></use></svg
+            ><span>自动化与诊断</span>
+          </button>
+          <p class="nav-heading">平台设置</p>
+          <div id="platform-nav"></div>
+          <div id="extended-source-nav"></div>
+        </nav>
+        <div class="nav-bottom">
+          <button type="button" class="nav-item" id="preferences-open">
+            <svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#ic-settings"></use></svg
+            ><span>控制台设置</span>
+          </button>
         </div>
-        <div class="destination-table">
-          <div class="table-head dest-grid" aria-hidden="true">
-            <span>平台</span><span>输出状态</span><span>发送速率</span
-            ><span>累计发送</span><span>操作</span>
-          </div>
-          <div id="dest-list"></div>
+      </div>
+    </aside>
+    <dialog class="nav-drawer" id="nav-drawer" aria-label="控制台导航"></dialog>
+    <main>
+      <header class="workspace-bar">
+        <div class="workspace-name">
+          <button
+            type="button"
+            id="nav-open"
+            class="icon-button"
+            aria-label="打开导航"
+            aria-controls="nav-drawer"
+            aria-expanded="false"
+          >
+            <svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#ic-menu"></use>
+            </svg></button
+          ><span class="workspace-emblem"
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#ic-grid"></use></svg
+          ></span>
+          <h1 id="workspace-title" tabindex="-1">直播工作台</h1>
         </div>
-      </section>
-      <section class="chats" aria-labelledby="chat-heading">
-        <div class="section-head chat-head">
-          <div>
-            <h2 id="chat-heading">聊天与弹幕</h2>
-            <p>本机私有视图 · 仅供主播监控。</p>
-          </div>
-          <div class="chat-tools"></div>
+        <div class="workspace-actions">
+          <span class="connection" id="ui-connection">正在连接本机</span
+          ><button type="button" id="session" class="primary" disabled>
+            <svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#ic-play"></use></svg
+            ><span id="session-label">启动转推</span>
+          </button>
         </div>
-        <form class="room-connect" id="room-connect-form" novalidate>
-          <label for="room-link">粘贴直播间链接</label>
-          <div class="room-link-row">
-            <input
-              id="room-link"
-              name="link"
-              type="text"
-              inputmode="url"
-              autocomplete="off"
-              spellcheck="false"
-              maxlength="4096"
-              aria-describedby="room-result"
-            />
-            <button class="save" type="submit" id="room-connect" disabled>
-              连接聊天
-            </button>
+      </header>
+      <div class="workspace-content">
+        <div id="notice" class="notice" role="status" hidden></div>
+        <section class="summary-grid" aria-label="直播状态">
+          <article class="monitor-card obs-card">
+            <div class="metric-head">
+              <span class="metric-label"
+                ><svg class="ui-icon" aria-hidden="true" focusable="false">
+                  <use href="#ic-diagnostics"></use></svg
+                ><span id="input-heading">OBS 输入</span></span
+              ><button
+                id="setup-obs"
+                class="icon-button"
+                type="button"
+                aria-label="OBS 接入设置"
+                title="OBS 接入设置"
+              >
+                <svg class="ui-icon" aria-hidden="true" focusable="false">
+                  <use href="#ic-settings"></use>
+                </svg>
+              </button>
+            </div>
+            <div class="metric-value">
+              <strong id="input-state">读取中</strong
+              ><span class="obs-codec" id="input-codec">—</span>
+            </div>
+            <div class="metric-foot">
+              <span class="obs-rate"
+                ><svg class="ui-icon" aria-hidden="true" focusable="false">
+                  <use href="#ic-connection"></use></svg
+                ><span id="input-rate">—</span></span
+              ><span class="obs-uptime"
+                ><svg class="ui-icon" aria-hidden="true" focusable="false">
+                  <use href="#ic-clock"></use></svg
+                ><span id="input-uptime">—</span></span
+              >
+            </div>
+            <svg
+              class="input-trace"
+              id="input-trace"
+              viewBox="0 0 84 26"
+              role="img"
+              aria-label="最近输入码率"
+              hidden
+            >
+              <polyline></polyline>
+            </svg>
+            <span id="input-error"></span>
+          </article>
+          <article class="monitor-card chat-card">
+            <div class="metric-head">
+              <span class="metric-label"
+                ><svg class="ui-icon" aria-hidden="true" focusable="false">
+                  <use href="#ic-chat"></use></svg
+                ><span>聊天连接</span></span
+              >
+            </div>
+            <div class="metric-value">
+              <strong id="chat-connected">0</strong
+              ><span class="metric-denominator" id="chat-total">/ 3</span>
+            </div>
+            <div class="metric-foot" id="chat-summary"></div>
+            <div class="account-lights" id="account-lights"></div>
+          </article>
+          <article class="monitor-card relay-card">
+            <div class="metric-head">
+              <span class="metric-label"
+                ><svg class="ui-icon" aria-hidden="true" focusable="false">
+                  <use href="#ic-outputs"></use></svg
+                ><span>推流输出</span></span
+              ><button
+                id="output-jump"
+                class="icon-button"
+                type="button"
+                aria-label="管理推流目标"
+                title="管理推流目标"
+              >
+                <svg class="ui-icon" aria-hidden="true" focusable="false">
+                  <use href="#ic-chevron"></use>
+                </svg>
+              </button>
+            </div>
+            <div class="metric-value">
+              <strong id="outputs-live">0</strong
+              ><span class="metric-denominator">路</span>
+            </div>
+            <div class="metric-foot" id="output-summary"></div>
+            <span class="aggregate-rate" id="aggregate-rate"></span>
+          </article>
+        </section>
+        <section
+          class="chats workspace-panel"
+          id="workspace-chat"
+          aria-labelledby="chat-heading"
+        >
+          <div class="section-head">
+            <div class="panel-title">
+              <svg class="ui-icon" aria-hidden="true" focusable="false">
+                <use href="#ic-chat"></use>
+              </svg>
+              <h2 id="chat-heading">聊天与弹幕</h2>
+              <span class="private-label"
+                ><svg class="ui-icon" aria-hidden="true" focusable="false">
+                  <use href="#ic-lock"></use></svg
+                ><span>本机私有视图</span></span
+              >
+            </div>
+            <details class="chat-controls" id="chat-controls" open>
+              <summary>
+                <svg class="ui-icon" aria-hidden="true">
+                  <use href="#ic-sliders"></use></svg
+                ><span>聊天选项</span>
+              </summary>
+              <div class="chat-tools"></div>
+            </details>
           </div>
-          <p id="room-result" class="help" role="status"></p>
-        </form>
-        <div class="lanes" id="chat-lanes"></div>
-      </section>
-      <footer>
-        <span class="local-dot"></span>关闭此页面后，转推与弹幕连接将继续运行。
-      </footer>
+          <form class="room-connect" id="room-connect-form" novalidate>
+            <label class="sr-only" for="room-link">粘贴直播间链接</label>
+            <div class="room-link-row">
+              <svg class="ui-icon" aria-hidden="true" focusable="false">
+                <use href="#ic-link"></use>
+              </svg>
+              <input
+                id="room-link"
+                name="link"
+                type="text"
+                inputmode="url"
+                autocomplete="off"
+                spellcheck="false"
+                maxlength="4096"
+                aria-describedby="room-result"
+              />
+              <button class="save" type="submit" id="room-connect" disabled>
+                连接聊天
+              </button>
+            </div>
+            <p id="room-result" class="help" role="status"></p>
+          </form>
+          <div class="lanes" id="chat-lanes"></div>
+          <div id="extended-chat-lanes"></div>
+        </section>
+        <section
+          class="destinations"
+          id="workspace-destinations"
+          hidden
+          aria-labelledby="dest-heading"
+        >
+          <div class="section-head">
+            <div>
+              <h2 id="dest-heading">平台输出</h2>
+              <p id="uplink">
+                在各平台的创作中心准备直播，并填入推流地址和密钥。
+              </p>
+            </div>
+          </div>
+          <div class="destination-table">
+            <div class="table-head dest-grid" aria-hidden="true">
+              <span>平台</span><span>输出状态</span><span>发送速率</span
+              ><span>累计发送</span><span>操作</span>
+            </div>
+            <div id="dest-list"></div>
+          </div>
+        </section>
+      </div>
     </main>
-    <dialog id="settings">
+    <dialog
+      id="preferences"
+      class="preferences"
+      aria-labelledby="preferences-heading"
+    >
+      <div class="dialog-head">
+        <h2 id="preferences-heading">控制台设置</h2>
+        <button
+          id="preferences-close"
+          type="button"
+          class="icon-button"
+          aria-label="关闭设置"
+        >
+          <svg class="ui-icon" aria-hidden="true" focusable="false">
+            <use href="#ic-close"></use>
+          </svg>
+        </button>
+      </div>
+      <div class="top-tools"></div>
+      <div class="pref-links">
+        <a href="/licenses" target="_blank" rel="noreferrer"
+          ><svg class="ui-icon" aria-hidden="true" focusable="false">
+            <use href="#ic-book"></use></svg
+          ><span>许可证</span></a
+        ><button id="exit" type="button">
+          <svg class="ui-icon" aria-hidden="true" focusable="false">
+            <use href="#ic-exit"></use></svg
+          ><span>退出应用</span>
+        </button>
+      </div>
+      <p class="help">关闭此页面后，转推与弹幕连接将继续运行。</p>
+    </dialog>
+    <dialog id="settings" aria-labelledby="dialog-title">
       <form id="settings-form">
         <header class="dialog-head">
           <h2 id="dialog-title">设置</h2>

@@ -212,6 +212,27 @@ func TestForeignRoomAndTermination(t *testing.T) {
 	}
 }
 
+func TestOfficialRoomComparisonClosesMismatchedProject(t *testing.T) {
+	var ended atomic.Bool
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/start":
+			fmt.Fprint(w, `{"code":0,"data":{"anchor_info":{"room_id":3456789},"game_info":{"game_id":"scene"},"websocket_info":{"auth_body":"{}","wss_link":["wss://comet.chat.bilibili.com/sub"]}}}`)
+		case "/end":
+			ended.Store(true)
+			fmt.Fprint(w, `{"code":0}`)
+		default:
+			t.Error("unexpected lookup or connection", r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+	s := session{api: api{srv.URL + "/", srv.Client(), credentials{1, "operator", "private", "identity"}}}
+	err := s.run(t.Context(), "789", func(chat.Event) {}, func(string, string) {})
+	if !errors.Is(err, chat.ErrAction) || !strings.Contains(err.Error(), "长房间号") || !ended.Load() {
+		t.Fatal("expected canonical-room guidance and project cleanup", err)
+	}
+}
+
 func TestContinuousEventsCannotMaskMissedHeartbeats(t *testing.T) {
 	// This peer delivers a danmaku on every client heartbeat, but never sends
 	// the protocol heartbeat reply. Read deadlines alone would never expire.

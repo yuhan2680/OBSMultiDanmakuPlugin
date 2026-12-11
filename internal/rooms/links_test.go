@@ -34,7 +34,7 @@ func TestSharingLinks(t *testing.T) {
 func TestRejectNonRooms(t *testing.T) {
 	for _, input := range []string{
 		"", "123", "twitch.tv", "https://twitch.tv/directory", "https://twitch.tv/videos/123", "https://clips.twitch.tv/abc",
-		"https://youtube.com/@example/live", "https://youtube.com/watch?v=short", "https://youtu.be/AbC_dEF-123/evil",
+		"https://youtube.com/@example/videos", "https://youtube.com/watch?v=short", "https://youtu.be/AbC_dEF-123/evil",
 		"https://live.bilibili.com/0", "https://live.bilibili.com/-1", "https://live.bilibili.com/9223372036854775808",
 		"https://live.bilibili.com/123/456", "https://live.bilibili.com.evil.invalid/123", "https://user@live.bilibili.com/123",
 		"https://live.bilibili.com:8080/123", "https://127.0.0.1/123", "javascript:alert(1)", "file:///etc/passwd", "https://live.bilibili.com/123%2f456",

@@ -24,7 +24,10 @@ type Config struct {
 	RESTFallback          bool
 	VerifiedYouTubeSource func(channel, video string, oauthRead bool)
 	Secret                func(string) string
-	Save                  func(string, string) error
+	// OptionalSecret returns an empty value only when no credential was configured.
+	// An unavailable credential must not implicitly change the connection identity.
+	OptionalSecret func(string) (string, error)
+	Save           func(string, string) error
 }
 
 type Callback struct{ Code, State string }

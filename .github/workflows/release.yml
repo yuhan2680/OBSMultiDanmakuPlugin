@@ -63,26 +63,14 @@ jobs:
           hoshi setup
           hoshi test
 
-      - name: Build multi-platform binaries with hoshi-build
+      - name: Build with the SBOM compiler and verify checksums
         shell: bash
         run: |
           set -euo pipefail
-          hoshi build -clean \
-            -target linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,windows/arm64
-
-          (
-            cd dist
-            export LC_ALL=C
-            binaries=()
-            for f in multistream-*; do
-              if [[ "${f}" == *.release.json ]]; then
-                continue
-              fi
-              binaries+=("${f}")
-            done
-            sha256sum "${binaries[@]}" > SHA256SUMS
-            cat SHA256SUMS
-          )
+          python3 scripts/notices.py
+          git diff --exit-code -- internal/localui/notices.txt internal/localui/sbom.json
+          go run ./scripts/releasebuild
+          (cd dist && sha256sum -c SHA256SUMS)
 
       - name: Upload release assets
         shell: bash

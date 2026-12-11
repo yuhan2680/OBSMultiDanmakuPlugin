@@ -1,7 +1,7 @@
 namespace RoomSetup {
-  type Room = { platform: Platform; room: string; url: string };
+  type Room = { platform: string; room: string; url: string };
   type ConnectResult = Room & {
-    next: "configure" | "authorize" | "connecting";
+    next: "configure" | "authorize" | "connecting" | "choose-web" | "browser";
     detail?: string;
   };
   export type Progress = {
@@ -18,7 +18,12 @@ namespace RoomSetup {
   const linkField = () => el<HTMLInputElement>("room-link");
   const submit = () => el<HTMLButtonElement>("room-connect");
   const description = (room: Room, status: string) =>
-    I18n.f("{0} · 房间 {1} · {2}", names[room.platform], room.room, status);
+    I18n.f(
+      "{0} · 房间 {1} · {2}",
+      ExtraRooms.name(room.platform),
+      room.room,
+      status,
+    );
   function show(text: string) {
     if (el("room-result").textContent !== text)
       el("room-result").textContent = text;
@@ -46,7 +51,12 @@ namespace RoomSetup {
   }
   export function mount() {
     const field = linkField();
-    field.placeholder = I18n.t("YouTube、Twitch 或哔哩哔哩直播链接");
+    field.placeholder = ExtraRooms.text(
+      "粘贴直播链接，如 YouTube、B 站、Kick、AcFun…",
+      "Paste a live link from YouTube, Bilibili, Kick, AcFun…",
+      "貼上直播連結，如 YouTube、B 站、Kick、AcFun…",
+    );
+    ExtraRooms.mount().catch(problem);
     field.addEventListener("input", () => {
       window.clearTimeout(previewTimer);
       const generation = ++editGeneration;
@@ -95,12 +105,46 @@ namespace RoomSetup {
       }
     });
   }
-  async function connect(link: string) {
+  async function connect(link: string, web = false): Promise<boolean> {
     const room = await http<ConnectResult>("/api/rooms/connect", "POST", {
       link,
+      web,
       sessionOnly,
     });
     linkField().value = room.url;
+    if (room.next === "choose-web") {
+      if (
+        !web &&
+        confirm(
+          ExtraRooms.text(
+            "频道链接需要 YouTube 网页只读模式。请确认有权读取此公开聊天。切换后无法发送消息。继续吗？",
+            "Use read-only YouTube web chat for this channel? Only continue if you have permission. Sending will be disabled.",
+            "頻道連結需使用 YouTube 網頁唯讀模式。請確認有權讀取公開聊天。切換後無法傳送訊息。繼續嗎？",
+          ),
+        )
+      )
+        return connect(room.url, true);
+      show(description(room, I18n.t("已取消连接")));
+      return false;
+    }
+    if (!platforms.includes(room.platform as Platform)) {
+      await refresh();
+      ExtraRooms.focus(room.platform);
+      show(
+        description(
+          room,
+          room.next === "browser"
+            ? ExtraRooms.text(
+                "等待浏览器接入",
+                "Waiting for browser",
+                "等待瀏覽器接入",
+              )
+            : I18n.t("已识别"),
+        ),
+      );
+      return true;
+    }
+    const platform = room.platform as Platform;
     if (room.next === "configure") {
       await refresh();
       if (cfg.targets.find((t) => t.id === room.platform)?.room !== room.room)
@@ -110,7 +154,7 @@ namespace RoomSetup {
         ? I18n.t(room.detail)
         : I18n.t("请补充平台设置后继续连接。");
       show(description(room, guide));
-      openSettings(room.platform);
+      openSettings(platform);
       const body = el("settings-body");
       const [media, chat] = body.querySelectorAll("fieldset");
       body.insertBefore(chat, media);
@@ -130,7 +174,7 @@ namespace RoomSetup {
     }
     waiting = undefined;
     if (room.next === "authorize") {
-      await begin(room.platform, room.room, false, true);
+      await begin(platform, room.room, false, true);
     }
     tracked = { room, setup: room.next === "authorize" };
     show(description(room, I18n.t("正在连接聊天…")));
@@ -168,7 +212,7 @@ namespace RoomSetup {
   }
   export async function authorize(platform: Platform, ingest: boolean) {
     const pending = continuing(platform) ? waiting : undefined;
-    const expectedRoom = pending?.room ?? input("room").value.trim();
+    let expectedRoom = pending?.room ?? input("room").value.trim();
     if (ingest) {
       const target = cfg.targets.find((t) => t.id === platform);
       if (
@@ -183,6 +227,7 @@ namespace RoomSetup {
       input("ingestAccess").checked = true;
     }
     await saveSettings();
+    if (!pending) expectedRoom = openedRoom;
     if (!ingest && !pending) {
       await http(`/api/auth/${platform}/begin`, "POST", { sessionOnly });
       el("auth-info").textContent = I18n.t("请在系统浏览器中完成平台授权。");
@@ -205,7 +250,7 @@ namespace RoomSetup {
     const intended = waiting ?? tracked?.room;
     if (
       intended &&
-      (s.rooms?.[intended.platform] ??
+      (s.rooms?.[intended.platform as Platform] ??
         cfg.targets.find((t) => t.id === intended.platform)?.room) !==
         intended.room
     ) {
@@ -250,7 +295,7 @@ namespace RoomSetup {
       }
     }
     if (!tracked || !linkField()) return;
-    const p = tracked.room.platform;
+    const p = tracked.room.platform as Platform;
     const step = tracked.setup ? s.setups?.[p] : undefined;
     const chat = s.chats?.[p];
     const message =

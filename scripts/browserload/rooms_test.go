@@ -46,8 +46,8 @@ func TestBrowserPasteRoomAndPlatformSetup(t *testing.T) {
       return request(path, opts);
     };
     const paste = text => { byID("room-link").value = text; byID("room-link").dispatchEvent(new Event("input")) };
-    paste("https://www.youtube.com/@example/live");
-    await wait(() => byID("room-link").getAttribute("aria-invalid")==="true", "no error for channel link");
+    paste("https://example.invalid/live");
+    await wait(() => byID("room-link").getAttribute("aria-invalid")==="true", "no error for unsupported host");
     paste("https://www.twitch.tv/slowroom");
     await wait(() => oldStarted, "no preview");
     paste("https://www.twitch.tv/FixtureRoom?from=fixture");

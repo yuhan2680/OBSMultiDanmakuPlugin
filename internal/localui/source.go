@@ -2,6 +2,7 @@ package localui
 
 import (
 	"context"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/app"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
@@ -9,6 +10,8 @@ import (
 	"slices"
 	"time"
 )
+
+func extraSite(id string) bool { _, ok := rooms.Lookup(id); return ok }
 
 func (s *Server) sourceCommand(w http.ResponseWriter, r *http.Request, p string) bool {
 	if r.Method != "POST" {
@@ -20,6 +23,7 @@ func (s *Server) sourceCommand(w http.ResponseWriter, r *http.Request, p string)
 	case "/api/rooms/resolve", "/api/rooms/connect":
 		var in struct {
 			Link        string `json:"link"`
+			Web         bool   `json:"web"`
 			SessionOnly bool   `json:"sessionOnly"`
 		}
 		if !body(w, r, &in, false) {
@@ -33,12 +37,30 @@ func (s *Server) sourceCommand(w http.ResponseWriter, r *http.Request, p string)
 				jsonOut(w, 200, room)
 			}
 		} else {
-			room, err := s.app.ConnectRoom(ctx, r.Header.Get("X-Profile-ID"), in.Link, in.SessionOnly)
+			room, err := s.app.ConnectRoom(ctx, r.Header.Get("X-Profile-ID"), in.Link, in.SessionOnly, in.Web)
 			if err != nil {
 				reply(w, err)
 			} else {
 				jsonOut(w, 200, room)
 			}
+		}
+	case "/api/rooms/browser":
+		var in struct {
+			Platform, Room, Session string
+			Entries                 []app.BrowserEntry
+		}
+		if body(w, r, &in, false) {
+			key, err := s.app.BrowserChat(r.Header.Get("X-Profile-ID"), in.Platform, in.Room, in.Session, in.Entries)
+			if err != nil {
+				reply(w, err)
+			} else {
+				jsonOut(w, 200, map[string]string{"session": key})
+			}
+		}
+	case "/api/rooms/action":
+		var in struct{ Platform, Room, Action string }
+		if body(w, r, &in, false) {
+			reply(w, s.app.ExtraAction(r.Header.Get("X-Profile-ID"), in.Platform, in.Room, in.Action))
 		}
 	case "/api/platform/setup":
 		var in struct {
@@ -80,7 +102,7 @@ func (s *Server) sourceCommand(w http.ResponseWriter, r *http.Request, p string)
 			return true
 		}
 		mt := map[string]string{"json": "application/json", "csv": "text/csv; charset=utf-8", "txt": "text/plain; charset=utf-8"}[in.Format]
-		if !in.Confirm || !slices.Contains(config.IDs, in.Platform) || mt == "" {
+		if !in.Confirm || !(slices.Contains(config.IDs, in.Platform) || extraSite(in.Platform)) || mt == "" {
 			fail(w, 400, "请选择单个平台、文件格式并确认导出")
 			return true
 		}

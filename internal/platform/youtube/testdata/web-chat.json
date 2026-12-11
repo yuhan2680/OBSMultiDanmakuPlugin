@@ -1,0 +1,16 @@
+{
+  "continuationContents": {
+    "liveChatContinuation": {
+      "actions": [
+        {"addChatItemAction":{"item":{"liveChatTextMessageRenderer":{"id":"msg","timestampUsec":"1500000000123456","authorExternalChannelId":"author","authorName":{"simpleText":"テスト"},"authorBadges":[{"liveChatAuthorBadgeRenderer":{"tooltip":"Moderator"}}],"message":{"runs":[{"text":"hello "},{"emoji":{"shortcuts":[":wave:"]}}]}}}}},
+        {"addChatItemAction":{"item":{"liveChatPaidMessageRenderer":{"id":"paid","authorName":{"simpleText":"A"},"purchaseAmountText":{"simpleText":"CA$5.00"},"message":{"runs":[{"text":"加油"}]}}}}},
+        {"addChatItemAction":{"item":{"liveChatPaidStickerRenderer":{"id":"sticker","authorName":{"simpleText":"B"},"purchaseAmountText":{"simpleText":"¥500"},"sticker":{"accessibility":{"accessibilityData":{"label":"A waving bird"}}}}}}},
+        {"addChatItemAction":{"item":{"liveChatMembershipItemRenderer":{"id":"member","headerSubtext":{"runs":[{"text":"Welcome to "},{"text":"Blue!"}]},"authorName":{"simpleText":"C"}}}}},
+        {"addChatItemAction":{"item":{"liveChatSponsorshipsGiftPurchaseAnnouncementRenderer":{"id":"gift","header":{"liveChatSponsorshipsHeaderRenderer":{"authorName":{"simpleText":"D"},"primaryText":{"runs":[{"text":"Gifted 5 memberships"}]}}}}}}},
+        {"addChatItemAction":{"item":{"arbitraryFutureRenderer":{"id":"unknown","message":{"runs":[{"text":"do not classify"}]}}}}},
+        {"markChatItemAsDeletedAction":{"targetItemId":"paid"}}
+      ],
+      "continuations":[{"invalidationContinuationData":{"continuation":"second","timeoutMs":1000}}]
+    }
+  }
+}

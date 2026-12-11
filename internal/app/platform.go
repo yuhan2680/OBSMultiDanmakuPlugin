@@ -14,6 +14,18 @@ import (
 func (a *App) credentials(ctx context.Context, t config.Target, temporary bool) chat.Config {
 	return chat.Config{Room: t.Room, ClientID: t.ClientID, AppID: t.AppID, RESTFallback: t.RESTFallback, Mode: t.Mode, SendEnabled: t.SendEnabled, PublicAPIKey: t.PublicAPIKey, IngestAccess: t.IngestAccess, DirectReadApproved: t.DirectReadApproved, TokenMutex: a.tokens[t.ID],
 		Secret: func(n string) string { v, _ := a.store.Get(t.ID + "/" + n); return v },
+		OptionalSecret: func(name string) (string, error) {
+			key := t.ID + "/" + name
+			value, err := a.store.Get(key)
+			if err == nil && value == "" {
+				err = config.ErrMissing
+			}
+			// Session-only references can outlive the process holding their value.
+			if errors.Is(err, config.ErrMissing) && !a.store.Has(key) && !a.store.Temporary(key) {
+				return "", nil
+			}
+			return value, err
+		},
 		Save: func(n, v string) error {
 			if err := ctx.Err(); err != nil {
 				return err

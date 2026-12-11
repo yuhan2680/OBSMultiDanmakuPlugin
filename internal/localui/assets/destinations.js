@@ -44,10 +44,15 @@ var Destinations;
         root.append(wrap);
         return input;
     }
-    function edit(t) {
+    function addPlatform(label) {
+        showWorkspace("destinations");
+        edit(undefined, label);
+    }
+    Destinations.addPlatform = addPlatform;
+    function edit(t, preset = "") {
         const form = node("form", "custom-form"), title = node("h2", "", "" + (t ? I18n.t("编辑推流目标") : I18n.t("添加推流目标")));
         const name = textbox(form, I18n.t("目标名称"));
-        name.value = t?.label ?? "";
+        name.value = t?.label ?? preset;
         name.required = true;
         const url = textbox(form, I18n.t("公网 RTMP(S) 地址或完整推流 URL"), true), key = textbox(form, I18n.t("推流密钥"), true);
         url.placeholder = t?.hasURL ? I18n.t("已保存 · 留空保留原值") : "rtmps://…";

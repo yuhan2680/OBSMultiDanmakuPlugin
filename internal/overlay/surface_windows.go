@@ -131,12 +131,14 @@ type span struct {
 }
 
 func parts(l line, s *Style) []span {
-	color := s.Twitch
+	color := s.Author
 	switch l.platform {
 	case "youtube":
 		color = s.Youtube
 	case "bilibili":
 		color = s.Bilibili
+	case "twitch":
+		color = s.Twitch
 	}
 	label := "[" + sourceNames[l.platform] + "] "
 	v := []span{{label, hex(color)}}

@@ -24,7 +24,7 @@ type source struct {
 // Registration is by platform and protocol. Alternate transports are never
 // implicitly selected on authorization errors, service refusal or rate limits.
 var sources = map[string]map[string]source{
-	"youtube":  {"official": {label: "官方 YouTube Data API", run: youtube.Run}},
+	"youtube":  {"official": {label: "官方 YouTube Data API", run: youtube.Run}, "web": {label: "网页只读 · YouTube", run: youtube.RunWeb}},
 	"twitch":   {"official": {"官方 EventSub", twitch.Run, twitch.IsLive}, "irc": {"IRC 只读直连", twitch.RunIRC, twitch.IsLive}},
 	"bilibili": {"official": {label: "官方开放平台", run: bilibili.Run}, "web": {"获准的直播间 Web 直连", bilibili.RunPublic, bilibili.IsLive}},
 }
@@ -124,7 +124,7 @@ func (a *App) SendChat(ctx context.Context, profileID, id, recipient, text, repl
 		return errors.New("聊天已断开，消息未发送")
 	}
 	t := a.store.Settings().Get(id)
-	if !t.SendEnabled {
+	if !t.SendEnabled || t.ID == "youtube" && t.Mode == "web" {
 		return errors.New("请在此平台设置中启用发送权限并完成授权")
 	}
 	c := a.credentials(ctx, t, a.store.Temporary(id+"/token"))

@@ -4,12 +4,14 @@
 
 ## 从观看链接连接聊天
 
+AcFun、NicoNico、SHOWROOM、Kick 和斗鱼支持链接直连。ShowLive.tw、抖音、虎牙、快手、TikTok 和 TwitCasting 使用可选浏览器扩展。[更多平台的链接、接入条件与示例](rooms.md)
+
 1. 在直播台「聊天与弹幕」下，将观看链接粘贴到 **粘贴直播间链接**。核对显示的平台和房间，点击 **连接聊天**。
 2. 如果平台设置弹出，按提示补充信息，点击 **保存并连接聊天**。YouTube 和 Twitch 需要新授权时，直播台会打开系统浏览器。返回直播台，可在原输入框下查看该房间的连接结果。
 
 | 平台 | 可粘贴的观看链接 |
 | --- | --- |
-| YouTube | `youtube.com/watch?v=视频ID`、`youtube.com/live/视频ID` 或 `youtu.be/视频ID`。从本场直播的「分享」复制含 11 位视频 ID 的链接。 |
+| YouTube | `youtube.com/watch?v=视频ID`、`youtube.com/live/视频ID` 或 `youtu.be/视频ID`。从本场直播的「分享」复制含 11 位视频 ID 的链接。也支持 `youtube.com/@频道名/live`，确认后切换到网页只读模式。 |
 | Twitch | `twitch.tv/频道登录名` 或 `twitch.tv/popout/频道登录名/chat`。 |
 | 哔哩哔哩 | `live.bilibili.com/房间号`，或最终指向该直播间的 `b23.tv` 分享短链。 |
 

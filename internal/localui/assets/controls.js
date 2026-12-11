@@ -260,7 +260,11 @@ var OperatorControls;
             const choices = group(body, "YouTube");
             actions(choices, ...Object.entries(privateGroups).map(([key, label]) => command(label, () => switchGroups(key))));
         }
-        const id = selectBox(Object.entries(data.youtubeMix ? { ...sources, ...privateGroups } : sources), "youtube");
+        const extraRooms = statusData.extraRooms ?? {};
+        const id = selectBox([
+            ...Object.entries(data.youtubeMix ? { ...sources, ...privateGroups } : sources),
+            ...Object.keys(extraRooms).map((key) => [key, ExtraRooms.name(key)]),
+        ], "youtube");
         body.append(field(I18n.t("聊天来源"), id));
         const selected = node("div");
         body.append(selected);
@@ -446,7 +450,10 @@ var OperatorControls;
     function buildChat() {
         const write = group(body, I18n.t("发送到自己的频道"));
         const profileID = cfg.profileID;
-        const targets = cfg.targets.filter((t) => t.sendEnabled && t.has?.token && t.id !== "bilibili");
+        const targets = cfg.targets.filter((t) => t.sendEnabled &&
+            t.has?.token &&
+            t.id !== "bilibili" &&
+            !(t.id === "youtube" && t.mode === "web"));
         if (!targets.length) {
             write.append(node("p", "help", I18n.t("先在平台设置中启用发送权限并重新授权。")));
         }
@@ -564,6 +571,7 @@ var OperatorControls;
             panel.showModal();
         await page(which);
     }
+    OperatorControls.open = open;
     async function replyTwitch(id) {
         await open("chat");
         const reply = document.getElementById("operator-reply-id");
@@ -581,9 +589,10 @@ var OperatorControls;
     function mount() {
         void checkReleaseOnOpen();
         panel = node("dialog", "operator-settings");
+        panel.setAttribute("aria-label", I18n.t("直播工具"));
         const header = node("header", "dialog-head");
         header.append(node("h2", "", I18n.t("直播工具")), button(I18n.t("关闭"), async () => panel.close()));
-        const tabs = node("div", "setting-actions");
+        const tabs = node("div", "setting-actions operator-tabs");
         for (const [id, label] of [
             ["obs", I18n.t("OBS 联动")],
             ["overlay", I18n.t("桌面悬浮窗")],
@@ -605,9 +614,14 @@ var OperatorControls;
             body.replaceChildren();
             statusLine = undefined;
         });
-        document
-            .querySelector(".input-actions")
-            ?.append(button(I18n.t("直播工具"), () => open("obs")));
+        for (const id of ["obs", "overlay", "tools", "profiles", "chat"]) {
+            const entry = document.querySelector(`[data-tool="${id}"]`);
+            if (entry)
+                action(entry, async () => {
+                    closeNavigation();
+                    await open(id);
+                });
+        }
         void http("/api/overlay")
             .then((s) => {
             available = s.supported;

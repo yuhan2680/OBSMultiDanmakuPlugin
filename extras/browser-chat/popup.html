@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>公开评论导入</title>
+    <link rel="stylesheet" href="popup.css">
+    <script type="module" src="popup.mjs"></script>
+  </head>
+  <body>
+    <header><h1>公开评论导入</h1><p id="room"></p></header>
+    <form id="form">
+      <label>接收控制台<select id="target" required></select></label>
+      <label class="check"><input type="checkbox" id="authorized" required>我已取得平台许可，所选区域仅包含公开评论。</label>
+      <button type="button" id="pick" disabled>在页面上点选两条评论</button>
+      <fieldset id="selectors">
+        <legend>选择器预览与手动填写</legend>
+        <label>评论区容器<input id="container" placeholder="#public-chat" required maxlength="512"></label>
+        <label>评论行<input id="row" placeholder=".comment" required maxlength="512"></label>
+        <label>作者（可留空）<input id="author" placeholder=".author" maxlength="512"></label>
+        <label>正文<input id="body" placeholder=".message" required maxlength="512"></label>
+      </fieldset>
+      <div class="buttons"><button type="submit" id="start" disabled>开始导入</button><button type="button" id="stop" disabled>停止</button></div>
+    </form>
+    <p id="status" role="status"></p>
+  </body>
+</html>

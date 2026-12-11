@@ -1,0 +1,141 @@
+package rooms
+
+import (
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// Descriptors contain only public identifiers and canonical viewing URLs.
+// Keep extensions separate from the original three account/relay targets.
+type Site struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Prefix  string `json:"prefix"`
+	Example string `json:"example"`
+	Browser bool   `json:"browser,omitempty"`
+	pattern *regexp.Regexp
+}
+
+var Sites = []Site{
+	{"acfun", "AcFun", "https://live.acfun.cn/live/", "123456", false, regexp.MustCompile("^[1-9][0-9]{0,17}$")},
+	{"niconico", "ニコニコ生放送", "https://live.nicovideo.jp/watch/", "lv123456789", false, regexp.MustCompile("^lv[1-9][0-9]{0,17}$")},
+	{"showroom", "SHOWROOM", "https://www.showroom-live.com/r/", "room_name", false, regexp.MustCompile("^[a-zA-Z0-9_-]{1,100}$")},
+	{"kick", "Kick", "https://kick.com/", "channel", false, regexp.MustCompile("^[a-z0-9_][a-z0-9_-]{0,59}$")},
+	{"douyu", "斗鱼", "https://www.douyu.com/", "123456", false, regexp.MustCompile("^[1-9][0-9]{0,12}$")},
+	{"showlive", "ShowLive.tw", "https://showlive.tw/2024/viewfile.php?id=", "123456", true, regexp.MustCompile("^[1-9][0-9]{0,14}$")},
+	{"douyin", "抖音", "https://live.douyin.com/", "123456", true, regexp.MustCompile("^[1-9][0-9]{0,19}$")},
+	{"huya", "虎牙", "https://www.huya.com/", "123456", true, regexp.MustCompile("^[0-9a-zA-Z_-]{1,50}$")},
+	{"tiktok", "TikTok", "https://www.tiktok.com/@", "channel", true, regexp.MustCompile("^[0-9a-zA-Z_][a-zA-Z0-9._]{0,39}$")},
+	{"twitcasting", "TwitCasting", "https://twitcasting.tv/", "channel", true, regexp.MustCompile("^[0-9a-zA-Z_][a-zA-Z0-9_:-]{0,63}$")},
+	{"kuaishou", "快手", "https://live.kuaishou.com/u/", "channel", true, regexp.MustCompile("^[a-zA-Z0-9_-]{1,64}$")},
+}
+
+func Lookup(platform string) (Site, bool) {
+	for _, s := range Sites {
+		if s.ID == platform {
+			return s, true
+		}
+	}
+	return Site{}, false
+}
+
+func Extra(platform, room string) (Room, error) {
+	s, ok := Lookup(platform)
+	if !ok || !s.pattern.MatchString(room) {
+		return Room{}, errLink
+	}
+	if platform == "kick" {
+		switch room {
+		case "categories", "directory", "browse", "following", "search", "video", "settings", "dashboard", "auth", "login", "signup", "account", "subscriptions", "clips", "popout", "store", "terms-of-service", "creator-dashboard":
+			return Room{}, errLink
+		}
+	}
+	if platform == "showroom" && strings.HasPrefix(room, "id_") {
+		if n, err := strconv.ParseInt(strings.TrimPrefix(room, "id_"), 10, 64); err == nil && n > 0 {
+			return Room{platform, room, "https://www.showroom-live.com/room/profile?room_id=" + strconv.FormatInt(n, 10)}, nil
+		}
+	}
+	address := s.Prefix + room
+	switch platform {
+	case "showlive":
+		address += "&webhost=showlive"
+	case "tiktok":
+		address += "/live"
+	}
+	return Room{platform, room, address}, nil
+}
+
+func extraURL(u *url.URL, path string, parts []string) (Room, error) {
+	switch u.Host {
+	case "showlive.tw", "www.showlive.tw":
+		if path == "2024/viewfile.php" && len(u.Query()["id"]) == 1 && len(u.Query()["webhost"]) <= 1 && (u.Query().Get("webhost") == "" || u.Query().Get("webhost") == "showlive") {
+			return Extra("showlive", u.Query().Get("id"))
+		}
+	case "live.douyin.com":
+		return Extra("douyin", path)
+	case "www.huya.com", "huya.com":
+		return Extra("huya", path)
+	case "www.tiktok.com", "tiktok.com":
+		if len(parts) == 2 && parts[1] == "live" && strings.HasPrefix(parts[0], "@") {
+			return Extra("tiktok", parts[0][1:])
+		}
+	case "twitcasting.tv":
+		return Extra("twitcasting", path)
+	case "live.kuaishou.com":
+		if len(parts) == 2 && parts[0] == "u" {
+			return Extra("kuaishou", parts[1])
+		}
+	case "live.acfun.cn", "m.live.acfun.cn":
+		if len(parts) == 2 && parts[0] == "live" {
+			return Extra("acfun", parts[1])
+		}
+	case "live.nicovideo.jp", "live2.nicovideo.jp", "sp.live.nicovideo.jp":
+		if len(parts) == 2 && parts[0] == "watch" {
+			return Extra("niconico", parts[1])
+		}
+	case "nico.ms":
+		return Extra("niconico", path)
+	case "www.showroom-live.com", "showroom-live.com":
+		if len(parts) == 2 && parts[0] == "r" {
+			return Extra("showroom", parts[1])
+		}
+		if path == "room/profile" || path == "room" {
+			if n, err := strconv.ParseInt(u.Query().Get("room_id"), 10, 64); err == nil && n > 0 {
+				return Extra("showroom", "id_"+strconv.FormatInt(n, 10))
+			}
+		}
+		if len(parts) == 1 {
+			switch path {
+			case "r", "api", "room", "ranking", "event", "mypage", "login", "live", "timetable", "onlive", "premium_live":
+				return Room{}, errLink
+			}
+			return Extra("showroom", path)
+		}
+	case "kick.com", "www.kick.com":
+		if len(parts) == 3 && parts[0] == "popout" && parts[2] == "chat" {
+			path = parts[1]
+		}
+		return Extra("kick", strings.ToLower(path))
+	case "www.douyu.com", "m.douyu.com", "douyu.com":
+		if path == "topic" {
+			path = u.Query().Get("rid")
+		}
+		return Extra("douyu", path)
+	}
+	return Room{}, errLink
+}
+
+var channelPattern = regexp.MustCompile(`^(?:channel/UC[a-zA-Z0-9_-]{22}|(?:@|c/|user/)[\p{L}\p{N}\p{M}._·-]+)$`)
+
+func YouTubeChannel(id string) bool {
+	if len(id) > 128 || !channelPattern.MatchString(id) {
+		return false
+	}
+	_, slug, _ := strings.Cut(id, "/")
+	if slug == "" {
+		slug = strings.TrimPrefix(id, "@")
+	}
+	return slug != "." && slug != ".."
+}

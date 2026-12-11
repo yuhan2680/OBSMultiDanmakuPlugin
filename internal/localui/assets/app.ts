@@ -44,6 +44,7 @@ type Output = {
 };
 type ChatStatus = { state: string; detail?: string };
 type Status = {
+  extraRooms?: Record<string, string>;
   setups?: Partial<Record<Platform, RoomSetup.Progress>>;
   rooms?: Partial<Record<Platform, string>>;
   youtubeMixCandidate?: ChatViews.MixCandidate;
@@ -108,6 +109,22 @@ function node<K extends keyof HTMLElementTagNameMap>(
   if (cls) n.className = cls;
   n.textContent = content;
   return n;
+}
+function icon(name: string) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "ui-icon");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  const use = document.createElementNS(ns, "use");
+  use.setAttribute("href", "#ic-" + name);
+  svg.append(use);
+  return svg;
+}
+function platformMark(p: Platform) {
+  const mark = node("span", "source-mark " + p);
+  mark.append(icon(p));
+  return mark;
 }
 const form = el<HTMLFormElement>("settings-form"),
   dialog = el<HTMLDialogElement>("settings");
@@ -250,10 +267,8 @@ function idNode(tag: "div" | "span" | "small", id: string, cls = "") {
   return n;
 }
 function sourceName(p: Platform, full: boolean) {
-  const outer = node("div", "source-name"),
-    mark = node("span", "source-mark", marks[p]);
-  mark.setAttribute("aria-hidden", "true");
-  outer.append(mark);
+  const outer = node("div", "source-name");
+  outer.append(platformMark(p));
   if (full) {
     const words = node("div");
     words.append(
@@ -267,6 +282,21 @@ function sourceName(p: Platform, full: boolean) {
 }
 function createRows() {
   for (const p of platforms) {
+    const settings = async () => {
+      closeNavigation();
+      await refresh();
+      openSettings(p);
+    };
+    const account = button("", settings);
+    account.className = "nav-item platform-nav-item";
+    account.setAttribute("aria-label", names[p] + I18n.t(" 设置"));
+    const state = node("span", "nav-source-state");
+    state.id = p + "-nav-state";
+    account.append(platformMark(p), node("span", "", names[p]), state);
+    el("platform-nav").append(account);
+    const light = platformMark(p);
+    light.id = p + "-summary-light";
+    el("account-lights").append(light);
     const row = node("div", "dest-row dest-grid " + p);
     const output = node("div");
     output.append(
@@ -276,10 +306,7 @@ function createRows() {
     );
     const actions = node("div", "dest-actions");
     actions.append(
-      button(I18n.t("设置"), async () => {
-        await refresh();
-        openSettings(p);
-      }),
+      button(I18n.t("设置"), settings),
       button(
         I18n.t("启用"),
         async () => {
@@ -313,6 +340,35 @@ function canConnect(s: string) {
     "DISABLED",
   ].includes(s);
 }
+const inputSamples: { second: number; rate: number }[] = [];
+function traceInput(rate: number) {
+  const second = Math.floor(Date.now() / 1000);
+  const previous = inputSamples[inputSamples.length - 1];
+  if (previous && previous.second === second) previous.rate = rate;
+  else inputSamples.push({ second, rate });
+  while (inputSamples.length && inputSamples[0].second < second - 45)
+    inputSamples.shift();
+  const chart = document.getElementById("input-trace")!;
+  const max = Math.max(0, ...inputSamples.map((p) => p.rate));
+  chart.toggleAttribute("hidden", !max || inputSamples.length < 2);
+  if (max && inputSamples.length >= 2) {
+    const start = inputSamples[0].second,
+      elapsed = Math.max(1, second - start);
+    chart
+      .querySelector("polyline")!
+      .setAttribute(
+        "points",
+        inputSamples
+          .map(
+            (p) =>
+              (((p.second - start) * 82) / elapsed + 1).toFixed(1) +
+              "," +
+              (24 - (21 * p.rate) / max).toFixed(1),
+          )
+          .join(" "),
+      );
+  }
+}
 function render(s: Status) {
   if (cfg && cfg.profileID !== s.profileID) {
     EmotePacks.session = "";
@@ -328,10 +384,17 @@ function render(s: Status) {
   el("input-error").textContent = I18n.t(input.error || "");
   el("input-codec").textContent = input.codec || "—";
   el("input-rate").textContent = bitrate(input.bitrate);
+  traceInput(input.bitrate || 0);
   el("input-uptime").textContent = duration(input.uptime);
   const session = el<HTMLButtonElement>("session");
   session.disabled = false;
-  session.textContent = s.armed ? I18n.t("停止转推") : I18n.t("启动转推");
+  session.classList.toggle("armed", s.armed);
+  session
+    .querySelector("use")
+    ?.setAttribute("href", s.armed ? "#ic-stop" : "#ic-play");
+  el("session-label").textContent = s.armed
+    ? I18n.t("停止转推")
+    : I18n.t("启动转推");
   let enabled = Destinations.enabledCount();
   for (const t of cfg.targets) {
     const p = t.id;
@@ -369,6 +432,12 @@ function render(s: Status) {
     el(p + "-bytes").textContent = bytes(out?.bytesSent ?? 0);
     el(p + "-toggle").textContent = t.enabled ? I18n.t("停用") : I18n.t("启用");
     const ch = chat?.state || "DISCONNECTED";
+    const navState = el(p + "-nav-state");
+    navState.dataset.state = ch;
+    navState.title = labelState(ch);
+    const light = el(p + "-summary-light");
+    light.dataset.state = ch;
+    light.title = names[p] + " · " + labelState(ch);
     if (dialog.open && editing === p) {
       const authState = el("auth-status");
       if (authState)
@@ -389,12 +458,31 @@ function render(s: Status) {
           "6 Mbps × 3 路输出约需 18 Mbps 上行，建议预留至 24 Mbps。各平台的开播状态请在创作中心确认。",
         );
   ChatViews.emoteSession(s.emoteSession);
+  const connected = Object.values(s.chats ?? {}).filter(
+    (v) => v?.state === "CONNECTED",
+  ).length;
+  const available = new Set([...platforms, ...Object.keys(s.extraRooms ?? {})])
+    .size;
+  el("chat-connected").textContent = String(connected);
+  el("chat-total").textContent = "/ " + available;
+  el("chat-summary").textContent = connected
+    ? I18n.t("正在接收聊天")
+    : I18n.t("等待房间连接");
+  const outputs = Object.values(s.outputs ?? {});
+  el("outputs-live").textContent = String(
+    outputs.filter((v) => v?.state === "PUBLISHING").length,
+  );
+  const sum = outputs.reduce((total, o) => total + (o?.bitrate || 0), 0);
+  el("aggregate-rate").textContent = sum > 0 ? bitrate(sum) : "";
+  el("aggregate-rate").title = I18n.t("总发送速率");
+  el("output-summary").textContent = I18n.f("已启用 {0} 个推流目标", enabled);
   ChatViews.mixCapability(s.youtubeMixSession, s.youtubeMixUntil);
   ChatViews.mixSource(s.youtubeMixCandidate);
   ChatViews.status(s.chats);
   OperatorControls.update(s);
   Destinations.status(s.outputs);
   RoomSetup.update(s);
+  ExtraRooms.update(s);
 }
 async function refresh() {
   const [c, s] = await Promise.all([
@@ -423,9 +511,16 @@ function listen() {
   };
   source.addEventListener("snapshot", (e) => {
     const history = JSON.parse(e.data) as ChatEvent[];
-    if (Array.isArray(history)) ChatViews.snapshot(history);
+    if (Array.isArray(history)) {
+      ChatViews.snapshot(history);
+      ExtraRooms.history(history);
+    }
   });
-  source.addEventListener("chat", (e) => ChatViews.append(JSON.parse(e.data)));
+  source.addEventListener("chat", (e) => {
+    const item = JSON.parse(e.data);
+    if (platforms.includes(item.platform)) ChatViews.append(item);
+    ExtraRooms.push(item);
+  });
   source.addEventListener("status", (e) => render(JSON.parse(e.data)));
 }
 
@@ -583,6 +678,8 @@ const secrets: Record<Platform, string[]> = {
     "identityCode",
     "webToken",
     "webEndpoint",
+    "sessdata",
+    "buvid3",
   ],
 };
 function secretField(
@@ -596,6 +693,7 @@ function secretField(
   f.placeholder = t.has?.[key]
     ? I18n.t("已保存 · 留空保留原值")
     : I18n.t("尚未设置");
+  return f;
 }
 async function saveSettings() {
   const generation = settingsGeneration;
@@ -623,7 +721,8 @@ async function saveSettings() {
     t.enabled = input("enabled").checked;
     t.room = input("room").value.trim();
     t.mode = el<HTMLSelectElement>("protocol-mode")?.value || "official";
-    t.autoLive = input("autoLive").checked;
+    t.autoLive =
+      input("autoLive").checked && !(editing === "youtube" && t.mode === "web");
     if (editing !== "youtube")
       t.directReadApproved = input("directReadApproved").checked;
     if (editing !== "bilibili") {
@@ -640,8 +739,8 @@ async function saveSettings() {
     } else t.clientID = input("clientID").value.trim();
     t.secrets = {};
     for (const name of secrets[editing]) {
-      const value = input(name)?.value;
-      if (value) t.secrets[name] = value;
+      const box = input(name);
+      if (box?.value && !box.closest("[hidden]")) t.secrets[name] = box.value;
     }
   }
   await http("/api/config", "PUT", latest);
@@ -658,6 +757,13 @@ async function saveSettings() {
   }
   await refresh();
   checkDialog();
+  // Use the normalized ID after saving a pasted URL in the settings dialog.
+  if (editing !== "obs") {
+    const canonical = cfg.targets.find((t) => t.id === editing)!.room;
+    if (input("room").value.trim() === openedRoom)
+      input("room").value = canonical;
+    openedRoom = canonical;
+  }
 }
 async function authorizeDevice(p: Platform) {
   await saveSettings();
@@ -783,8 +889,36 @@ function buildTarget(root: HTMLElement, p: Platform) {
       I18n.t("我的开放平台应用已获准在个人客户端接入该主播的直播间。"),
       t.approved,
     );
+    secretField(
+      chat,
+      t,
+      "sessdata",
+      "SESSDATA",
+      I18n.t("可选。仅使用你本人用于此直播间的账号 Cookie。"),
+    );
+    secretField(
+      chat,
+      t,
+      "buvid3",
+      "buvid3",
+      I18n.t("可选。使用同一浏览器会话中的设备 Cookie。"),
+    );
     const showOfficial = () => {
-      approved.parentElement!.hidden = mode.value === "web";
+      const web = mode.value === "web";
+      for (const key of [
+        "appID",
+        "accessKey",
+        "accessSecret",
+        "identityCode",
+        "approved",
+      ])
+        input(key).parentElement!.hidden = web;
+      for (const key of ["webEndpoint", "webToken", "sessdata", "buvid3"])
+        input(key).parentElement!.hidden = !web;
+      getCode.hidden = web;
+      const roomHint =
+        input("room").parentElement?.querySelector<HTMLElement>(".field-hint");
+      if (roomHint) roomHint.hidden = web;
     };
     mode.addEventListener("change", showOfficial);
     showOfficial();
@@ -954,6 +1088,45 @@ function buildTarget(root: HTMLElement, p: Platform) {
     idNode("div", "auth-info", "help"),
     idNode("div", "auth-status", "help"),
   );
+  if (p === "youtube") {
+    const webHint = node(
+      "p",
+      "help",
+      I18n.t(
+        "网页模式只读公开直播聊天，无需 OAuth 或 API Key。可填写直播视频 ID、@频道、channel/UC…、c/名称或 user/名称。",
+      ),
+    );
+    modeField.after(webHint);
+    const roomLabel = input("room").parentElement!;
+    const syncYouTube = () => {
+      const web = mode.value === "web";
+      webHint.hidden = !web;
+      protocolHint.hidden = true;
+      roomLabel.firstChild!.textContent = web
+        ? I18n.t("直播视频 ID 或频道")
+        : I18n.t("直播视频 ID 或链接");
+      for (const key of [
+        "clientID",
+        "clientSecret",
+        "apiKey",
+        "publicAPIKey",
+        "restFallback",
+        "autoLive",
+        "sendEnabled",
+        "ingestAccess",
+      ])
+        input(key).parentElement!.hidden = web;
+      for (const target of chat.querySelectorAll<HTMLElement>(
+        "button,.broadcast-picker",
+      ))
+        target.hidden = web;
+      for (const b of [...actions.querySelectorAll("button")].slice(0, -1))
+        b.hidden = web;
+      el("authorize-ingest").hidden = web;
+    };
+    mode.addEventListener("change", syncYouTube);
+    syncYouTube();
+  }
 }
 function openSettings(which: Platform | "obs") {
   ++settingsGeneration;
@@ -993,7 +1166,77 @@ form.addEventListener("submit", async (e) => {
     b.disabled = false;
   }
 });
+function closeNavigation() {
+  const drawer = el<HTMLDialogElement>("nav-drawer");
+  if (drawer.open) drawer.close();
+}
+function showWorkspace(section: "chat" | "destinations") {
+  closeNavigation();
+  for (const id of ["chat", "destinations"] as const) {
+    el("workspace-" + id).hidden = section !== id;
+    const entry = document.querySelector(`[data-workspace="${id}"]`)!;
+    if (section === id) entry.setAttribute("aria-current", "page");
+    else entry.removeAttribute("aria-current");
+  }
+  const title = el("workspace-title");
+  title.textContent =
+    section === "chat" ? I18n.t("直播工作台") : I18n.t("推流目标");
+  window.scrollTo(0, 0);
+  title.focus({ preventScroll: true });
+}
+function mountNavigation() {
+  const drawer = el<HTMLDialogElement>("nav-drawer"),
+    nav = el("nav-body");
+  const toggle = el<HTMLButtonElement>("nav-open");
+  const narrow = matchMedia("(max-width: 920px)");
+  const position = () => {
+    if (!narrow.matches) closeNavigation();
+    (narrow.matches ? drawer : el("desktop-nav")).append(nav);
+  };
+  narrow.addEventListener("change", position);
+  position();
+  const compactTools = matchMedia("(max-width: 1120px)");
+  const fitTools = () => {
+    el<HTMLDetailsElement>("chat-controls").open = !compactTools.matches;
+  };
+  compactTools.addEventListener("change", fitTools);
+  fitTools();
+  toggle.addEventListener("click", () => {
+    drawer.showModal();
+    toggle.setAttribute("aria-expanded", "true");
+    el("nav-close").focus();
+  });
+  drawer.addEventListener("close", () =>
+    toggle.setAttribute("aria-expanded", "false"),
+  );
+  drawer.addEventListener("click", (event) => {
+    if (event.target !== drawer) return;
+    const rect = drawer.getBoundingClientRect();
+    if (
+      event.clientX > rect.right ||
+      event.clientX < rect.left ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom
+    )
+      closeNavigation();
+  });
+  el("nav-close").addEventListener("click", closeNavigation);
+  for (const section of ["chat", "destinations"] as const)
+    document
+      .querySelector(`[data-workspace="${section}"]`)
+      ?.addEventListener("click", () => showWorkspace(section));
+  el("output-jump").addEventListener("click", () =>
+    showWorkspace("destinations"),
+  );
+  const preferences = el<HTMLDialogElement>("preferences");
+  el("preferences-open").addEventListener("click", () => {
+    closeNavigation();
+    preferences.showModal();
+  });
+  el("preferences-close").addEventListener("click", () => preferences.close());
+}
 async function boot() {
+  mountNavigation();
   const fragment = new URLSearchParams(location.hash.slice(1));
   const token = fragment.get("token");
   if (location.hash) history.replaceState(null, "", location.pathname);

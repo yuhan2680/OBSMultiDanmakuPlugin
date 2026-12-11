@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 )
 
 func TestMonitorPlacement(t *testing.T) {
@@ -88,6 +89,28 @@ func TestApprovedYouTubeGroupHistory(t *testing.T) {
 		t.Fatal("prior grant timeline was exposed")
 	}
 }
+
+func TestIndependentSourceHistories(t *testing.T) {
+	f := feed{mix: "reviewed-session", generation: 1, histories: map[string]*history{}}
+	for _, id := range ids {
+		f.histories[id] = &history{}
+	}
+	for _, site := range rooms.Sites {
+		f.append(chat.Event{Platform: site.ID, RoomID: site.Example, Text: site.Name})
+	}
+	for _, site := range rooms.Sites {
+		rows, _, _, ok := f.snapshot(site.ID, "", 0, 0)
+		if !ok || len(rows) != 1 || rows[0].platform != site.ID || rows[0].room != site.Example || rows[0].body != site.Name || sourceNames[site.ID] != site.Name {
+			t.Errorf("incorrect %s window: %+v", site.ID, rows)
+		}
+	}
+	for _, id := range ids {
+		if _, independent := rooms.Lookup(id); !independent && f.histories[id].size != 0 {
+			t.Errorf("independent messages in %s window", id)
+		}
+	}
+}
+
 func TestSafeOptions(t *testing.T) {
 	o := Options{Open: true}
 	if err := o.validate(); err != nil || o.AllowCapture || o.Editable || o.Theme != "dark" {

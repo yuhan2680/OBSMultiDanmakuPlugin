@@ -82,21 +82,8 @@ func wndProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 				setPos.Call(hwnd, 0, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top), 0x14)
 				invalidate.Call(hwnd, 0, 0)
 				return 0
-			case 0x007e: // WM_DISPLAYCHANGE, e.g. monitor detached.
-				ds := monitors()
-				if len(ds) > 0 {
-					h, _, _ := monitorFromWindow.Call(hwnd, 0)
-					if h == 0 {
-						r := t.d.layout[p.id].place(ds[0], 0)
-						setPos.Call(hwnd, 0, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top), 0x14)
-					}
-				}
-				return 0
-			case 0x031e: // WM_DWMCOMPOSITIONCHANGED
-				if !p.opts.AllowCapture && applyCapture(hwnd, false) != nil {
-					t.d.warning = errProtection.Error()
-					t.d.remove(p.id)
-				}
+			case 0x007e, 0x031e: // WM_DISPLAYCHANGE, WM_DWMCOMPOSITIONCHANGED
+				t.d.restorePresentation(p, msg == 0x007e)
 				return 0
 			}
 		}
@@ -104,6 +91,56 @@ func wndProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 	r, _, _ := defProc.Call(hwnd, msg, wParam, lParam)
 	return r
 }
+
+// Repair the ordinary TopMost state only on display transitions. Keep the
+// foreground application active and never show an otherwise hidden window.
+func (d *desktop) restorePresentation(p *pane, displayChanged bool) {
+	if d.expired(p) {
+		return
+	}
+	if !p.opts.AllowCapture && applyCapture(p.hwnd, false) != nil {
+		d.warning = errProtection.Error()
+		d.remove(p.id)
+		return
+	}
+	flags := uintptr(0x10 | 3) // SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE
+	var r rect
+	if displayChanged {
+		h, _, _ := monitorFromWindow.Call(p.hwnd, 2) // MONITOR_DEFAULTTONEAREST
+		if m, ok := describeMonitor(h); ok {
+			if valid, _, _ := windowRect.Call(p.hwnd, uintptr(unsafe.Pointer(&r))); valid != 0 {
+				if fit := fitWorkArea(r, m.work); r != fit {
+					r = fit
+					flags = 0x10
+				}
+			}
+		}
+	}
+	ok, _, _ := setPos.Call(p.hwnd, ^uintptr(0), uintptr(r.Left), uintptr(r.Top), uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top), flags)
+	if !p.opts.AllowCapture && !hasAffinity(p.hwnd, 0x11) {
+		d.warning = errProtection.Error()
+		d.remove(p.id)
+		return
+	}
+	if ok == 0 {
+		d.warning = "未能恢复悬浮窗置顶，请重新打开窗口"
+	}
+	invalidate.Call(p.hwnd, 0, 0)
+}
+
+// Use the current physical bounds to avoid rounding at fractional DPI. Even
+// one pixel left on the monitor would otherwise count as a visible window.
+func fitWorkArea(r, work rect) rect {
+	w := min(r.Right-r.Left, work.Right-work.Left)
+	h := min(r.Bottom-r.Top, work.Bottom-work.Top)
+	if w <= 0 || h <= 0 {
+		return r
+	}
+	x := min(max(r.Left, work.Left), work.Right-w)
+	y := min(max(r.Top, work.Top), work.Bottom-h)
+	return rect{x, y, x + w, y + h}
+}
+
 func (p *pane) hitTest(lp uintptr) uintptr {
 	if !p.opts.Editable {
 		return ^uintptr(0)

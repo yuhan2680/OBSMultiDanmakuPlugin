@@ -16,7 +16,7 @@ type RoomConnection struct {
 // ConnectRoom preserves unrelated platform, output and account settings. A
 // missing account returns a continuation for the console instead of starting
 // a connection that cannot succeed. The request does not enable any output.
-func (a *App) ConnectRoom(ctx context.Context, profileID, link string, temporary bool) (RoomConnection, error) {
+func (a *App) ConnectRoom(ctx context.Context, profileID, link string, temporary bool, chooseWeb ...bool) (RoomConnection, error) {
 	r, err := rooms.Resolve(ctx, link)
 	if err != nil {
 		return RoomConnection{}, err
@@ -29,10 +29,20 @@ func (a *App) ConnectRoom(ctx context.Context, profileID, link string, temporary
 	if err := ctx.Err(); err != nil {
 		return RoomConnection{}, err
 	}
+	if _, ok := rooms.Lookup(r.Platform); ok {
+		return a.connectExtra(r)
+	}
 	next := a.store.Settings()
 	previous := next.Get(r.Platform)
 	target := previous
 	target.Room = r.Room
+	if target.ID == "youtube" && len(chooseWeb) > 0 && chooseWeb[0] {
+		target.Mode = "web"
+		target.AutoLive = false
+	}
+	if target.ID == "youtube" && rooms.YouTubeChannel(r.Room) && target.Mode != "web" {
+		return RoomConnection{Room: r, Next: "choose-web", Detail: "频道主页需使用网页只读模式，也可以粘贴本场视频链接。"}, nil
+	}
 	if previous.Room != "" && previous.Room != target.Room {
 		target.DirectReadApproved = false
 	}
@@ -81,6 +91,9 @@ func (a *App) roomContinuation(t config.Target) (string, string) {
 	has := func(key string) bool { return a.store.Has(t.ID + "/" + key) }
 	switch t.ID {
 	case "youtube":
+		if t.Mode == "web" {
+			return "connecting", ""
+		}
 		if t.PublicAPIKey && !has("apiKey") {
 			return "configure", "当前选择了 YouTube 公开 API Key 模式，请补充 API Key 或改用 OAuth 读取"
 		}

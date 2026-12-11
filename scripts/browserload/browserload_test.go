@@ -62,6 +62,11 @@ type browserFixture struct {
 
 func startBrowser(t *testing.T, script string) browserFixture {
 	t.Helper()
+	return startBrowserAtSize(t, script, "1280,1200")
+}
+
+func startBrowserAtSize(t *testing.T, script, size string) browserFixture {
+	t.Helper()
 	chrome := os.Getenv("MULTISTREAM_TEST_CHROME")
 	if chrome == "" {
 		t.Skip("set MULTISTREAM_TEST_CHROME to run the optional browser benchmark")
@@ -127,7 +132,7 @@ func startBrowser(t *testing.T, script string) browserFixture {
 	t.Cleanup(func() { server.Close() })
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	t.Cleanup(cancel)
-	cmd := exec.CommandContext(ctx, chrome, "--headless", "--disable-gpu", "--disable-background-networking", "--no-first-run", "--disable-component-update", "--window-size=1280,1200", "--user-data-dir="+t.TempDir(), "http://"+host+"/test-start")
+	cmd := exec.CommandContext(ctx, chrome, "--headless", "--disable-gpu", "--disable-background-networking", "--no-first-run", "--disable-component-update", "--window-size="+size, "--user-data-dir="+t.TempDir(), "http://"+host+"/test-start")
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}

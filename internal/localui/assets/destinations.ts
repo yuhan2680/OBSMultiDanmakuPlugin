@@ -77,7 +77,11 @@ namespace Destinations {
     root.append(wrap);
     return input;
   }
-  function edit(t?: TargetInfo) {
+  export function addPlatform(label: string) {
+    showWorkspace("destinations");
+    edit(undefined, label);
+  }
+  function edit(t?: TargetInfo, preset = "") {
     const form = node("form", "custom-form"),
       title = node(
         "h2",
@@ -85,7 +89,7 @@ namespace Destinations {
         "" + (t ? I18n.t("编辑推流目标") : I18n.t("添加推流目标")),
       );
     const name = textbox(form, I18n.t("目标名称"));
-    name.value = t?.label ?? "";
+    name.value = t?.label ?? preset;
     name.required = true;
     const url = textbox(form, I18n.t("公网 RTMP(S) 地址或完整推流 URL"), true),
       key = textbox(form, I18n.t("推流密钥"), true);

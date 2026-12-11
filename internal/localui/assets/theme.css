@@ -1,83 +1,55 @@
-.top-tools {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-.console-preference {
-  display: inline-flex;
-  gap: 0.35rem;
-  align-items: center;
-}
-.console-preference select {
-  padding: 0.3em 0.4em;
-}
-@media (max-width: 1200px) {
-  .console-preference > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-}
-@media (max-width: 760px) {
-  .mast-inner {
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    padding-block: 0.6rem;
-  }
-  .top-tools {
-    justify-content: flex-start;
-  }
-}
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ink: #e8efe9;
-  --muted: #a8bbb1;
-  --line: #46584d;
-  --green: #b4e6bd;
-  --surface: #1c2922;
-  --base: #141b17;
+  --base: #171b27;
+  --surface: #202534;
+  --well: #292e40;
+  --ink: #edf0fa;
+  --muted: #adb6ca;
+  --soft: #909bb2;
+  --line: #353c50;
+  --border: #47516a;
+  --accent: #aaa2ff;
+  --accent-hover: #594ccd;
+  --accent-soft: #34324e;
+  --green: #77deaf;
+  --good-soft: #233a32;
+  --warn: #ffcd91;
+  --warn-soft: #46372a;
+  --sidebar: #121524;
+  --shadow: none;
 }
-[data-theme="dark"] .mast,
-[data-theme="dark"] dialog,
-[data-theme="dark"] .cv-batch-menu,
-[data-theme="dark"] .cv-batch > summary {
-  background: var(--surface);
-  border-color: var(--line);
-}
-[data-theme="dark"]
-  :is(button, select, input:not([type="checkbox"], [type="color"]), textarea) {
-  color: var(--ink);
-  background-color: #29372e;
-  border-color: #687b6d;
-}
-[data-theme="dark"] :is(button, select):hover:not(:disabled),
-[data-theme="dark"] .chat-tools [aria-pressed="true"] {
-  background-color: #365742;
-  color: #eafdee;
-}
-[data-theme="dark"] .table-head {
-  color: #c2d3c9;
-  background: #2b392f;
-}
-[data-theme="dark"] .input-actions .primary,
+[data-theme="dark"] .primary:not(.armed),
 [data-theme="dark"] .save {
-  background: #badfac;
-  color: #19281d;
+  background: #7664ec;
+  color: #fff;
 }
-[data-theme="dark"] .dest-warning {
-  color: #ffc1a1;
+[data-theme="dark"] .primary:not(.armed):hover,
+[data-theme="dark"] .save:hover {
+  background: #6857dc;
 }
-[data-theme="dark"] .notice,
-[data-theme="dark"] .error:not(:empty) {
-  color: #ffe2b6;
-  background: #473823;
-  border-color: #a18457;
+[data-theme="dark"] .primary.armed {
+  color: #ffb9c5;
+  background: #392c39;
+  border-color: #714557;
+}
+[data-theme="dark"] .obs-card {
+  background: linear-gradient(115deg, #303652, #393955);
+  border-color: #454865;
+}
+[data-theme="dark"] .youtube {
+  --brand: #ff8e9a;
+  --brand-bg: #472b37;
+}
+[data-theme="dark"] .bilibili {
+  --brand: #75cce9;
+  --brand-bg: #233c4c;
+}
+[data-theme="dark"] .twitch {
+  --brand: #c5aaff;
+  --brand-bg: #382e4c;
 }
 [data-theme="dark"] .notice.ok {
-  color: #c9f8d0;
-  background: #243d2b;
-  border-color: #648d70;
+  border-color: #42715a;
 }
 :lang(en) .messages:empty::after {
   content: "No messages yet";

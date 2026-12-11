@@ -87,17 +87,17 @@
 目标：显著降低开播前的手工配置与连接成本，**所有平台的弹幕/聊天室流均同时实现「官方协议版」与「非官方直连协议版」**，统一输出标准 `chat.Event` 模型并在控制台支持按需切换，同时实现场次自动发现与自动接入。
 
 - [x] **粘贴观看链接连接聊天**。直播台识别 YouTube 直播视频、Twitch 频道与哔哩哔哩直播间，复用已保存的设置。缺少凭据时会打开对应设置，YouTube 与 Twitch 可在系统浏览器完成首次授权后继续连接。[快速接入](docs/quick-connect.md)
-- [ ] **全平台双协议统一架构**：　*协议适配器以平台和模式注册；可用模式见[协议说明](docs/chat-protocols.md)。*
+- [ ] **全平台双协议统一架构**：　*YouTube、哔哩哔哩与 Twitch 可选择两种协议。其余站点按能力提供直连或扩展接收，尚未全部配备独立官方接口。*
   - [ ] 所有已接入及后续扩展的平台均提供「官方协议模式」与「非官方直连模式」两套独立适配器，通过统一抽象接口输出标准 `chat.Event`，支持按平台单独选择协议版本（并可评估配额耗尽/未配置开发者凭据时的提示切换能力，同时在非官方模式明确标注风控、协议变更与平台条款提示）。
-- [ ] **YouTube 直播聊天源（官方 + 非官方双协议与自动发现）**：
+- [x] **YouTube 直播聊天源（官方 + 非官方双协议与自动发现）**：
   - [x] **官方协议版（YouTube Data API v3 + gRPC）**：授权后通过 `liveBroadcasts.list` 自动检测当前频道正在直播或即将开始的场次，自动获取对应视频 ID 与 `activeLiveChatId`（多场预约支持下拉一键切换）；补充官方 REST 接口 `liveChatMessages.list` 轮询降级路径（严格遵守 `pollingIntervalMillis`）及允许场景下的公共聊天 API Key 模式。
-  - [ ] **非官方直连协议版（InnerTube / 网页直播聊天协议）**：无需 Google Cloud OAuth 应用配置、审核或每日 API 配额，仅提供频道主页或直播链接/视频 ID 即可自动解析当前直播场次，通过网页端 `youtubei/v1/live_chat/get_live_chat` continuation 机制持续拉取实时聊天、Super Chat、会员与贴纸事件（参考 [`LuanRT/YouTube.js`](https://github.com/LuanRT/YouTube.js)、`pytchat` 等成熟开源实现）。　*已提供官方弹出聊天室入口。仓库没有获得抓取或使用未公开接口的许可。参见[YouTube 接入条件](docs/youtube-modes.md)。*
+  - [x] **非官方直连协议版（InnerTube / 网页直播聊天协议）**：无需 Google Cloud OAuth 应用配置、审核或每日 API 配额，仅提供频道主页或直播链接/视频 ID 即可自动解析当前直播场次，通过网页端 `youtubei/v1/live_chat/get_live_chat` continuation 机制持续拉取实时聊天、Super Chat、会员与贴纸事件（参考 [`LuanRT/YouTube.js`](https://github.com/LuanRT/YouTube.js)、`pytchat` 等成熟开源实现）。　*已实现网页只读模式和频道发现，使用本地网页样本验证。使用前须确认平台许可。[YouTube 接入条件](docs/youtube-modes.md)*
 - [x] **Twitch 聊天源（官方 + 非官方双协议与自动化）**：
   - [x] **官方协议版（EventSub WebSocket + Helix OAuth）**：授权完成后自动识别并绑定当前主播频道，自动监控开播状态并在检测到开播或转推启动时自动建立 EventSub 聊天订阅。
   - [x] **非官方/免授权直连协议版（匿名 IRC WebSocket / 网页直连）**：无需注册 Twitch 开发者应用 Client ID 或完成 OAuth 授权，仅填写频道名即可通过匿名只读 IRC WebSocket（如 `wss://irc-ws.chat.twitch.tv:443` + `justinfan` 匿名连接，启用 `twitch.tv/tags` 与 `twitch.tv/commands` 能力）实时接收聊天、徽章、表情标签与订阅/打赏通知（并兼容可选令牌登录）。　*访客模式可免 OAuth。对本客户端使用未列入 Twitch 开发者文档的匿名登录，须持有 Twitch 事先书面许可，并在本机确认。见[协议与准入范围](docs/chat-protocols.md)。*
-- [ ] **哔哩哔哩弹幕源（官方 + 非官方双协议与自动接入）**：
+- [x] **哔哩哔哩弹幕源（官方 + 非官方双协议与自动接入）**：
   - [x] **官方开放平台协议版（现有基础增强）**：优化房间号核对、互动场次启停与心跳异常恢复流程，支持检测到开播后自动开启场次并接入弹幕，下播时自动结束场次清理状态。
-  - [ ] **非官方直连/Web 拆解协议版（新增实现）**：接入 B 站直播间直连协议（无需开发者入驻与开放平台应用审批），支持按房间号（含短号自动解析真实房间号）自动获取弹幕服务器节点（`getDanmuInfo` / WBI 签名）、WebSocket 二进制封包鉴权与 30 秒心跳、zlib/Brotli 解压，以及 `DANMU_MSG`、`SEND_GIFT`、`SUPER_CHAT_MESSAGE`、`GUARD_BUY` 等事件解析；支持匿名只读或可选 Cookie（如 `SESSDATA` / `buvid3`，安全存入系统凭据库）以获取完整用户名与防风控，参考 [`xfgryujk/blivedm`](https://github.com/xfgryujk/blivedm) 与 [`simon300000/bilibili-live-ws`](https://github.com/simon300000/bilibili-live-ws) 等成熟开源实现。　*Web 直连和状态查询须确认已获得平台对此客户端的书面许可。短号解析、获准的节点/令牌、二进制流、心跳、压缩与富事件已实现。要求签名、登录或验证的访问分支提示操作者处理。*
+  - [x] **非官方直连/Web 拆解协议版（新增实现）**：接入 B 站直播间直连协议（无需开发者入驻与开放平台应用审批），支持按房间号（含短号自动解析真实房间号）自动获取弹幕服务器节点（`getDanmuInfo` / WBI 签名）、WebSocket 二进制封包鉴权与 30 秒心跳、zlib/Brotli 解压，以及 `DANMU_MSG`、`SEND_GIFT`、`SUPER_CHAT_MESSAGE`、`GUARD_BUY` 等事件解析；支持匿名只读或可选 Cookie（如 `SESSDATA` / `buvid3`，安全存入系统凭据库）以获取完整用户名与防风控，参考 [`xfgryujk/blivedm`](https://github.com/xfgryujk/blivedm) 与 [`simon300000/bilibili-live-ws`](https://github.com/simon300000/bilibili-live-ws) 等成熟开源实现。　*已实现获准房间的短号解析、WBI 查询签名、可选主播 Cookie、节点发现及消息接收。账号不符或访问被拒时停止。真实房间权限及显示的用户名由平台决定。[协议说明](docs/chat-protocols.md)*
 - [x] **全局自动连接与生命周期联动**：
   - [x] 支持「启动转推时自动连接已启用平台的聊天源」与「检测到 OBS 开始推流时自动连入各平台聊天」可选开关。
   - [x] 支持开播前自动轮询等待（`等待开播 → 自动连入聊天 → 直播结束自动优雅断开`），减少手动反复点击「连接聊天」。
@@ -130,6 +130,10 @@
 
 ## 6. 其他待优化 / 改进 / 实现的项目
 
+- [x] 重做工作台、推流目标和窄屏导航，提供模拟消息截图与面向普通用户的快速上手说明。
+- [x] 接入 [五个只读直连平台](docs/rooms.md)和[六站可选浏览器扩展](extras/browser-chat/README.md)，支持分栏、搜索、独立开关、悬浮窗和房间导出。
+- [x] 发布构建与依赖清单共用 Go 版本，回读产物校验来源并生成 SHA-256。
+
 以下整合自原需求文档尚未落地的 P1 项（`APP-08`、`MED-12`、`CHAT-09`、`CHAT-10`）、跨平台与诊断模块缺口，以及[预览版验收记录](docs/acceptance.md)中待补齐的实播验收与发布门禁（`G1`–`G7`）。
 
 ### 桌面端常驻、多平台支持与配置管理（APP-08 / G1）
@@ -141,7 +145,7 @@
 ### 弹幕事件模型与互动能力增强（CHAT-09 / CHAT-10）
 - [ ] **扩展 `chat.Event` 与富事件展示（CHAT-09）**：
   - [x] 在 `internal/chat` 事件模型补充 `Amount`（精确小数与原始币种）、`SourceUnits`（平台原始单位）与 `RelatedID`（消息撤回/删除或引用目标）。
-  - [ ] 在补齐协议样本测试与对应权限后，接入并展示各平台礼物/打赏、醒目留言（Super Chat / SC）、舰长/会员/订阅、平台表情包（含 7TV / BTTV / FFZ）及消息删除/撤回事件（所有平台均需同时覆盖官方协议与非官方直连协议的对应事件），并保留平台原始币种/单位与来源标签。　*三平台样本和获准读取路径已接入。Twitch 第三方表情按手动缓存的范围显示；未授权的上游协议仍有覆盖缺口。*
+  - [ ] 在补齐协议样本测试与对应权限后，接入并展示各平台礼物/打赏、醒目留言（Super Chat / SC）、舰长/会员/订阅、平台表情包（含 7TV / BTTV / FFZ）及消息删除/撤回事件（所有平台均需同时覆盖官方协议与非官方直连协议的对应事件），并保留平台原始币种/单位与来源标签。　*新增 NicoNico 点数、AcFun 礼物、斗鱼徽章及礼物、Kick 订阅与撤回、YouTube 网页富事件和哔哩哔哩 V2 消息。浏览器扩展仅转发可见文字，逐平台双协议覆盖仍有缺口。*
 - [x] **私有控制台声音/视觉提醒（CHAT-10）与 TTS**：支持重要消息（SC、礼物、特定关键词）声音与视觉高亮提醒，以及可选本地语音播报（TTS），并提供主播独立开关控制。
 - [x] **消息筛选与防刷屏**：支持按关键词/用户名搜索与屏蔽、正则过滤、重复刷屏弹幕自动折叠合并；针对无稳定事件 ID 的极少数事件评估保守短时去重指纹。
 - [x] **弹幕回复与发送**：在用户主动授予对应写入 Scope 后，支持从控制台向指定平台或全部已连接平台发送回复消息。

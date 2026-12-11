@@ -1,0 +1,267 @@
+package youtube
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
+)
+
+type webText struct {
+	SimpleText string
+	Runs       []struct {
+		Text  string
+		Emoji *struct {
+			EmojiID   string
+			Shortcuts []string
+		}
+	}
+}
+
+func (t webText) String() string {
+	if len(t.Runs) == 0 {
+		return t.SimpleText
+	}
+	var b strings.Builder
+	for _, r := range t.Runs {
+		if r.Emoji == nil {
+			b.WriteString(r.Text)
+			continue
+		}
+		if len(r.Emoji.Shortcuts) > 0 {
+			b.WriteString(r.Emoji.Shortcuts[0])
+		} else {
+			b.WriteString(r.Emoji.EmojiID)
+		}
+	}
+	return b.String()
+}
+
+type webItem struct {
+	ID, AuthorExternalChannelID, TimestampUsec                                             string
+	Message, AuthorName, PurchaseAmountText, HeaderPrimaryText, HeaderSubtext, PrimaryText webText
+	Sticker                                                                                struct {
+		Accessibility struct{ AccessibilityData struct{ Label string } }
+	}
+	Header struct {
+		LiveChatSponsorshipsHeaderRenderer struct{ AuthorName, PrimaryText webText }
+	}
+	AuthorBadges []struct{ LiveChatAuthorBadgeRenderer struct{ Tooltip string } }
+}
+
+type webAction struct {
+	AddChatItemAction     *struct{ Item map[string]json.RawMessage }
+	ReplaceChatItemAction *struct {
+		TargetItemID    string
+		ReplacementItem map[string]json.RawMessage
+	}
+	MarkChatItemAsDeletedAction, RemoveChatItemAction *struct{ TargetItemID string }
+	MarkChatItemsByAuthorAsDeletedAction              *struct{ ExternalChannelID string }
+}
+
+// The page uses author-wide removals as well as individual message removals.
+// Keep only IDs in the same bounded window as the shared chat buffer.
+type webHistory struct {
+	order    []string
+	author   map[string]string
+	position int
+}
+
+func (h *webHistory) remember(id, author string) {
+	if _, ok := h.author[id]; ok {
+		return
+	}
+	if len(h.order) < chat.Limit {
+		h.order = append(h.order, id)
+	} else {
+		delete(h.author, h.order[h.position])
+		h.order[h.position] = id
+		h.position = (h.position + 1) % len(h.order)
+	}
+	h.author[id] = author
+}
+
+func (h *webHistory) action(video string, a webAction, emit func(chat.Event)) {
+	deleted := func(id string) {
+		if id == "" || len(id) > 490 {
+			return
+		}
+		emitEvent(chat.Event{Platform: "youtube", RoomID: video, Kind: "deletion", EventID: "web-deleted:" + id, RelatedID: id, ReceivedAt: time.Now().UTC()}, emit)
+	}
+	switch {
+	case a.MarkChatItemAsDeletedAction != nil:
+		deleted(a.MarkChatItemAsDeletedAction.TargetItemID)
+		return
+	case a.RemoveChatItemAction != nil:
+		deleted(a.RemoveChatItemAction.TargetItemID)
+		return
+	case a.MarkChatItemsByAuthorAsDeletedAction != nil:
+		author := a.MarkChatItemsByAuthorAsDeletedAction.ExternalChannelID
+		if author != "" {
+			for _, id := range h.order {
+				if h.author[id] == author {
+					deleted(id)
+				}
+			}
+		}
+		return
+	}
+	var renderers map[string]json.RawMessage
+	switch {
+	case a.AddChatItemAction != nil:
+		renderers = a.AddChatItemAction.Item
+	case a.ReplaceChatItemAction != nil:
+		renderers = a.ReplaceChatItemAction.ReplacementItem
+		if _, ok := renderers["liveChatPlaceholderItemRenderer"]; ok {
+			deleted(a.ReplaceChatItemAction.TargetItemID)
+			return
+		}
+	default:
+		return
+	}
+	for renderer, data := range renderers {
+		var kind string
+		switch renderer {
+		case "liveChatTextMessageRenderer":
+			kind = "text"
+		case "liveChatPaidMessageRenderer":
+			kind = "super_chat"
+		case "liveChatPaidStickerRenderer":
+			kind = "super_sticker"
+		case "liveChatMembershipItemRenderer", "liveChatSponsorshipsGiftPurchaseAnnouncementRenderer", "liveChatSponsorshipsGiftRedemptionAnnouncementRenderer":
+			kind = "membership"
+		default:
+			continue
+		}
+		var item webItem
+		if json.Unmarshal(data, &item) != nil || item.ID == "" || len(item.ID) > 490 || len(item.AuthorExternalChannelID) > 512 {
+			return
+		}
+		h.remember(item.ID, item.AuthorExternalChannelID)
+		e := baseEvent(video, item.ID, item.AuthorExternalChannelID, item.AuthorName.String(), "", item.Message.String())
+		e.Kind = kind
+		if stamp, err := strconv.ParseInt(item.TimestampUsec, 10, 64); err == nil && stamp > 0 && stamp < 253402300800000000 {
+			e.PublishedAt = time.UnixMicro(stamp).UTC()
+		}
+		var badges strings.Builder
+		for _, b := range item.AuthorBadges {
+			if label := b.LiveChatAuthorBadgeRenderer.Tooltip; label != "" {
+				if badges.Len()+len(label)+2 > 512 {
+					break
+				}
+				if badges.Len() != 0 {
+					badges.WriteString(", ")
+				}
+				badges.WriteString(label)
+			}
+		}
+		e.Badges = badges.String()
+		switch kind {
+		case "super_chat", "super_sticker":
+			// The page renders a localized price. A "$" symbol alone doesn't
+			// distinguish AUD, CAD, USD, etc. Preserve exactly what it displays.
+			e.SourceUnits = item.PurchaseAmountText.String()
+			if kind == "super_sticker" {
+				e.Text = item.Sticker.Accessibility.AccessibilityData.Label
+			}
+		case "membership":
+			header := item.Header.LiveChatSponsorshipsHeaderRenderer
+			if e.AuthorName == "" {
+				e.AuthorName = header.AuthorName.String()
+			}
+			texts := []string{}
+			for _, part := range []string{header.PrimaryText.String(), item.HeaderPrimaryText.String(), item.HeaderSubtext.String(), item.PrimaryText.String(), e.Text} {
+				if part != "" {
+					texts = append(texts, part)
+				}
+			}
+			e.Text = strings.Join(texts, " · ")
+		}
+		emitEvent(e, emit)
+		return
+	}
+}
+
+type webBatch struct {
+	Actions       []webAction
+	Continuations webCursors
+}
+
+func webPoll(ctx context.Context, client *http.Client, page webPage, video string, cursor webContinuation, emit func(chat.Event), state func(string, string)) error {
+	h := webHistory{author: make(map[string]string)}
+	connected := false
+	for {
+		body, err := json.Marshal(struct {
+			Context      webClientContext `json:"context"`
+			Continuation string           `json:"continuation"`
+		}{page.context, cursor.Continuation})
+		if err != nil {
+			return errWebFormat
+		}
+		req, err := http.NewRequest(http.MethodPost, webOrigin+"/youtubei/v1/live_chat/get_live_chat?prettyPrint=false", bytes.NewReader(body))
+		if err != nil {
+			return errWebFormat
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Origin", webOrigin)
+		req.Header.Set("Referer", webOrigin+"/watch?v="+video)
+		req.Header.Set("X-Youtube-Client-Version", page.context.Client.ClientVersion)
+		if page.clientNumber != "" {
+			req.Header.Set("X-Youtube-Client-Name", page.clientNumber)
+		}
+		if visitor := page.context.Client.VisitorData; visitor != "" {
+			req.Header.Set("X-Goog-Visitor-Id", visitor)
+		}
+		data, err := webFetch(ctx, client, req, 4<<20)
+		if err != nil {
+			return err
+		}
+		var reply struct {
+			Error                *struct{ Code int }
+			ContinuationContents struct{ LiveChatContinuation *webBatch }
+		}
+		if json.Unmarshal(data, &reply) != nil {
+			return errWebFormat
+		}
+		if reply.Error != nil {
+			return errWebAccess
+		}
+		batch := reply.ContinuationContents.LiveChatContinuation
+		if batch == nil {
+			return errWebFormat
+		}
+		if !connected {
+			state("CONNECTED", "YouTube 网页公开聊天")
+			connected = true
+		}
+		for _, action := range batch.Actions {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			h.action(video, action, emit)
+		}
+		next, ok := batch.Continuations.next()
+		if !ok {
+			if len(batch.Continuations) > 0 {
+				return errWebFormat
+			}
+			return errWebEnded
+		}
+		if next.Continuation == cursor.Continuation && next.TimeoutMs == 0 && len(batch.Actions) == 0 {
+			return fmt.Errorf("YouTube 网页暂未提供新的聊天页：%w", chat.ErrWaiting)
+		}
+		cursor = next
+		delay := max(1*time.Second, time.Duration(next.TimeoutMs)*time.Millisecond)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(delay):
+		}
+	}
+}

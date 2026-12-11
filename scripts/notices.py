@@ -45,6 +45,8 @@ def license_ids(root):
     paths = sorted(p for p in notices(root) if p.name.lower().startswith(("license", "licence")))
     text = " ".join(" ".join(read(path) for path in paths).lower().split())
     ids = []
+    if "gnu general public license version 3, 29 june 2007" in text:
+        ids.append("GPL-3.0-only")
     if "apache license version 2.0" in text:
         ids.append("Apache-2.0")
     if "permission is hereby granted, free of charge" in text:

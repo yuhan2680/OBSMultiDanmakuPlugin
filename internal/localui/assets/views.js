@@ -15,14 +15,14 @@ var ChatViews;
         size: 14,
         weight: 400,
         line: 1.5,
-        gap: 7,
-        text: "#162823",
-        author: "#335a44",
-        time: "#536760",
+        gap: 8,
+        text: "#272e42",
+        author: "#42456c",
+        time: "#657088",
         background: "#ffffff",
-        youtube: "#ad2b37",
-        bilibili: "#9d3268",
-        twitch: "#62409c",
+        youtube: "#ad3448",
+        bilibili: "#106b91",
+        twitch: "#6d46aa",
         opacity: 100,
         backgroundAlpha: 100,
         radius: 10,
@@ -48,15 +48,14 @@ var ChatViews;
         light,
         dark: {
             ...light,
-            text: "#eff8f2",
-            author: "#a9e9bc",
-            time: "#b5cbbd",
-            background: "#15231d",
+            text: "#eef0f8",
+            author: "#cccbef",
+            time: "#abb4c9",
+            background: "#202534",
             youtube: "#ffb0b7",
-            bilibili: "#ffabcf",
+            bilibili: "#8ed2ec",
             twitch: "#d2b3ff",
-            backgroundAlpha: 92,
-            shadow: true,
+            backgroundAlpha: 100,
         },
         contrast: {
             ...light,
@@ -102,6 +101,10 @@ var ChatViews;
     };
     const storageKey = "multistream.chat.views.v1";
     let layout, style;
+    let followConsole = true;
+    const consoleStyle = () => document.documentElement.dataset.theme === "dark"
+        ? themes.dark
+        : themes.light;
     function overlayStyle() {
         return { ...(style ?? light) };
     }
@@ -315,12 +318,14 @@ var ChatViews;
             widths: { youtube: 1, bilibili: 1, twitch: 1 },
             combine: false,
         };
-        style = { ...light };
+        style = { ...consoleStyle() };
         try {
             const s = JSON.parse(localStorage.getItem(storageKey) || "null");
             if (!own(s) || s.version !== 1)
                 return;
-            style = styleFrom(s.style);
+            const savedStyle = styleFrom(s.style);
+            followConsole = s.followConsole === true;
+            style = followConsole ? { ...consoleStyle() } : savedStyle;
             const l = s.layout;
             const validIDs = (v) => Array.isArray(v) &&
                 v.length <= 3 &&
@@ -351,7 +356,7 @@ var ChatViews;
     }
     function persist() {
         try {
-            localStorage.setItem(storageKey, JSON.stringify({ version: 1, layout, style }));
+            localStorage.setItem(storageKey, JSON.stringify({ version: 1, layout, style, followConsole }));
         }
         catch {
             /* Embedded/private browsers may disable local storage. */
@@ -497,9 +502,19 @@ var ChatViews;
             .filter(Boolean)
             .join(" · ");
     }
+    const eventLabel = {
+        gift: "礼物",
+        paid: "醒目留言",
+        paid_message: "醒目留言",
+        super_chat: "醒目留言",
+        membership: "会员",
+        subscription: "订阅",
+        cheer: "Cheer",
+        super_sticker: "超级贴纸",
+    };
     function contentRow(e) {
         const row = node("div", "chat-msg cv-msg " + e.platform), meta = node("div", "message-meta");
-        const badge = node("span", "cv-source", e.platform === "youtube" ? "YouTube" : marks[e.platform]);
+        const badge = node("span", "cv-source", names[e.platform]);
         badge.title = names[e.platform];
         badge.setAttribute("aria-label", names[e.platform]);
         const room = node("span", "cv-room", e.roomID || "");
@@ -514,6 +529,8 @@ var ChatViews;
         const value = valueLabel(e);
         if (value)
             meta.append(node("span", "cv-value", value));
+        if (eventLabel[e.kind])
+            meta.append(node("span", "cv-kind", I18n.t(eventLabel[e.kind])));
         if (e.platform === "twitch" &&
             e.eventID &&
             e.kind !== "deletion" &&
@@ -529,7 +546,14 @@ var ChatViews;
             author.title = I18n.t("平台徽章 ") + e.badges;
         if (e.emotes)
             body.title = I18n.t("平台表情 ") + e.emotes;
-        body.append(author, EmotePacks.render(e), count);
+        const text = node("span", "cv-text");
+        text.append(EmotePacks.render(e), count);
+        body.append(author, text);
+        if (e.roomID &&
+            e.roomID ===
+                (statusData?.rooms?.[e.platform] ??
+                    cfg?.targets.find((t) => t.id === e.platform)?.room))
+            room.classList.add("current-room");
         if (emphasis.has(e.platform) || important(e))
             row.classList.add("cv-highlight");
         row.append(meta, body);
@@ -740,17 +764,27 @@ var ChatViews;
     ChatViews.append = append;
     function snapshot(items) {
         history = items
-            .slice(-5000)
             .filter((e) => e &&
             platforms.includes(e.platform) &&
             typeof e.receivedAt === "string" &&
-            typeof e.kind === "string");
+            typeof e.kind === "string")
+            .slice(-5000);
         paintHistory();
     }
     ChatViews.snapshot = snapshot;
     function updateStatus() {
         for (const l of lanes) {
             const rows = [];
+            if (l.ids.length === 1) {
+                const id = l.ids[0], current = statusData?.rooms?.[id] ??
+                    cfg?.targets.find((t) => t.id === id)?.room ??
+                    "";
+                const field = l.root.querySelector(".lane-room");
+                if (field) {
+                    field.textContent = current;
+                    field.title = current;
+                }
+            }
             for (const id of l.ids) {
                 const badge = l.badges.get(id);
                 pill(badge, statusFor(id));
@@ -761,9 +795,11 @@ var ChatViews;
                     rows.push(names[id] + " · " + I18n.t(msg));
             }
             l.details.textContent = rows.join(" / ");
-            l.connect.textContent = l.ids.some((id) => !canConnect(statusFor(id)))
+            const connectLabel = l.ids.some((id) => !canConnect(statusFor(id)))
                 ? I18n.t("断开聊天")
                 : I18n.t("连接聊天");
+            if (l.connect.textContent !== connectLabel)
+                l.connect.replaceChildren(icon("link"), node("span", "", connectLabel));
             l.connect.disabled = controlsBusy;
             l.pop.hidden = !OperatorControls.overlaySupported();
         }
@@ -796,9 +832,10 @@ var ChatViews;
                     a.pause();
             }
         }
-        l.pause.textContent = paused.has(l.key)
-            ? I18n.t("恢复滚动")
-            : I18n.t("暂停滚动");
+        const label = paused.has(l.key) ? I18n.t("恢复滚动") : I18n.t("暂停滚动");
+        l.pause.replaceChildren(icon(paused.has(l.key) ? "play" : "pause"), node("span", "tool-label", label));
+        l.pause.title = label;
+        l.pause.setAttribute("aria-label", label);
         l.pause.setAttribute("aria-pressed", String(paused.has(l.key)));
     }
     function renderLayout() {
@@ -810,6 +847,7 @@ var ChatViews;
         for (const ids of groups()) {
             const key = ids.join("-"), root = node("article", "lane cv-lane");
             root.id = key + "-lane";
+            root.classList.toggle("single-source", ids.length === 1);
             root.style.flexGrow = String(layout.widths[ids[0]]);
             const head = node("div", "lane-head"), title = node("h3", "", ids.map((p) => names[p]).join(" + ")), chips = node("div", "cv-chips");
             const badges = new Map();
@@ -819,7 +857,17 @@ var ChatViews;
                 badges.set(id, chip);
                 chips.append(chip);
             }
-            head.append(title, chips);
+            const name = node("div", "source-name");
+            if (ids.length === 1)
+                name.append(platformMark(ids[0]));
+            else
+                name.append(icon("layers"));
+            const labels = node("div", "lane-labels");
+            labels.append(title);
+            if (ids.length === 1)
+                labels.append(node("small", "lane-room"));
+            name.append(labels);
+            head.append(name, chips);
             const details = node("div", "detail");
             if (ids.length === 1)
                 details.id = key + "-chat-detail";
@@ -833,12 +881,17 @@ var ChatViews;
             const connect = commandButton(I18n.t("连接聊天"), () => run(ids, ids.some((id) => !canConnect(statusFor(id)))
                 ? "disconnect"
                 : "connect"), key + "-connect");
-            const pauseBtn = commandButton(I18n.t("暂停滚动"), () => pause(l));
-            pauseBtn.textContent = paused.has(key)
-                ? I18n.t("恢复滚动")
-                : I18n.t("暂停滚动");
+            connect.prepend(icon("link"));
+            const tool = (title, image, fn) => {
+                const label = I18n.t(title), b = commandButton("", fn);
+                b.title = label;
+                b.setAttribute("aria-label", label);
+                b.append(icon(image), node("span", "tool-label", label));
+                return b;
+            };
+            const pauseBtn = tool(paused.has(key) ? "恢复滚动" : "暂停滚动", paused.has(key) ? "play" : "pause", () => pause(l));
             pauseBtn.setAttribute("aria-pressed", String(paused.has(key)));
-            const pop = commandButton(I18n.t("悬浮窗"), () => OperatorControls.openOverlay([...ids]));
+            const pop = tool("悬浮窗", "layers", () => OperatorControls.openOverlay([...ids]));
             const l = {
                 key,
                 ids,
@@ -855,10 +908,16 @@ var ChatViews;
                 flyTimer: 0,
                 scrollScheduled: false,
             };
-            actions.append(connect, pauseBtn, commandButton(I18n.t("清空"), () => run(ids, "clear")), pop);
-            root.append(head, details, list, stage, actions);
+            actions.append(connect, pauseBtn, tool("清空", "trash", () => run(ids, "clear")), pop);
+            const stream = node("div", "cv-scroll"), empty = node("div", "cv-empty");
+            empty.append(icon("chat"), node("span", "", I18n.t("暂无消息")));
+            stream.append(list, empty, stage);
+            root.append(head, details, stream, actions);
             if (ids.includes("youtube") && ids.length > 1)
-                root.prepend(node("p", "cv-attribution", I18n.t("私有混合视图。BL 和 TW 来自其他平台，由本机直播台展示。")));
+                root.prepend(node("p", "cv-attribution", I18n.f("私有混合视图。{0} 的消息由本机直播台单独标注。", ids
+                    .filter((id) => id !== "youtube")
+                    .map((id) => names[id])
+                    .join(" / "))));
             host.append(root);
             lanes.push(l);
         }
@@ -867,7 +926,8 @@ var ChatViews;
         persist();
     }
     let preview, editor, editorError;
-    function styled() {
+    function styled(follow = false) {
+        followConsole = follow;
         applyStyle(host);
         applyStyle(preview);
         paintHistory();
@@ -1017,6 +1077,11 @@ var ChatViews;
         EmotePacks.settings(editor, paintHistory);
         const styles = fieldset(editor, I18n.t("样式与预览"));
         const presets = node("div", "cv-buttons");
+        presets.append(commandButton(I18n.t("跟随控制台"), () => {
+            style = { ...consoleStyle() };
+            styled(true);
+            buildEditor();
+        }));
         for (const [id, title] of [
             ["light", I18n.t("浅色阅读")],
             ["dark", I18n.t("暗黑半透")],
@@ -1212,6 +1277,15 @@ var ChatViews;
         reload = refresh;
         onError = error;
         loadPrefs();
+        document.addEventListener("console-theme-changed", () => {
+            if (!followConsole)
+                return;
+            style = { ...consoleStyle() };
+            applyStyle(host);
+            if (preview)
+                applyStyle(preview);
+            paintHistory();
+        });
         void EmotePacks.init(paintHistory).catch(onError);
         if ("speechSynthesis" in window)
             speechSynthesis.getVoices();
@@ -1222,6 +1296,7 @@ var ChatViews;
             ...platforms.map((p) => [p, names[p]]),
         ], "all", (v) => {
             quickSource = v;
+            ExtraRooms.filter(quickSource === "all" ? "" : quickSource);
             if (quickSource !== "all" && !layout.visible.includes(quickSource))
                 layout.visible.push(quickSource);
             renderLayout();
@@ -1256,6 +1331,7 @@ var ChatViews;
         find.setAttribute("aria-label", find.placeholder);
         find.addEventListener("input", () => {
             search = find.value.trim().toLocaleLowerCase();
+            ExtraRooms.search(find.value);
             paintHistory();
         });
         settings = node("dialog", "cv-settings");
@@ -1291,7 +1367,10 @@ var ChatViews;
         permission = commandButton(I18n.t("确认 YouTube 私有合组许可"), privateViewPermission);
         permission.id = "cv-private-license";
         mixSource();
-        tools.append(filter, grouping, permission, find, edit, batch);
+        const searchField = node("label", "chat-search");
+        searchField.append(icon("search"), find);
+        edit.prepend(icon("sliders"));
+        tools.append(filter, grouping, permission, searchField, edit, batch);
         renderLayout();
         // Bound transient nodes in a quiet room as well as during active traffic.
         window.setInterval(() => {

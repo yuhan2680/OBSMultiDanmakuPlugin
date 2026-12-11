@@ -23,11 +23,10 @@ var (
 	login      = regexp.MustCompile(`^[a-zA-Z0-9_]{1,25}$`)
 	shortID    = regexp.MustCompile(`^/[a-zA-Z0-9]{2,32}/?$`)
 	linkInText = regexp.MustCompile(`(?i)https?://[^\s<>"']+`)
-	errLink    = errors.New("请粘贴 YouTube 当前直播视频、哔哩哔哩直播间或 Twitch 频道链接")
+	errLink    = errors.New("无法识别这个直播间，请检查平台和观看链接")
 )
 
-// URL tracking parameters are discarded. Room identifiers retain their case
-// only on YouTube, where case changes select a different video.
+// URL tracking parameters are discarded. Preserve case-sensitive room IDs.
 func parse(raw string) (*url.URL, error) {
 	raw = strings.TrimSpace(raw)
 	if len(raw) > 8192 || strings.ContainsAny(raw, "\x00\r") {
@@ -63,8 +62,15 @@ func direct(u *url.URL) (Room, error) {
 				id = parts[1]
 			}
 		}
+		if u.Host != "youtu.be" && id == "" {
+			channel := strings.TrimSuffix(path, "/live")
+			if YouTubeChannel(channel) {
+				canonical := &url.URL{Scheme: "https", Host: "www.youtube.com", Path: "/" + channel + "/live"}
+				return Room{"youtube", channel, canonical.String()}, nil
+			}
+		}
 		if !videoID.MatchString(id) {
-			return Room{}, errors.New("请复制 YouTube 当前直播的视频链接（watch、live 或 youtu.be），而非频道主页")
+			return Room{}, errors.New("请复制 YouTube 直播视频或频道链接")
 		}
 		return Room{"youtube", id, "https://www.youtube.com/watch?v=" + id}, nil
 	case "twitch.tv", "www.twitch.tv", "m.twitch.tv":
@@ -99,8 +105,20 @@ func direct(u *url.URL) (Room, error) {
 		room := strconv.FormatInt(id, 10)
 		return Room{"bilibili", room, "https://live.bilibili.com/" + room}, nil
 	default:
-		return Room{}, errLink
+		return extraURL(u, path, parts)
 	}
+}
+
+// YouTubeID normalizes a settings field using the same URL rules as paste.
+// Never expand a short URL while validating a configuration file.
+func YouTubeID(raw string) string {
+	u, err := parse(raw)
+	if err == nil {
+		if r, err := direct(u); err == nil && r.Platform == "youtube" {
+			return r.Room
+		}
+	}
+	return raw
 }
 
 func Resolve(ctx context.Context, raw string) (Room, error) {

@@ -46,6 +46,7 @@ var I18n;
     function applyTheme() {
         document.documentElement.dataset.theme =
             theme === "system" ? (prefersDark.matches ? "dark" : "light") : theme;
+        document.dispatchEvent(new Event("console-theme-changed"));
     }
     function picker(label, id, options, selected) {
         const wrapper = document.createElement("label");
@@ -65,7 +66,9 @@ var I18n;
     // The script runs before app.js builds any dynamic content into the shell.
     document.documentElement.lang = language;
     document.title = t(document.title);
-    for (const root of document.querySelectorAll(".mast, main, #settings")) {
+    for (const root of document.querySelectorAll(".mast, main, #settings, #preferences, #nav-drawer, .skip-link")) {
+        if (root.hasAttribute("aria-label"))
+            root.setAttribute("aria-label", t(root.getAttribute("aria-label")));
         const tree = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
         for (let n = tree.nextNode(); n; n = tree.nextNode()) {
             const original = n.textContent?.trim();
@@ -75,6 +78,8 @@ var I18n;
         for (const item of root.querySelectorAll("[aria-label]")) {
             item.setAttribute("aria-label", t(item.getAttribute("aria-label")));
         }
+        for (const item of root.querySelectorAll("[title]"))
+            item.title = t(item.title);
     }
     const appearance = picker("控制台外观", "console-theme", [
         ["system", t("跟随系统")],

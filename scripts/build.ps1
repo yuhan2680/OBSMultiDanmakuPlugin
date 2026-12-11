@@ -1,5 +1,5 @@
-# Preferred build entry: `hoshi build` via .hoshi-build.yaml (https://github.com/Hoshivel/hoshi-build).
-# This script is kept as a standalone Windows fallback when hoshi-build is not installed.
+# Release builds: go run ./scripts/releasebuild from a Git checkout.
+# This script also works from an extracted source archive.
 # Requires a compatible Go toolchain from go.mod. Compiled web assets are in git.
 $ErrorActionPreference = 'Stop'
 $original = @{}

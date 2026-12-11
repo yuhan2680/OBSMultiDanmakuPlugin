@@ -1,0 +1,52 @@
+package rooms
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestCatalogRoundTrip(t *testing.T) {
+	seen := map[string]bool{}
+	for _, s := range Sites {
+		if seen[s.ID] {
+			t.Fatal(s.ID)
+		}
+		seen[s.ID] = true
+		canonical, err := Extra(s.ID, s.Example)
+		if err != nil {
+			t.Fatal(s.Name, err)
+		}
+		r, err := Resolve(t.Context(), canonical.URL)
+		if err != nil || r != canonical {
+			t.Fatal(s.ID, r, err)
+		}
+	}
+	cases := map[string][2]string{
+		"https://www.youtube.com/@Example/live?ref=1":                       {"youtube", "@Example"},
+		"https://www.youtube.com/@日本語":                                      {"youtube", "@日本語"},
+		"https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv":          {"youtube", "channel/UCabcdefghijklmnopqrstuv"},
+		"https://nico.ms/lv1234":                                            {"niconico", "lv1234"},
+		"https://sp.live.nicovideo.jp/watch/lv1234?x=1":                     {"niconico", "lv1234"},
+		"https://www.showroom-live.com/room/profile?room_id=123":            {"showroom", "id_123"},
+		"https://www.showroom-live.com/r/Room_1":                            {"showroom", "Room_1"},
+		"https://kick.com/popout/FiXture/chat":                              {"kick", "fixture"},
+		"https://m.douyu.com/123":                                           {"douyu", "123"},
+		"https://www.douyu.com/topic?rid=123":                               {"douyu", "123"},
+		"https://www.showlive.tw/2024/viewfile.php?id=456&webhost=showlive": {"showlive", "456"},
+	}
+	for input, want := range cases {
+		r, err := Resolve(t.Context(), input)
+		if err != nil || r.Platform != want[0] || r.Room != want[1] || strings.Contains(r.URL, "ref=") {
+			t.Fatal(input, r, err)
+		}
+		back, err := Resolve(t.Context(), r.URL)
+		if err != nil || r != back {
+			t.Fatal(r, back, err)
+		}
+	}
+	for _, bad := range []string{"youtube.com/c/..", "www.showroom-live.com/r/../../", "kick.com/clips", "kick.com/abc/videos", "kick.com.evil.test/name", "nico.ms/sm123", "live.acfun.cn/live/0", "douyu.com/abc", "showlive.tw/2024/viewfile.php?id=foo", "showlive.tw/2024/viewfile.php?id=2&webhost=other", "www.tiktok.com/@user/private", "live.douyin.com/room", "www.huya.com/abc%2Fdef"} {
+		if _, err := Resolve(t.Context(), bad); err == nil {
+			t.Fatal("accepted", bad)
+		}
+	}
+}

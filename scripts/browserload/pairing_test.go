@@ -38,7 +38,7 @@ func TestLocalQRAndNativeYouTubeLink(t *testing.T) {
         room.value=input;room.dispatchEvent(new Event("input"));assert(link.hidden&&!link.hasAttribute("href"),"invalid room link visible")
       }
       document.getElementById("close-settings").click();
-      Array.from(document.querySelectorAll(".input-actions button")).find(b=>b.textContent==="直播工具").click();
+      document.querySelector('[data-tool="obs"]').click();
       await wait(()=>document.querySelector("dialog[open] input[type=file]"));
       const dialog=document.querySelector("dialog[open]"),picker=dialog.querySelector("input[type=file]");
       const transfer=new DataTransfer(),bytes=Uint8Array.from(atob("IMAGE"),c=>c.charCodeAt(0));

@@ -9,7 +9,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"net/url"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 	"github.com/zalando/go-keyring"
 )
 
@@ -53,11 +54,12 @@ type CustomTarget struct {
 	Enabled bool   `json:"enabled"`
 }
 type Settings struct {
-	Version    int            `json:"version"`
-	Port       int            `json:"port"`
-	Targets    []Target       `json:"targets"`
-	Automation Automation     `json:"automation,omitzero"`
-	Custom     []CustomTarget `json:"custom,omitempty"`
+	Extra      map[string]string `json:"extraRooms,omitempty"`
+	Version    int               `json:"version"`
+	Port       int               `json:"port"`
+	Targets    []Target          `json:"targets"`
+	Automation Automation        `json:"automation,omitzero"`
+	Custom     []CustomTarget    `json:"custom,omitempty"`
 }
 
 // Zero values preserve manual startup for existing installations.
@@ -88,28 +90,14 @@ var customID = regexp.MustCompile(`^rtmp-[A-Za-z0-9_-]{12}$`)
 
 func IsCustomID(id string) bool { return customID.MatchString(id) }
 
-func normalizeRoom(t *Target) {
-	if t.ID != "youtube" || !strings.HasPrefix(t.Room, "https://") {
-		return
-	}
-	u, err := url.Parse(t.Room)
-	if err != nil || u.User != nil {
-		return
-	}
-	switch u.Host {
-	case "www.youtube.com", "youtube.com", "m.youtube.com":
-		if u.Path == "/watch" {
-			t.Room = u.Query().Get("v")
-		} else if strings.HasPrefix(u.Path, "/live/") {
-			t.Room = strings.TrimPrefix(u.Path, "/live/")
-		}
-	case "youtu.be":
-		t.Room = strings.TrimPrefix(u.Path, "/")
-	}
-}
 func (s Settings) Validate() error {
 	if s.Version != 1 || s.Port < 1 || s.Port > 65535 || s.Port == UIPort || len(s.Targets) != len(IDs) {
 		return errors.New("设置版本、监听端口或目标数量无效")
+	}
+	for id, room := range s.Extra {
+		if _, err := rooms.Extra(id, room); err != nil {
+			return errors.New("扩展直播间的平台或房间标识无效")
+		}
 	}
 	seen := map[string]bool{}
 	if len(s.Custom) > 8 {
@@ -127,17 +115,19 @@ func (s Settings) Validate() error {
 			return errors.New("平台标识重复或无效")
 		}
 		seen[t.ID] = true
-		if t.Mode != "" && t.Mode != "official" && !((t.ID == "twitch" && t.Mode == "irc") || (t.ID == "bilibili" && t.Mode == "web")) {
+		if t.Mode != "" && t.Mode != "official" && !((t.ID == "twitch" && t.Mode == "irc") || ((t.ID == "bilibili" || t.ID == "youtube") && t.Mode == "web")) {
 			return errors.New("该平台不支持所选聊天协议")
 		}
-		normalizeRoom(t)
+		if t.ID == "youtube" {
+			t.Room = rooms.YouTubeID(t.Room)
+		}
 		if t.AutoLive && t.ID == "bilibili" && t.Mode == "web" && strings.TrimSpace(t.Room) == "" {
 			return errors.New("自动等待哔哩哔哩开播需要直播间号")
 		}
 		if t.AutoLive && t.ID == "twitch" && t.Mode == "irc" && t.ClientID == "" {
 			return errors.New("自动检测 Twitch 开播需要主播 OAuth 授权，访客 IRC 可手动连接")
 		}
-		if strings.TrimSpace(t.Label) == "" || len(t.Label) > 100 || !simpleID.MatchString(t.ClientID) || !digits.MatchString(t.AppID) || len(t.AppID) > 19 || !roomID.MatchString(t.Room) || (t.ID == "bilibili" && !digits.MatchString(t.Room)) {
+		if strings.TrimSpace(t.Label) == "" || len(t.Label) > 100 || !simpleID.MatchString(t.ClientID) || !digits.MatchString(t.AppID) || len(t.AppID) > 19 || (!roomID.MatchString(t.Room) && !(t.ID == "youtube" && t.Mode == "web" && rooms.YouTubeChannel(t.Room))) || (t.ID == "bilibili" && !digits.MatchString(t.Room)) {
 			return errors.New("请检查平台名称、房间标识和应用 ID")
 		}
 	}
@@ -154,7 +144,7 @@ func SecretNames(id string) []string {
 	case "twitch":
 		return append(names, "token")
 	case "bilibili":
-		return append(names, "accessKey", "accessSecret", "identityCode", "webEndpoint", "webToken")
+		return append(names, "accessKey", "accessSecret", "identityCode", "webEndpoint", "webToken", "sessdata", "buvid3")
 	}
 	return nil
 }
@@ -318,6 +308,7 @@ func (s *Store) Settings() Settings {
 	v := s.data.Settings
 	v.Targets = slices.Clone(v.Targets)
 	v.Custom = slices.Clone(v.Custom)
+	v.Extra = maps.Clone(v.Extra)
 	return v
 }
 func (s *Store) Get(k string) (string, error) {

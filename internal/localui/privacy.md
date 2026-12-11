@@ -8,11 +8,15 @@ OBS 多平台直播台由主播在自己的设备上运行。设置、凭据引�
 
 停止使用某个平台时，可断开连接、撤销 OAuth，并在平台设置中清除该方案的本机凭据。可在 Google 或 Twitch 账户中检查和撤销第三方访问。使用 YouTube 的功能须遵守其服务条款和隐私政策。
 
+可选的哔哩哔哩 Web 登录凭据与推流凭据采用相同的存储方式。AcFun 的访客连接使用独立子进程。扩展房间标识随直播方案保存和导出。可选浏览器扩展只在手动开启后转发选定公开区域的新增作者和评论文字，不读取 Cookie。请勿选择私聊、付费区或个人资料。关闭接收或切换方案会使该接收会话失效。
+
 ## 繁體中文
 
 本程式直接將 OBS 音視訊傳送至主播指定的端點，並在本機讀取和顯示選定房間的訊息、使用者名稱及平台事件。憑證預設存放於系統憑證庫，也可只在本次執行的記憶體中保留。OBS 配對密碼只用於當前連線。自動等待開播會查詢選定平台，讀取串流金鑰與傳送訊息均需另外啟用。
 
 最近 5,000 個聊天事件保存在記憶體中，YouTube 事件約 29 天後清除。結束程式、清空本機記錄，或在平台設定中撤銷授權、清除憑證，即可管理本機資料。自行下載的聊天檔案由主播保存與刪除。匿名化診斷僅含環境、狀態與計數。手動同步表情包會聯絡選定服務，啟用版本提醒則會檢查 GitHub Releases。
+
+嗶哩嗶哩 Web 登入資料與推流金鑰採用相同的儲存方式。AcFun 訪客連線由獨立子程序執行。擴充平台的房間識別碼隨方案儲存和匯出。選用的瀏覽器擴充功能只在手動開啟後轉送所選公開區域的新增作者與留言文字，不讀取 Cookie。請勿選取私聊、付費區域或個人資料。停止接收或切換方案會結束該次接收。
 
 ## English
 
@@ -26,3 +30,5 @@ Disconnect a source, revoke its OAuth access, and clear its stored credentials i
 - Twitch 账号连接 / Twitch connections: https://www.twitch.tv/settings/connections
 - YouTube 服务条款 / YouTube Terms of Service: https://www.youtube.com/t/terms
 - Google 隐私政策 / Google Privacy Policy: https://policies.google.com/privacy
+
+Optional Bilibili web credentials use the same storage as stream keys. AcFun guest access runs in a separate process. Additional room IDs are saved and exported with your profile. The optional browser extension relays new author names and text from the public comment area you select after you start it. It does not read cookies. Keep private, paid and personal data out of the selection. Stopping reception or switching profiles ends the receiving session.

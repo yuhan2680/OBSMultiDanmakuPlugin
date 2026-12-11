@@ -29,11 +29,13 @@ type State struct {
 	Detail string `json:"detail,omitempty"`
 }
 type job struct {
-	cancelIngest context.CancelFunc // only the setup phase; guarded by op
-	chat         bool               // an active chat, or one to restore after ingest-only setup; guarded by mu
-	cancel       context.CancelFunc
-	done         chan struct{}
-	callback     *oauth.CallbackReceiver
+	browserSession string
+	browserPulse   chan struct{}
+	cancelIngest   context.CancelFunc // only the setup phase; guarded by op
+	chat           bool               // an active chat, or one to restore after ingest-only setup; guarded by mu
+	cancel         context.CancelFunc
+	done           chan struct{}
+	callback       *oauth.CallbackReceiver
 }
 type App struct {
 	op              commandLock // setup commits acquire it with a cancellable context
@@ -112,7 +114,7 @@ func (a *App) status(profileID string) map[string]any {
 	studio := a.studioStatus
 	a.mu.Unlock()
 	mix, until := a.Events.MixStatus()
-	return map[string]any{"emoteSession": a.EmoteCache().Session, "youtubeMixCandidate": a.Events.MixCandidate(), "youtubeMixSession": mix, "youtubeMixUntil": until, "profileID": profileID, "rooms": rooms, "armed": m.Input != "IDLE", "obsURL": fmt.Sprintf("rtmp://127.0.0.1:%d/live", settings.Port),
+	return map[string]any{"emoteSession": a.EmoteCache().Session, "youtubeMixCandidate": a.Events.MixCandidate(), "youtubeMixSession": mix, "youtubeMixUntil": until, "profileID": profileID, "extraRooms": settings.Extra, "rooms": rooms, "armed": m.Input != "IDLE", "obsURL": fmt.Sprintf("rtmp://127.0.0.1:%d/live", settings.Port),
 		"input": map[string]any{"state": m.Input, "error": m.Error, "bitrate": m.InputBitrate, "codec": m.Codec, "uptime": m.Uptime}, "outputs": m.Targets, "chats": states, "setups": setups, "studio": studio}
 }
 
@@ -218,7 +220,7 @@ func (a *App) Configure(f Form) error {
 	if f.Port != old.Port && a.engine.Status().Input != "IDLE" {
 		return errors.New("请先停止转推，再更改本机端口")
 	}
-	next := config.Settings{Version: f.Version, Port: f.Port, Automation: old.Automation, Custom: old.Custom}
+	next := config.Settings{Version: f.Version, Port: f.Port, Automation: old.Automation, Custom: old.Custom, Extra: old.Extra}
 	if f.Automation != nil {
 		next.Automation = *f.Automation
 	}
@@ -233,6 +235,10 @@ func (a *App) Configure(f Form) error {
 		chatChanged[t.ID] = t.Room != prev.Room || t.AppID != prev.AppID || t.Approved != prev.Approved || t.DirectReadApproved != prev.DirectReadApproved || t.ClientID != prev.ClientID || t.RESTFallback != prev.RESTFallback || t.Mode != prev.Mode || t.SendEnabled != prev.SendEnabled || t.PublicAPIKey != prev.PublicAPIKey || t.AutoLive != prev.AutoLive
 		if (prev.ClientID != t.ClientID || prev.SendEnabled != t.SendEnabled || t.ID == "twitch" && (t.Mode == "irc") != (prev.Mode == "irc")) && t.ID != "bilibili" {
 			edits[t.ID+"/token"] = ""
+		}
+		if t.ID == "bilibili" && t.Room != prev.Room {
+			edits["bilibili/webEndpoint"] = ""
+			edits["bilibili/webToken"] = ""
 		}
 		mediaChanged[t.ID] = t.Enabled != prev.Enabled
 		for name, v := range t.Secrets {
@@ -633,7 +639,7 @@ func (a *App) runChat(ctx context.Context, t config.Target, c chat.Config, adapt
 		}
 		report("RETRY_WAIT", safeDetail(err, "聊天连接中断，稍后自动重连"))
 		delay := backoff + time.Duration(rand.Int64N(int64(backoff/4)))
-		if t.AutoLive && errors.Is(err, chat.ErrWaiting) {
+		if errors.Is(err, chat.ErrWaiting) {
 			delay = 30 * time.Second
 		}
 		select {
@@ -665,6 +671,7 @@ func (a *App) Close() {
 	a.inputWatch.Wait()
 	a.op.Lock()
 	a.disconnectStudio()
+	a.stopExtra()
 	a.Overlay.Close()
 	a.engine.Stop()
 	for _, id := range config.IDs {

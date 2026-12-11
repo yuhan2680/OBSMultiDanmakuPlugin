@@ -1,0 +1,28 @@
+syntax = "proto3";
+package bilibili.web.events;
+option go_package = "github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/bilibili/webpb";
+
+// The Web stream exposes these fields in base64 protobuf messages. Only the
+// fields consumed by the private console are declared here.
+message Interaction {
+  int64 uid = 1;
+  string name = 2;
+  int32 type = 5;
+  int64 timestamp = 7;
+}
+
+message Gift {
+  string name = 2;
+  int64 count = 3;
+  int64 total = 7;
+  string coin = 8;
+  string transaction = 9;
+  int64 timestamp = 10;
+}
+
+message GiftBatch {
+  int64 uid = 1;
+  string name = 2;
+  int32 guard_level = 5;
+  repeated Gift gifts = 10;
+}

@@ -17,6 +17,7 @@ import (
 )
 
 const roomAPI = "https://api.live.bilibili.com"
+const accountURL = "https://api.bilibili.com/x/web-interface/nav"
 
 var webPermission = fmt.Errorf("房间 Web 接入与开播查询需要哔哩哔哩对本客户端的书面许可，请在设置中确认：%w", chat.ErrAction)
 
@@ -26,12 +27,65 @@ func publicClient() *http.Client {
 
 // Only contact the configured Bilibili service. All room data is untrusted;
 // neither credentials nor raw endpoint or response text belong in UI errors.
-func roomGET(ctx context.Context, client *http.Client, address string, out any) error {
+type webCookies struct{ session, device string }
+
+type webAccess struct {
+	endpoint, token string
+	cookies         webCookies
+}
+
+func readWebAccess(c chat.Config) (webAccess, error) {
+	var a webAccess
+	for _, field := range []struct {
+		name string
+		dest *string
+	}{
+		{"webEndpoint", &a.endpoint}, {"webToken", &a.token}, {"sessdata", &a.cookies.session}, {"buvid3", &a.cookies.device},
+	} {
+		if c.OptionalSecret != nil {
+			value, err := c.OptionalSecret(field.name)
+			if err != nil {
+				return webAccess{}, fmt.Errorf("无法读取已配置的哔哩哔哩凭据 %s，请解锁凭据库、重新填写或清除旧凭据：%w", field.name, chat.ErrAction)
+			}
+			*field.dest = value
+		} else if c.Secret != nil {
+			*field.dest = c.Secret(field.name)
+		}
+	}
+	for _, value := range []string{a.cookies.session, a.cookies.device} {
+		if value == "" {
+			continue
+		}
+		// RFC 6265 cookie-octet values only; never accept a whole Cookie header.
+		if len(value) > 4096 || strings.ContainsAny(value, ",;\"\\") || (&http.Cookie{Name: "v", Value: value}).Valid() != nil || strings.Contains(value, " ") {
+			return webAccess{}, fmt.Errorf("请分别填写主播本人有效的单个 Cookie 值：%w", chat.ErrAction)
+		}
+	}
+	if (a.endpoint != "" || a.token != "") && (!webSocketAllowed(a.endpoint) || a.token == "") {
+		return webAccess{}, fmt.Errorf("请配对填写获准的哔哩哔哩房间节点与短期令牌：%w", chat.ErrAction)
+	}
+	return a, nil
+}
+
+func roomGET(ctx context.Context, client *http.Client, address string, cookies webCookies, out any) error {
 	deadline, done := context.WithTimeout(ctx, 8*time.Second)
 	defer done()
 	req, err := http.NewRequestWithContext(deadline, http.MethodGet, address, nil)
 	if err != nil {
 		return errFrame
+	}
+	if cookies != (webCookies{}) {
+		account := req.URL.Scheme == "https" && req.URL.Host == "api.bilibili.com" && req.URL.Path == "/x/web-interface/nav"
+		discovery := req.URL.Scheme == "https" && req.URL.Host == "api.live.bilibili.com" && req.URL.Path == "/xlive/web-room/v1/index/getDanmuInfo"
+		if !account && !discovery {
+			return fmt.Errorf("当前地址不能接收直播间 Cookie：%w", chat.ErrAction)
+		}
+		if cookies.session != "" {
+			req.AddCookie(&http.Cookie{Name: "SESSDATA", Value: cookies.session})
+		}
+		if cookies.device != "" {
+			req.AddCookie(&http.Cookie{Name: "buvid3", Value: cookies.device})
+		}
 	}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -52,7 +106,10 @@ func roomGET(ctx context.Context, client *http.Client, address string, out any) 
 	if err != nil || len(raw) > maxWire || json.Unmarshal(raw, &reply) != nil || reply.Code == nil {
 		return errFrame
 	}
-	if *reply.Code != 0 {
+	// The nav service returns account status -101 for a guest, including
+	// its guest navigation metadata. Never downgrade a configured login.
+	guestNav := address == accountURL && cookies.session == "" && *reply.Code == -101
+	if *reply.Code != 0 && !guestNav {
 		return fmt.Errorf("公开接口拒绝了房间请求（%d），请核对房间号与平台许可：%w", *reply.Code, chat.ErrAction)
 	}
 	if json.Unmarshal(reply.Data, out) != nil {
@@ -63,6 +120,7 @@ func roomGET(ctx context.Context, client *http.Client, address string, out any) 
 
 type roomState struct {
 	ID        int64 `json:"room_id"`
+	Owner     int64 `json:"uid"`
 	Live      int   `json:"live_status"`
 	Locked    bool  `json:"is_locked"`
 	Hidden    bool  `json:"is_hidden"`
@@ -75,7 +133,7 @@ func readRoom(ctx context.Context, client *http.Client, base, room string) (room
 		return roomState{}, fmt.Errorf("请填写自己的哔哩哔哩直播间数字房间号：%w", chat.ErrAction)
 	}
 	var r roomState
-	err = roomGET(ctx, client, base+"/room/v1/Room/room_init?id="+strconv.FormatInt(id, 10), &r)
+	err = roomGET(ctx, client, base+"/room/v1/Room/room_init?id="+strconv.FormatInt(id, 10), webCookies{}, &r)
 	if err == nil && (r.ID <= 0 || r.Locked || r.Hidden || r.Encrypted) {
 		err = fmt.Errorf("无法读取该公开直播间，请检查房间访问权限：%w", chat.ErrAction)
 	}
@@ -87,6 +145,9 @@ func readRoom(ctx context.Context, client *http.Client, base, room string) (room
 func IsLive(ctx context.Context, c chat.Config) (bool, error) {
 	if !c.DirectReadApproved {
 		return false, webPermission
+	}
+	if _, err := readWebAccess(c); err != nil {
+		return false, err
 	}
 	r, err := readRoom(ctx, publicClient(), roomAPI, c.Room)
 	return r.Live == 1, err
@@ -115,14 +176,19 @@ func publicSession(ctx context.Context, c chat.Config, client *http.Client, base
 	if err != nil || id <= 0 {
 		return fmt.Errorf("请填写自有主播房间号：%w", chat.ErrAction)
 	}
-	endpoint, token := c.Secret("webEndpoint"), c.Secret("webToken")
+	access, err := readWebAccess(c)
+	if err != nil {
+		return err
+	}
+	cookies, token := access.cookies, access.token
 	var links []string
-	if endpoint != "" || token != "" {
-		if !webSocketAllowed(endpoint) || token == "" {
-			return fmt.Errorf("请配对填写获准的哔哩哔哩房间节点与短期令牌：%w", chat.ErrAction)
-		}
-		links = []string{endpoint}
-	} else {
+	manual := access.endpoint != ""
+	if manual {
+		links = []string{access.endpoint}
+	}
+	var uid int64
+	var account navigation
+	if !manual || cookies != (webCookies{}) {
 		room, err := readRoom(ctx, client, base, c.Room)
 		if err != nil {
 			return err
@@ -131,6 +197,22 @@ func publicSession(ctx context.Context, c chat.Config, client *http.Client, base
 		if room.Live != 1 {
 			return fmt.Errorf("公开直播间尚未开播：%w", chat.ErrWaiting)
 		}
+		if !manual || cookies.session != "" {
+			if err := roomGET(ctx, client, accountURL, cookies, &account); err != nil {
+				return err
+			}
+		}
+		if cookies.session != "" {
+			if !account.LoggedIn || account.ID <= 0 {
+				return fmt.Errorf("主播网页会话已失效，请重新提供本人的登录凭据：%w", chat.ErrAction)
+			}
+			if room.Owner != account.ID {
+				return fmt.Errorf("登录账号与配置的主播房间不匹配：%w", chat.ErrAction)
+			}
+			uid = account.ID
+		}
+	}
+	if !manual {
 		var reply struct {
 			Token string
 			Hosts []struct {
@@ -138,7 +220,11 @@ func publicSession(ctx context.Context, c chat.Config, client *http.Client, base
 				Port int `json:"wss_port"`
 			} `json:"host_list"`
 		}
-		err = roomGET(ctx, client, base+"/xlive/web-room/v1/index/getDanmuInfo?id="+strconv.FormatInt(id, 10)+"&type=0", &reply)
+		query, err := account.discovery(id, time.Now())
+		if err != nil {
+			return err
+		}
+		err = roomGET(ctx, client, base+query, cookies, &reply)
 		if err != nil {
 			return err
 		}
@@ -163,13 +249,14 @@ func publicSession(ctx context.Context, c chat.Config, client *http.Client, base
 		return fmt.Errorf("弹幕连接令牌过长：%w", chat.ErrAction)
 	}
 	auth, _ := json.Marshal(struct {
-		UID      int    `json:"uid"`
+		UID      int64  `json:"uid"`
 		RoomID   int64  `json:"roomid"`
 		Proto    int    `json:"protover"`
 		Platform string `json:"platform"`
 		Type     int    `json:"type"`
 		Key      string `json:"key"`
-	}{0, id, 3, "web", 2, token})
+		Buvid    string `json:"buvid,omitempty"`
+	}{uid, id, 3, "web", 2, token, cookies.device})
 	s := session{api: api{client: client}, wsBeat: 30 * time.Second, deadAfter: 75 * time.Second}
 	return s.receive(ctx, links, auth, func(raw []byte) error { return webEvent(raw, strconv.FormatInt(id, 10), emit) }, state)
 }
@@ -181,7 +268,7 @@ func webEvent(raw []byte, room string, emit func(chat.Event)) error {
 	}
 	cmd, _, _ := strings.Cut(envelope.Cmd, ":")
 	switch cmd {
-	case "DANMU_MSG", "SEND_GIFT", "SUPER_CHAT_MESSAGE", "SUPER_CHAT_MESSAGE_DELETE", "GUARD_BUY", "LIVE", "PREPARING":
+	case "DANMU_MSG", "SEND_GIFT", "SEND_GIFT_V2", "SUPER_CHAT_MESSAGE", "SUPER_CHAT_MESSAGE_DELETE", "GUARD_BUY", "LIKE_INFO_V3_CLICK", "INTERACT_WORD", "INTERACT_WORD_V2", "LIVE", "PREPARING":
 	default:
 		return nil
 	}
@@ -203,18 +290,29 @@ func webEvent(raw []byte, room string, emit func(chat.Event)) error {
 			Guard     int    `json:"guard_level"`
 			UserName  string `json:"username"`
 			Price     int64
-			Time      int64 `json:"start_time"`
-			Timestamp int64 `json:"timestamp"`
+			Time      int64           `json:"start_time"`
+			Timestamp int64           `json:"timestamp"`
+			PB        string          `json:"pb"`
+			Type      int32           `json:"msg_type"`
+			LikeText  string          `json:"like_text"`
+			Likes     int64           `json:"like_count"`
+			TID       json.RawMessage `json:"tid"`
+			Medal     struct {
+				Name  string `json:"medal_name"`
+				Level int    `json:"medal_level"`
+			} `json:"medal_info"`
+			Room json.Number `json:"room_id"`
 		}
 	}
 	if json.Unmarshal(raw, &m) != nil {
 		return errFrame
 	}
 	d := m.Data
-	if (m.RoomID != "" && m.RoomID.String() != room) || (d.RoomID != "" && d.RoomID.String() != room) {
+	if (m.RoomID != "" && m.RoomID.String() != room) || (d.RoomID != "" && d.RoomID.String() != room) || (d.Room != "" && d.Room.String() != room) {
 		return nil
 	}
 	e := chat.Event{Platform: "bilibili", RoomID: room, AuthorName: d.Uname, AuthorID: d.UID.String(), ReceivedAt: time.Now().UTC()}
+	e.Badges = medal(d.Medal.Name, d.Medal.Level)
 	e.PublishedAt = webStamp(d.Time)
 	if e.PublishedAt.IsZero() {
 		e.PublishedAt = webStamp(d.Timestamp)
@@ -233,20 +331,58 @@ func webEvent(raw []byte, room string, emit func(chat.Event)) error {
 		if json.Unmarshal(who[0], &uid) == nil {
 			e.AuthorID = uid.String()
 		}
+		var admin int
+		if len(who) > 2 && json.Unmarshal(who[2], &admin) == nil && admin == 1 {
+			e.Badges = "房管"
+		}
+		if len(m.Info) > 3 {
+			var fields []json.RawMessage
+			var name string
+			var level int
+			if json.Unmarshal(m.Info[3], &fields) == nil && len(fields) >= 2 && json.Unmarshal(fields[0], &level) == nil && json.Unmarshal(fields[1], &name) == nil {
+				e.Badges = joinBadges(e.Badges, medal(name, level))
+			}
+		}
 		var meta []json.RawMessage
 		var stamp int64
 		if json.Unmarshal(m.Info[0], &meta) == nil && len(meta) > 4 && json.Unmarshal(meta[4], &stamp) == nil {
 			e.PublishedAt = webStamp(stamp)
 		}
+		if len(meta) > 13 {
+			var info struct {
+				Unique string `json:"emoticon_unique"`
+			}
+			data := meta[13]
+			var text string
+			if len(data) > 0 && data[0] == '"' && json.Unmarshal(data, &text) == nil {
+				data = []byte(text)
+			}
+			if json.Unmarshal(data, &info) == nil {
+				e.Emotes = info.Unique
+			}
+		}
 		e.Kind = "text"
 	case "SEND_GIFT":
-		if d.Num <= 0 || d.Gift == "" {
-			return nil
+		var transaction string
+		if json.Unmarshal(d.TID, &transaction) != nil {
+			var number json.Number
+			if json.Unmarshal(d.TID, &number) == nil {
+				transaction = number.String()
+			}
 		}
-		e.Kind = "gift"
-		e.Text = d.Gift + " ×" + strconv.FormatInt(d.Num, 10)
-		if (d.CoinType == "gold" || d.CoinType == "silver") && d.Total > 0 {
-			e.SourceUnits = strconv.FormatInt(d.Total, 10) + " " + d.CoinType
+		publishGift(e, d.Gift, d.Num, d.Total, d.CoinType, transaction, emit)
+		return nil
+	case "SEND_GIFT_V2", "INTERACT_WORD_V2":
+		return webProtoEvent(cmd, d.PB, e, emit)
+	case "INTERACT_WORD":
+		e.Kind, e.Text = interaction(d.Type)
+	case "LIKE_INFO_V3_CLICK":
+		e.Kind, e.Text = "like", d.LikeText
+		if e.Text == "" {
+			e.Text = "点赞"
+		}
+		if d.Likes > 0 {
+			e.SourceUnits = strconv.FormatInt(d.Likes, 10) + " 次"
 		}
 	case "SUPER_CHAT_MESSAGE":
 		e.Kind = "super_chat"

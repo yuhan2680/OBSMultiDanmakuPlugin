@@ -59,7 +59,7 @@ func (s session) run(ctx context.Context, room string, emit func(chat.Event), st
 		return errors.New("哔哩哔哩未返回完整的房间连接信息")
 	}
 	if room != "" && room != actualRoom {
-		return fmt.Errorf("%w：主播身份码与配置的房间号不匹配", chat.ErrAction)
+		return fmt.Errorf("%w：主播身份码返回的真实房间号与设置不一致。请填写实际长房间号，或留空以使用身份码授权的房间", chat.ErrAction)
 	}
 	active, cancel := context.WithCancelCause(ctx)
 	var workers sync.WaitGroup
@@ -209,13 +209,16 @@ func (s session) dial(ctx context.Context, links []string) (*websocket.Conn, err
 			continue
 		}
 		deadline, cancel := context.WithTimeout(ctx, 6*time.Second)
-		ws, _, err := websocket.Dial(deadline, link, &websocket.DialOptions{HTTPClient: s.client})
+		ws, response, err := websocket.Dial(deadline, link, &websocket.DialOptions{HTTPClient: s.client})
 		cancel()
 		if err == nil {
 			return ws, nil
 		}
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
+		}
+		if response != nil && response.StatusCode >= 300 && response.StatusCode < 500 {
+			return nil, fmt.Errorf("弹幕节点拒绝了连接（HTTP %d），请检查凭据与平台授权：%w", response.StatusCode, chat.ErrAction)
 		}
 	}
 	return nil, errors.New("无法连接哔哩哔哩返回的安全弹幕地址")
@@ -231,7 +234,7 @@ func handleEvent(body []byte, gameID, room string, emit func(chat.Event)) error 
 	}
 	switch envelope.Cmd {
 	case "LIVE_OPEN_PLATFORM_DM", "LIVE_OPEN_PLATFORM_SEND_GIFT", "LIVE_OPEN_PLATFORM_SUPER_CHAT", "LIVE_OPEN_PLATFORM_SUPER_CHAT_DEL",
-		"LIVE_OPEN_PLATFORM_GUARD", "LIVE_OPEN_PLATFORM_LIVE_START", "LIVE_OPEN_PLATFORM_LIVE_END", "LIVE_OPEN_PLATFORM_INTERACTION_END":
+		"LIVE_OPEN_PLATFORM_GUARD", "LIVE_OPEN_PLATFORM_LIKE", "LIVE_OPEN_PLATFORM_LIVE_ROOM_ENTER", "LIVE_OPEN_PLATFORM_LIVE_START", "LIVE_OPEN_PLATFORM_LIVE_END", "LIVE_OPEN_PLATFORM_INTERACTION_END":
 	default:
 		return nil
 	}
@@ -254,6 +257,13 @@ func handleEvent(body []byte, gameID, room string, emit func(chat.Event)) error 
 		Guard      int    `json:"guard_level"`
 		Count      int64  `json:"guard_num"`
 		Unit       string `json:"guard_unit"`
+		LikeText   string `json:"like_text"`
+		Likes      int64  `json:"like_count"`
+		MedalName  string `json:"fans_medal_name"`
+		MedalLevel int    `json:"fans_medal_level"`
+		WearsMedal bool   `json:"fans_medal_wearing_status"`
+		DMType     int    `json:"dm_type"`
+		Admin      int    `json:"is_admin"`
 		UserInfo   struct {
 			Name   string `json:"uname"`
 			OpenID string `json:"open_id"`
@@ -266,6 +276,16 @@ func handleEvent(body []byte, gameID, room string, emit func(chat.Event)) error 
 		return nil
 	}
 	e := chat.Event{Platform: "bilibili", RoomID: room, EventID: d.ID, AuthorID: d.OpenID, AuthorName: d.User, ReceivedAt: time.Now().UTC()}
+	if d.WearsMedal {
+		e.Badges = medal(d.MedalName, d.MedalLevel)
+	}
+	if d.Guard >= 1 && d.Guard <= 3 {
+		e.Badges = joinBadges(e.Badges, guardName(d.Guard))
+	}
+	if d.Admin == 1 {
+		e.Badges = joinBadges(e.Badges, "房管")
+	}
+	e.PublishedAt = webStamp(d.Time)
 	switch envelope.Cmd {
 	case "LIVE_OPEN_PLATFORM_INTERACTION_END":
 		if d.GameID == gameID {
@@ -280,6 +300,21 @@ func handleEvent(body []byte, gameID, room string, emit func(chat.Event)) error 
 	case "LIVE_OPEN_PLATFORM_DM":
 		e.Kind = "message"
 		e.Text = d.Text
+		if d.DMType == 1 {
+			e.Emotes = d.Text
+		}
+	case "LIVE_OPEN_PLATFORM_LIKE":
+		e.Kind = "like"
+		e.Text = d.LikeText
+		if e.Text == "" {
+			e.Text = "点赞"
+		}
+		if d.Likes > 0 {
+			e.SourceUnits = strconv.FormatInt(d.Likes, 10) + " 次"
+		}
+	case "LIVE_OPEN_PLATFORM_LIVE_ROOM_ENTER":
+		e.Kind = "join"
+		e.Text = "进入直播间"
 	case "LIVE_OPEN_PLATFORM_SEND_GIFT":
 		if d.Gift == "" || d.Num <= 0 {
 			return nil
@@ -319,9 +354,6 @@ func handleEvent(body []byte, gameID, room string, emit func(chat.Event)) error 
 			emit(e)
 		}
 		return nil
-	}
-	if d.Time > 0 && d.Time <= 253402300799 {
-		e.PublishedAt = time.Unix(d.Time, 0).UTC()
 	}
 	if e.Text != "" {
 		emit(e)

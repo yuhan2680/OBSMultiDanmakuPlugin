@@ -10,6 +10,7 @@ import (
 	"unsafe"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 	"golang.org/x/sys/windows"
 )
 
@@ -216,7 +217,8 @@ func (w *winDriver) group(mode string, o Options) error {
 			}
 			close = nil
 			for id := range d.windows {
-				if !slices.Contains(open, id) {
+				// Independent rooms do not participate in account groups.
+				if _, independent := rooms.Lookup(id); !independent && !slices.Contains(open, id) {
 					close = append(close, id)
 				}
 			}

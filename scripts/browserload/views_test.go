@@ -126,7 +126,7 @@ func TestBrowserLanguageAndTheme(t *testing.T) {
     if(locale.value==="zh-CN"){change(theme,"dark");change(locale,"en");return}
     expect(document.documentElement.dataset.theme==="dark","theme persistence");
     expect(document.documentElement.lang===locale.value,"document language");
-    expect(getComputedStyle(document.body).backgroundColor==="rgb(20, 27, 23)","dark palette");
+    expect(getComputedStyle(document.body).backgroundColor==="rgb(23, 27, 39)","dark palette");
     ChatViews.append({platform:"twitch",kind:"text",authorName:"设置",text:"保存设置",receivedAt:new Date().toISOString()});
     const body=document.querySelector("#twitch-messages .cv-body");
     expect(body.textContent==="设置保存设置","chat content was translated");
@@ -179,6 +179,11 @@ func TestBrowserSendPanelReadsCurrentAuthorization(t *testing.T) {
    const dest=document.getElementById("operator-send-target"),reply=document.getElementById("operator-reply-id");
    if(dest?.value!=="twitch"||reply?.value!=="fixture-message")throw Error("new authorization was not available to reply");
    await report("authorized");
+   for(let i=0;i<100&&(await http("/api/config")).targets.find(t=>t.id==="youtube").mode!=="web";i++)await delay(20);
+   await OperatorControls.replyTwitch("fixture-message");
+   const choices=document.getElementById("operator-send-target");
+   if(!choices || choices.querySelector('option[value="youtube"],option[value="all"]'))throw Error("read-only YouTube appeared under individual or broadcast sends");
+   await report("web");
    for(let i=0;i<100&&target(await http("/api/config")).has.token;i++)await delay(20);
    await OperatorControls.replyTwitch("another-message");
    if(document.getElementById("operator-send-target"))throw Error("reply could target another account after revoke");
@@ -208,7 +213,21 @@ func TestBrowserSendPanelReadsCurrentAuthorization(t *testing.T) {
 		t.Fatal(err)
 	}
 	await("authorized")
-	if err := f.store.Update(nil, map[string]string{"twitch/token": ""}, true); err != nil {
+	for i := range settings.Targets {
+		if settings.Targets[i].ID == "youtube" {
+			settings.Targets[i].Mode = "web"
+		}
+	}
+	if err := f.store.Update(&settings, nil, true); err != nil {
+		t.Fatal(err)
+	}
+	await("web")
+	for i := range settings.Targets {
+		if settings.Targets[i].ID == "youtube" {
+			settings.Targets[i].Mode = "official"
+		}
+	}
+	if err := f.store.Update(&settings, map[string]string{"twitch/token": ""}, true); err != nil {
 		t.Fatal(err)
 	}
 	await("ok")

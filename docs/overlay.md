@@ -2,6 +2,8 @@
 
 在本机控制台中选择平台并打开原生悬浮窗。YouTube、哔哩哔哩、Twitch 各有独立窗口。在「桌面悬浮窗」中可一键将哔哩哔哩和 Twitch 合并或拆分，各自的位置会保留。消息按本机接收顺序排列，每条保留平台标签，并优先显示平台提供的时间。清空平台聊天会同步更新相关窗口。YouTube 默认单列。符合[内容所有者协议条件](chat-protocols.md)的主播可在控制台确认本机私有合组，核对当前 OAuth 客户端及自有频道后打开对应的混合窗。该类窗口强制排除采集，并在当前会话授权变更时关闭。
 
+AcFun、NicoNico、SHOWROOM、Kick、斗鱼和通过浏览器扩展接入的公开评论各用独立窗口。在聊天室卡片上点「悬浮窗」即可打开或关闭。在「桌面悬浮窗」中选择房间来源可以调整显示器和外观。切换前三个平台的分组不会关闭这些独立窗口。
+
 ## 游戏中使用
 
 - 打开后窗口处于锁定穿透状态。按 **Ctrl+Alt+F8** 可在可编辑和穿透之间切换所有已打开的窗口。若快捷键已被占用，可在控制台切换编辑模式。
@@ -9,7 +11,8 @@
 - 从聊天分组打开悬浮窗会使用当前聊天视图样式。在悬浮窗设置中也可勾选「应用当前聊天视图样式」。颜色、字重、行距、边框、圆角、阴影、描边以及房间与时间显示选项一起生效。将背景不透明度设为 0 可保留文字并透出游戏画面。更改聊天视图样式后，点击「应用设置」更新该窗口。
 - 高级样式支持列表与飞屏。列表可调整对齐、淡出时间和保留上限（最多 1500 条）；飞屏按照实测文字宽度分配轨道，使用速度、行数与显示区域设置。轨道拥堵时间超过两秒时跳过该条动画，仍可在列表中查看。编辑模式向上滚动即可阅读历史。
 - 移动和调整后的大小按显示器和逻辑像素保存在用户设置目录下的 `overlay-geometry.json`。显示器断开后，再次打开窗口会选用可用显示器，并将窗口放回工作区内。该文件只包含设备名和窗口几何参数。
-- 便携版使用 Win32 TopMost，适合窗口化和无边框全屏游戏。独占全屏程序、其他置顶窗口及系统安全桌面的实际显示顺序取决于 Windows 和游戏。建议在所用游戏的无边框模式中验证。[Windows 窗口层级](https://learn.microsoft.com/en-us/windows/win32/winmsg/window-features)
+- Windows 通知分辨率或桌面合成状态发生变化时，直播台会重新请求普通置顶，并再次检查私有窗口的排除采集状态。分辨率变化后，部分超出屏幕的窗口也会移回临近显示器的工作区。恢复时保持当前应用的焦点。[显示模式变化通知](https://learn.microsoft.com/en-us/windows/win32/gdi/wm-displaychange) · [Windows 窗口位置与层级](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos)
+- 便携版使用 Win32 TopMost，适合窗口化和无边框全屏游戏。其他置顶窗口仍可能遮住弹幕。直播台不会显示到 UAC 安全桌面。独占全屏实测中悬浮窗不可见，建议改用无边框全屏并在所用游戏中验证。[Windows 窗口层级](https://learn.microsoft.com/en-us/windows/win32/winmsg/window-features)
 
 ## 录制与隐私
 
@@ -34,7 +37,7 @@ GitHub Actions 在专用 Windows 虚拟机上使用官方 OBS 33.0.3 的固定 S
 
 Windows Server x64 的游戏输入持续读到 14,400 个蓝色像素。独立的 DXGI 显示器输入先读到游戏蓝色 10,030 与公开悬浮窗红色 4,370，切入私有状态后两路连续三帧的新增绿色均为 0。恢复允许采集后，显示器读到绿色 4,001，游戏输入仍为蓝色。Windows 11 ARM64 的同轮原生 OBS 游戏输入缺少蓝色正对照，游戏采集记为跳过。OBS 的 Windows on Arm 说明也将游戏采集列为尚未支持。[x64 游戏采集实测](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/47709002162/job/146270035446) · [ARM64 实测](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/47709002162/job/146271040881) · [OBS Windows on Arm 说明](https://obsproject.com/kb/windows-on-arm)
 
-为验证置顶层级，先打开允许采集的绿色原生悬浮窗，再由同一 Direct3D 程序申请前台并切换显示模式。测试读取前台窗口、物理屏幕边界及 DXGI 交换链独占标志。切换后，测试仅采样，不再移动或提升悬浮窗。Windows Server x64 和 Windows 11 ARM64 在各自独立的 DXGI 显示器采集输入中得到了相同结果。[x64 全屏实测](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/47709747880/job/146272404611) · [ARM64 全屏实测](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/47709747880/job/146273611450) · [Microsoft DXGI 全屏状态](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-setfullscreenstate)
+以下记录来自增加显示状态恢复功能之前的版本。测试先打开允许采集的绿色原生悬浮窗，再由同一 Direct3D 程序申请前台并切换显示模式。测试读取前台窗口、物理屏幕边界及 DXGI 交换链独占标志。切换后，测试仅采样，不再移动或提升悬浮窗。Windows Server x64 和 Windows 11 ARM64 在各自独立的 DXGI 显示器采集输入中得到了相同结果。[x64 全屏实测](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/47709747880/job/146272404611) · [ARM64 全屏实测](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/47709747880/job/146273611450) · [Microsoft DXGI 全屏状态](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-setfullscreenstate)
 
 | 合成游戏的实际状态 | 显示器采集的三帧结果 | 主播悬浮窗 |
 | --- | --- | --- |
@@ -42,6 +45,8 @@ Windows Server x64 的游戏输入持续读到 14,400 个蓝色像素。独立�
 | 游戏获得焦点，覆盖屏幕，DXGI 确认处于独占状态 | 3/3 帧全蓝，末帧为蓝色 196,608、绿色 0 | 两台虚拟机的独占画面均未出现悬浮窗；该项可见性记为未通过 |
 
 需要在游戏上看弹幕时，请使用已验证的无边框全屏模式。ARM64 的全屏层级结果来自独立显示器采集；该平台 OBS 原生游戏输入仍缺蓝色正对照。
+
+新增的 Windows 回归测试只操作测试进程创建的隐藏窗口。测试先取消置顶，再向该窗口发送显示模式和合成状态变化通知，检查置顶、点击穿透、不激活和排除采集状态，同时确认隐藏窗口未被显示。这项测试不切换系统显示模式，无法证明弹幕在独占全屏下可见。
 
 ## 实现选型
 
@@ -55,6 +60,7 @@ Windows Server x64 的游戏输入持续读到 14,400 个蓝色像素。独立�
 原生绘制通过 GDI 生成预乘透明度位图，再由 Windows 合成到单个窗口。窗口显示之前会读回排除采集标志。测试覆盖 PrintWindow 排除对照、透明像素、文字像素、双轨飞屏、分组布局恢复与点击穿透。不同 OBS 采集后端、独占全屏及不同 DPI 的物理多屏仍需现场验收。[Windows 分层窗口合成 API](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-updatelayeredwindow)
 
 ```powershell
+go test -race -count=1 -run 'TestHiddenDisplayChangeRestoresTopmost|TestDisplayChangeWorkArea|TestIndependentSourceHistories|TestHiddenYouTubeGrantRevocation' ./internal/overlay
 go test -v -count=1 -run TestIsolatedCapturePixels ./internal/overlay
 $env:MULTISTREAM_TEST_OBS = 'C:\Program Files\obs-studio\bin\64bit\obs64.exe'
 go test -tags obscheck -v -count=1 -run TestStudioWindowCapture -timeout 3m ./scripts/obscheck

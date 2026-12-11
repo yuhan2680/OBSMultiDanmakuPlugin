@@ -14,6 +14,14 @@
 
 **推流参数。** 准备好 YouTube Studio 场次并绑定串流密钥后，允许读取推流设置。直播台从授权频道的 `liveBroadcasts` 获取该场次已绑定的 `boundStreamId`，再从同频道 `liveStreams` 读取当前 RTMP 接入点和串流名，优先 RTMPS。成功结果供本机凭据存储使用。没有绑定的场次会提示返回 Studio 完成设置。[liveBroadcast 资源](https://developers.google.com/youtube/data/reference/rest/v3/liveBroadcasts) · [liveStream 接入信息](https://developers.google.com/youtube/data/reference/rest/v3/liveStreams)
 
-## 网页协议的接入条件
+## 网页公开聊天（非官方，只读）
 
-YouTube API 服务开发者政策 III.E.6 限制 API 客户端抓取 YouTube 应用和使用抓取所得的数据，III.D.1 和 III.D.3 规定了 API 项目与配额的使用要求。主播拥有频道或能在网页中看到聊天，并不能代替 YouTube 对应用访问方式的授权。此版本提供上面的官方接口。若项目取得 YouTube 明确授予的替代访问协议，需要记录授权主体、适用接口、展示范围、数据保留和请求速率，并以该协议完成独立的测试与发布审查。配额扩展可通过 Google 的合规审核与配额申请流程办理。[YouTube API 开发者政策](https://developers.google.com/youtube/terms/developer-policies) · [YouTube API 合规审核与配额扩展](https://developers.google.com/youtube/v3/guides/quota_and_compliance_audits)
+YouTube 服务条款对自动访问要求事先取得 YouTube 书面许可，API 服务开发者政策 III.E.6 也限制 API 客户端抓取数据。项目应按实际取得的协议确定适用接口、频道、使用和分发范围。请选择已获许可的场次。使用官方接口时，项目的配额问题通过 Google 的审核和扩展流程处理。[YouTube 服务条款](https://www.youtube.com/static?template=terms) · [YouTube API 开发者政策](https://developers.google.com/youtube/terms/developer-policies) · [配额扩展](https://developers.google.com/youtube/v3/guides/quota_and_compliance_audits)
+
+1. 在 YouTube 平台设置中显式选择网页直连模式，填写公开直播视频 ID、观看链接或频道主页。支持 `@handle`、`/channel/UC…`、`/c/…` 和 `/user/…` 形式的频道主页。
+2. 点击连接聊天。频道输入会打开该频道的 `/live` 页面，视频输入会打开对应观看页。程序检查直播状态和公开可见性，按页面提供的 continuation 和等待时间，读取 `youtubei/v1/live_chat/get_live_chat` 的后续消息。此模式使用匿名网页上下文，主播账号授权仅供官方模式使用。
+3. 普通聊天保留用户名、文本和表情。Super Chat 与贴纸保留网页显示的原始金额，包括币种符号。会员加入、里程碑与赠送会员按会员活动显示。平台撤回消息时，本机按消息 ID 处理。断开后，程序会取消进行中的请求与轮询等待。
+
+若频道尚未开播，控制台将等待重试。若页面要求登录或同意、直播为非公开、聊天已关闭，或页面结构与当前版本不兼容，控制台将提示处理。网页模式不会自动接管官方模式的失败连接。若出现限流，程序遵守网页返回的等待时间。可在原生聊天室中核对当前场次的状态。[YouTube 原生直播聊天](https://support.google.com/youtube/answer/2524549)
+
+本地协议测试使用构造的匿名页面和聊天响应，覆盖频道到视频的跳转、读取续页、金额与会员事件、撤回、拒绝访问、限流及中止。网页协议可能随 YouTube 更新而变化，真实频道还需在获准范围内联调。[YouTube.js 聊天实现](https://github.com/LuanRT/YouTube.js/blob/main/src/parser/youtube/LiveChat.ts) · [yt-dlp 网页聊天实现](https://github.com/yt-dlp/yt-dlp/blob/master/yt_dlp/downloader/youtube_live_chat.py)

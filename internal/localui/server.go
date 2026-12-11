@@ -19,6 +19,7 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/desktop"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 )
 
 //go:embed assets/*.html assets/*.css assets/*.js assets/icon.* notices.txt privacy.md sbom.json
@@ -32,6 +33,8 @@ var staticFiles = map[string]string{
 	"/views.css":        "assets/views.css",
 	"/controls.js":      "assets/controls.js",
 	"/rooms.js":         "assets/rooms.js",
+	"/extended.js":      "assets/extended.js",
+	"/extended.css":     "assets/extended.css",
 	"/destinations.js":  "assets/destinations.js",
 	"/destinations.css": "assets/destinations.css",
 	"/emotes.js":        "assets/emotes.js",
@@ -185,6 +188,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		switch p {
+		case "/api/rooms/sites":
+			jsonOut(w, 200, rooms.Sites)
 		case "/api/status":
 			jsonOut(w, 200, s.status())
 		case "/api/config":

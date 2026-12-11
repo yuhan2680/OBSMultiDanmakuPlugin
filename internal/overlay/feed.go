@@ -2,6 +2,7 @@ package overlay
 
 import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 	"strings"
 	"sync"
 	"time"
@@ -42,6 +43,14 @@ var mixedGroups = map[string][]string{
 	"bilibili": {"bili-twitch", "youtube-bilibili", "youtube-bilibili-twitch"},
 	"twitch":   {"bili-twitch", "youtube-twitch", "youtube-bilibili-twitch"},
 	"youtube":  {"youtube-bilibili", "youtube-twitch", "youtube-bilibili-twitch"},
+}
+
+func init() {
+	for _, site := range rooms.Sites {
+		ids = append(ids, site.ID)
+		sourceNames[site.ID] = site.Name
+		mixedGroups[site.ID] = []string{}
+	}
 }
 
 type source interface {

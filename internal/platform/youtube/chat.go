@@ -170,7 +170,7 @@ func authorizedAPI(ctx context.Context, c chat.Config) (*yt.Service, *oauth.Sour
 }
 func Run(ctx context.Context, c chat.Config, emit func(chat.Event), state func(string, string)) error {
 	if c.Mode != "" && c.Mode != "official" {
-		return fmt.Errorf("当前项目缺少 YouTube 授权的网页聊天接口，请选择官方协议：%w", chat.ErrAction)
+		return fmt.Errorf("官方 YouTube 聊天适配器需要官方协议模式：%w", chat.ErrAction)
 	}
 	api, source, err := authorizedAPI(ctx, c)
 	if err != nil {

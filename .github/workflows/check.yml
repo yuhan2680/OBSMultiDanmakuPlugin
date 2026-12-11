@@ -75,7 +75,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          hoshi build -clean -target windows/amd64,windows/arm64
+          go run ./scripts/releasebuild windows/amd64 windows/arm64
           mkdir -p "$RUNNER_TEMP/windows"
           cp dist/multistream-windows-amd64.exe "$RUNNER_TEMP/windows/multistream-amd64.exe"
           cp dist/multistream-windows-arm64.exe "$RUNNER_TEMP/windows/multistream-arm64.exe"
@@ -84,7 +84,7 @@ jobs:
         with:
           name: windows-standalone
           path: ${{ runner.temp }}/windows/*.exe
-          retention-days: 1
+          retention-days: 14
       - name: Exercise Windows executable with a test encoder
         if: runner.os == 'Windows'
         shell: pwsh
@@ -124,6 +124,7 @@ jobs:
         run: |
           npx --yes --package=typescript@5.9.3 tsc -p internal/localui/assets
           git diff --exit-code -- internal/localui/assets
+          node --test extras/browser-chat/extension.test.mjs
       - name: Scan reachable Go vulnerabilities
         if: runner.os == 'Linux'
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...

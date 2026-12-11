@@ -241,6 +241,11 @@ func TestHiddenYouTubeGrantRevocation(t *testing.T) {
 	if m.Group("youtube-twitch", nil) == nil {
 		t.Fatal("unauthorized group was accepted")
 	}
+	if err := m.Set("kick", Options{Open: true, Editable: true}); errors.Is(err, errProtection) {
+		t.Skip("capture exclusion unavailable")
+	} else if err != nil {
+		t.Fatal(err)
+	}
 	g.active.Store("approved")
 	if err := m.Group("youtube-twitch", nil); errors.Is(err, errProtection) {
 		t.Skip("capture exclusion unavailable")
@@ -249,6 +254,9 @@ func TestHiddenYouTubeGrantRevocation(t *testing.T) {
 	}
 	if !m.Status().Windows["youtube-twitch"].Open || !m.Status().Windows["bilibili"].Open {
 		t.Fatal("authorized arrangement not applied")
+	}
+	if win := m.Status().Windows["kick"]; !win.Open || !win.Editable || win.AllowCapture {
+		t.Fatal("private account grouping changed the independent Kick window")
 	}
 	if m.Set("youtube-twitch", Options{Open: true, AllowCapture: true, ConfirmCapture: true}) == nil {
 		t.Fatal("capturable YouTube mixed group accepted")
@@ -265,6 +273,70 @@ func TestHiddenYouTubeGrantRevocation(t *testing.T) {
 	}
 	if !current["youtube"].Open || !current["twitch"].Open || current["youtube"].AllowCapture {
 		t.Fatal("private separate windows were not restored")
+	}
+	if win := current["kick"]; !win.Open || !win.Editable || win.AllowCapture {
+		t.Fatal("grant revocation changed the independent Kick window")
+	}
+}
+
+func TestDisplayChangeWorkArea(t *testing.T) {
+	work := rect{-1920, 38, 0, 1080}
+	for _, tc := range []struct{ before, after rect }{
+		{rect{-1803, 65, -1310, 408}, rect{-1803, 65, -1310, 408}},
+		{rect{-1, -20, 399, 240}, rect{-400, 38, 0, 298}},
+		{rect{-2712, 1022, -2260, 1249}, rect{-1920, 853, -1468, 1080}},
+		{rect{-3000, 10, 100, 2000}, work},
+	} {
+		if got := fitWorkArea(tc.before, work); got != tc.after {
+			t.Errorf("clamping %v gave %v, want %v", tc.before, got, tc.after)
+		}
+	}
+}
+
+func TestHiddenDisplayChangeRestoresTopmost(t *testing.T) {
+	w := newWindows(chat.NewBuffer(), t.TempDir(), false)
+	m := &Manager{w}
+	defer m.Close()
+	if len(m.Status().Monitors) == 0 {
+		t.Skip("Windows desktop unavailable")
+	}
+	if err := m.Set("showroom", Options{Open: true}); errors.Is(err, errProtection) {
+		t.Skip("capture exclusion unavailable")
+	} else if err != nil {
+		t.Fatal(err)
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if err := w.dispatchLocked(func(d *desktop) {
+		p := d.windows["showroom"]
+		styles := func() uintptr {
+			flags, _, _ := user.NewProc("GetWindowLongW").Call(p.hwnd, ^uintptr(19))
+			return flags
+		}
+		// Only demote this test's hidden HWND. No global mode switch or
+		// interaction with another process is needed to test either handler.
+		for _, msg := range []uintptr{0x007e, 0x031e} {
+			if ok, _, _ := setPos.Call(p.hwnd, ^uintptr(1), 0, 0, 0, 0, 0x13); ok == 0 || styles()&wsExTopmost != 0 {
+				t.Error("could not demote hidden fixture")
+				return
+			}
+			user.NewProc("SendMessageW").Call(p.hwnd, msg, 0, 0)
+			want := uintptr(wsExTopmost | wsExTransparent | wsExNoActivate | wsExLayered)
+			if d.windows[p.id] != p || styles()&want != want || !hasAffinity(p.hwnd, 0x11) {
+				t.Errorf("transition %#x lost private TopMost or click-through state", msg)
+				return
+			}
+			if visible, _, _ := user.NewProc("IsWindowVisible").Call(p.hwnd); visible != 0 {
+				t.Error("transition revealed a hidden window")
+			}
+		}
+		style := privateStyle(p.opts, p.id)
+		label := parts(line{platform: p.id}, style)[0]
+		if label.text != "[SHOWROOM] " || label.color != hex(style.Author) {
+			t.Errorf("unexpected independent platform label: %+v", label)
+		}
+	}); err != nil {
+		t.Fatal(err)
 	}
 }
 

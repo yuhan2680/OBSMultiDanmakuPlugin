@@ -374,10 +374,16 @@ namespace OperatorControls {
         ),
       );
     }
+    const extraRooms = statusData.extraRooms ?? {};
     const id = selectBox(
-      Object.entries(
-        data.youtubeMix ? { ...sources, ...privateGroups } : sources,
-      ),
+      [
+        ...Object.entries(
+          data.youtubeMix ? { ...sources, ...privateGroups } : sources,
+        ),
+        ...Object.keys(extraRooms).map(
+          (key) => [key, ExtraRooms.name(key)] as [string, string],
+        ),
+      ],
       "youtube",
     );
     body.append(field(I18n.t("聊天来源"), id));
@@ -674,7 +680,11 @@ namespace OperatorControls {
     const write = group(body, I18n.t("发送到自己的频道"));
     const profileID = cfg.profileID;
     const targets = cfg.targets.filter(
-      (t) => t.sendEnabled && t.has?.token && t.id !== "bilibili",
+      (t) =>
+        t.sendEnabled &&
+        t.has?.token &&
+        t.id !== "bilibili" &&
+        !(t.id === "youtube" && t.mode === "web"),
     );
     if (!targets.length) {
       write.append(
@@ -817,7 +827,7 @@ namespace OperatorControls {
       buildChat();
     } else await buildTools(version);
   }
-  async function open(which: Tab) {
+  export async function open(which: Tab) {
     if (!panel.open) panel.showModal();
     await page(which);
   }
@@ -845,12 +855,13 @@ namespace OperatorControls {
   export function mount() {
     void checkReleaseOnOpen();
     panel = node("dialog", "operator-settings");
+    panel.setAttribute("aria-label", I18n.t("直播工具"));
     const header = node("header", "dialog-head");
     header.append(
       node("h2", "", I18n.t("直播工具")),
       button(I18n.t("关闭"), async () => panel.close()),
     );
-    const tabs = node("div", "setting-actions");
+    const tabs = node("div", "setting-actions operator-tabs");
     for (const [id, label] of [
       ["obs", I18n.t("OBS 联动")],
       ["overlay", I18n.t("桌面悬浮窗")],
@@ -872,9 +883,16 @@ namespace OperatorControls {
       body.replaceChildren();
       statusLine = undefined;
     });
-    document
-      .querySelector(".input-actions")
-      ?.append(button(I18n.t("直播工具"), () => open("obs")));
+    for (const id of ["obs", "overlay", "tools", "profiles", "chat"] as const) {
+      const entry = document.querySelector<HTMLButtonElement>(
+        `[data-tool="${id}"]`,
+      );
+      if (entry)
+        action(entry, async () => {
+          closeNavigation();
+          await open(id);
+        });
+    }
     void http<OverlayState>("/api/overlay")
       .then((s) => {
         available = s.supported;
