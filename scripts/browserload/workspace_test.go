@@ -70,6 +70,47 @@ func TestConsoleWorkspaceNavigation(t *testing.T) {
     await wait(()=>id("extra-kick"),"extended room card missing");
     change(id("filter"),"youtube");expect(id("extra-kick").hidden,"YouTube filter did not hide unrelated room");
     change(id("filter"),"all");expect(!id("extra-kick").hidden,"all platforms did not restore extended room");
+    const notice=id("twitch-simulcast");
+    const original=cfg;
+    cfg={...original,targets:original.targets.map(t=>({...t,enabled:t.id==="twitch"})),destinations:[]};
+    const state={...statusData,twitcasting:undefined,chzzk:undefined,cime:undefined,kickOutput:undefined,biliLive:undefined};
+    render(state);
+    expect(notice.hidden,"single platform should not warn");
+    cfg={...cfg,destinations:[{id:"rtmp-test",label:"Example",enabled:true}]};
+    render(state);
+    expect(!notice.hidden&&notice.querySelector("a").hostname==="legal.twitch.com","Twitch and custom output");
+    notice.querySelector("summary").click();
+    expect(notice.open&&document.documentElement.scrollWidth<=innerWidth,"simulcast notice layout");
+    const priorFetch=window.fetch.bind(window), priorConfirm=window.confirm;
+    let requested=0,confirmation="";
+    window.fetch=(url,opts)=>{
+      if(url==="/api/overlay")return Promise.resolve(new Response(JSON.stringify({supported:true,youtubeMix:true,windows:{},monitors:[]})));
+      if(String(url).startsWith("/api/overlay/")){requested++;return Promise.reject(Error("unexpected capture change"))}
+      return priorFetch(url,opts);
+    };
+    window.confirm=text=>{confirmation=text;return false};
+    await OperatorControls.open("overlay");
+    const modal=by(".operator-settings[open]");
+    const sourceSelect=[...modal.querySelectorAll("select")].find(s=>s.querySelector('option[value="bili-twitch"]'));
+    const capture=()=>[...modal.querySelectorAll("label")].find(l=>l.textContent.includes("允许捕获此窗口")).querySelector("input");
+    change(sourceSelect,"bili-twitch");
+    capture().click();
+    [...modal.querySelectorAll("button")].find(b=>b.textContent==="打开悬浮窗").click();
+    await wait(()=>confirmation.length>0,"no capture confirmation");
+    expect(confirmation.includes("Twitch")&&!capture().checked&&!requested,"capture cancellation");
+    change(sourceSelect,"youtube-twitch");
+    expect(capture().disabled,"allowed private mix capture");
+    modal.close();
+    window.fetch=priorFetch;
+    window.confirm=priorConfirm;
+    cfg={...cfg,destinations:[]};
+    render({...state,kickOutput:{enabled:true}});
+    expect(!notice.hidden,"Twitch and creator output");
+    cfg={...cfg,targets:cfg.targets.map(t=>({...t,enabled:t.id!=="twitch"}))};
+    render(state);
+    expect(notice.hidden&&!notice.open,"notice for other platforms");
+    cfg=original;
+    render(state);
     await report("ok");
   } catch(e){await report(String(e.stack||e));}
 })();`, viewport)

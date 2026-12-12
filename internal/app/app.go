@@ -171,6 +171,9 @@ type TargetForm struct {
 	Secrets        map[string]string `json:"secrets,omitempty"`
 }
 type Form struct {
+	// Read-only projection for the console. Custom target mutations go
+	// through the revision-checked destination commands.
+	Destinations  []Destination      `json:"destinations,omitempty"`
 	OBSRevision   string             `json:"obsRevision,omitempty"`
 	Revision      string             `json:"revision,omitempty"`
 	ExpectedRooms map[string]string  `json:"expectedRooms,omitempty"`
@@ -190,6 +193,7 @@ func (a *App) Form() Form {
 	f.Revision = a.store.Revision()
 	f.SessionOnly = a.store.LiveCheck()
 	f.OBSRevision = a.store.SecretRevision("obs")
+	f.Destinations = a.destinations(s.Custom)
 	for _, t := range s.Targets {
 		f.ExpectedRooms[t.ID] = t.Room
 		has := map[string]bool{}

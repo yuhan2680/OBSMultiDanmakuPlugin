@@ -121,6 +121,7 @@ async function http(path, method = "GET", payload) {
         if (revision &&
             (inSettings ||
                 path.startsWith("/api/targets/") ||
+                path.startsWith("/api/destinations/") ||
                 path === "/api/platform/setup" ||
                 path === "/api/session/start" ||
                 path === "/api/rooms/twitcasting" ||
@@ -430,6 +431,12 @@ function render(s) {
     el("aggregate-rate").textContent = sum > 0 ? bitrate(sum) : "";
     el("aggregate-rate").title = I18n.t("总发送速率");
     el("output-summary").textContent = I18n.f("已启用 {0} 个推流目标", enabled);
+    // Recognize the dedicated Twitch target only. Keep private ingest
+    // addresses out of the browser and never infer a service from its label.
+    const reminder = el("twitch-simulcast");
+    reminder.hidden = !(enabled > 1 && cfg.targets.some((t) => t.id === "twitch" && t.enabled));
+    if (reminder.hidden)
+        reminder.open = false;
     ChatViews.mixCapability(s.youtubeMixSession, s.youtubeMixUntil);
     ChatViews.mixSource(s.youtubeMixCandidate);
     ChatViews.status(s.chats);
@@ -1214,7 +1221,7 @@ async function boot() {
         notify(I18n.t("直播台已退出，可以关闭此页面。"), true);
     });
     OperatorControls.mount();
-    await Destinations.init();
+    Destinations.init();
 }
 function dockPairing() {
     if (el("dock-pair"))

@@ -426,6 +426,50 @@ button.save {
   gap: 13px;
   margin-bottom: 20px;
 }
+.simulcast {
+  background: var(--accent-soft);
+  margin: -6px 0 14px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.simulcast summary {
+  cursor: pointer;
+  display: flex;
+  gap: 9px;
+  padding: 10px 14px;
+  align-items: center;
+  color: var(--accent);
+  font-weight: 600;
+  list-style: none;
+}
+.simulcast summary::-webkit-details-marker {
+  display: none;
+}
+.simulcast summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin: -3px 2px 0 auto;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  flex: none;
+  transform: rotate(45deg);
+}
+.simulcast[open] summary::after {
+  transform: rotate(225deg);
+  margin-top: 3px;
+}
+.simulcast ul {
+  margin: 0 14px 6px;
+  padding-left: 1.4em;
+}
+.simulcast li + li {
+  margin-top: 4px;
+}
+.simulcast a {
+  display: inline-block;
+  margin: 0 14px 12px;
+}
 .monitor-card {
   position: relative;
   min-width: 0;

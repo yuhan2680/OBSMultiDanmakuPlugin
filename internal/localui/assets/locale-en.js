@@ -1,5 +1,11 @@
 "use strict";
 const englishCatalog = {
+    "Twitch 联播时，合并聊天仅供自己查看": "Keep combined chat private when simulcasting on Twitch",
+    "在 OBS 预览中检查浏览器、窗口和显示器采集。请将其他平台的聊天、礼物和活动排除在 Twitch 画面之外。": "Check browser, window and display capture in OBS Preview. Keep chat, gifts and activity from other services off the Twitch broadcast.",
+    "为 Twitch 观众提供同等的观看和互动体验。请勿引导他们去其他平台观看同一场直播。": "Give Twitch viewers equivalent quality and interaction. Do not direct them to watch the same stream elsewhere.",
+    "查看 Twitch 联播规则": "Read Twitch simulcasting rules",
+    "允许捕获可能让其他平台的聊天出现在 Twitch 画面中。请先检查 OBS 采集范围。仍要允许捕获吗？": "Other platforms’ chat could appear on Twitch. Check OBS capture sources first. Allow capture anyway?",
+    "推流目标已更改，请关闭并重新打开目标设置。": "This output has changed. Close and reopen its settings.",
     免费试用: "Free trial",
     "累计 {0} 个月": "{0} mo total",
     "连续 {0} 个月": "{0} mo streak",

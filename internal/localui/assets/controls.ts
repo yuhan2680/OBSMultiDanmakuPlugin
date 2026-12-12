@@ -476,7 +476,13 @@ namespace OperatorControls {
         const consent = open && capture.checked && !old.allowCapture;
         if (
           consent &&
-          !confirm(I18n.t("观众可能看到私有聊天。确认允许捕获这个窗口？"))
+          !confirm(
+            I18n.t(
+              !el("twitch-simulcast").hidden && id.value !== "twitch"
+                ? "允许捕获可能让其他平台的聊天出现在 Twitch 画面中。请先检查 OBS 采集范围。仍要允许捕获吗？"
+                : "观众可能看到私有聊天。确认允许捕获这个窗口？",
+            ),
+          )
         ) {
           capture.checked = false;
           return;

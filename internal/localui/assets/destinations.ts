@@ -1,5 +1,6 @@
 namespace Destinations {
-  type TargetInfo = {
+  export type TargetInfo = {
+    secretRevision?: string;
     id: string;
     label: string;
     enabled: boolean;
@@ -81,7 +82,22 @@ namespace Destinations {
     showWorkspace("destinations");
     edit(undefined, label);
   }
+  // The form keeps its original target even as other windows refresh
+  // the list. An unrelated edit can advance the configuration revision
+  // without changing this target or either of its secret generations.
+  function checkTarget(profile: string, t?: TargetInfo) {
+    if (profile !== cfg.profileID)
+      throw new Error(I18n.t("当前直播方案已更改，请重新打开设置"));
+    if (
+      t &&
+      JSON.stringify(cfg.destinations?.find((next) => next.id === t.id)) !==
+        JSON.stringify(t)
+    )
+      throw new Error(I18n.t("推流目标已更改，请关闭并重新打开目标设置。"));
+  }
   function edit(t?: TargetInfo, preset = "") {
+    const profile = cfg.profileID;
+    checkTarget(profile, t);
     const form = node("form", "custom-form"),
       title = node(
         "h2",
@@ -116,8 +132,10 @@ namespace Destinations {
     form.append(message, bar);
     form.onsubmit = async (event) => {
       event.preventDefault();
+      if (save.disabled || !editor.open || !editor.contains(form)) return;
       save.disabled = true;
       try {
+        checkTarget(profile, t);
         await http("/api/destinations/save", "POST", {
           id: t?.id ?? "",
           label: name.value.trim(),
@@ -126,8 +144,7 @@ namespace Destinations {
           enabled: enable.checked,
           sessionOnly: temporary.checked,
         });
-        editor.close();
-        await reload();
+        if (editor.contains(form)) editor.close();
         await refresh();
       } catch (err) {
         message.textContent =
@@ -141,6 +158,7 @@ namespace Destinations {
   }
   function enumerate() {
     listing.replaceChildren();
+    const profile = cfg.profileID;
     for (const t of targets) {
       const row = node("div", "custom-row"),
         title = node("strong", "", t.label);
@@ -150,18 +168,20 @@ namespace Destinations {
         title,
         state,
         button(t.enabled ? I18n.t("停用") : I18n.t("启用"), async () => {
+          checkTarget(profile, t);
           await http("/api/destinations/save", "POST", {
             id: t.id,
             label: t.label,
             enabled: !t.enabled,
           });
-          await reload();
+          await refresh();
         }),
         button(I18n.t("设置"), async () => edit(t)),
         button(I18n.t("删除"), async () => {
           if (!confirm(I18n.t("删除此推流目标及其凭据？"))) return;
+          checkTarget(profile, t);
           await http("/api/destinations/" + t.id, "DELETE", {});
-          await reload();
+          await refresh();
         }),
       );
       listing.append(row);
@@ -173,7 +193,6 @@ namespace Destinations {
     const canvas = node("canvas", "bitrate-chart");
     canvas.width = 420;
     canvas.height = 48;
-    canvas.setAttribute("aria-label", label + I18n.t("最近输出码率"));
     const detail = node("p", "help");
     article.append(legend, canvas, detail);
     if (
@@ -184,13 +203,16 @@ namespace Destinations {
     )
       article.append(
         button(I18n.t("检查接入点"), async () => {
-          const r = await http<{ elapsedMs: number; tls: boolean }>(
-            "/api/destinations/" + id + "/probe",
-            "POST",
-            {},
-          );
+          let r: { elapsedMs: number; tls: boolean };
+          try {
+            r = await http("/api/destinations/" + id + "/probe", "POST", {});
+          } catch (err) {
+            if (!article.isConnected) return;
+            throw err;
+          }
+          if (!article.isConnected) return;
           notify(
-            label +
+            (legend.textContent || label) +
               " · " +
               (r.tls ? "RTMPS" : "RTMP") +
               I18n.t(" 握手成功，耗时 ") +
@@ -225,13 +247,24 @@ namespace Destinations {
     for (const t of list) {
       const c = history.get(t.id) ?? addChart(t.id, t.label);
       c.legend.textContent = t.label;
+      c.canvas.setAttribute("aria-label", t.label + I18n.t("最近输出码率"));
     }
   }
-  async function reload() {
-    targets = await http<TargetInfo[]>("/api/destinations");
+  function syncList() {
+    const incoming = cfg.destinations ?? [];
+    if (JSON.stringify(targets) === JSON.stringify(incoming)) return;
+    // A changed endpoint has a different bitrate history. Retire its
+    // chart, including any outstanding probe that targeted the old URL.
+    for (const next of incoming) {
+      const old = targets.find((t) => t.id === next.id);
+      if (old && old.secretRevision !== next.secretRevision) {
+        history.get(next.id)?.canvas.parentElement?.remove();
+        history.delete(next.id);
+      }
+    }
+    targets = incoming;
     enumerate();
     syncCharts();
-    status(latest);
   }
   function trace(chart: Chart) {
     const c = chart.canvas.getContext("2d");
@@ -278,6 +311,7 @@ namespace Destinations {
   export function status(outputs: Partial<Record<string, Health>>) {
     latest = outputs;
     if (!listing) return;
+    syncList();
     if (
       !!statusData?.twitcasting?.ready !== history.has("twitcasting") ||
       !!statusData?.cime?.ready !== history.has("cime") ||
@@ -338,9 +372,9 @@ namespace Destinations {
     }
   }
   export function enabledCount() {
-    return targets.filter((t) => t.enabled).length;
+    return cfg.destinations?.filter((t) => t.enabled).length ?? 0;
   }
-  export async function init() {
+  export function init() {
     section = document.querySelector<HTMLElement>(".destinations")!;
     if (!section || listing) return;
     listing = node("div", "custom-destinations");
@@ -374,8 +408,11 @@ namespace Destinations {
     };
     editor = node("dialog", "destination-editor");
     editor.setAttribute("aria-label", I18n.t("推流目标设置"));
-    editor.onclose = () => editor.replaceChildren();
+    editor.onclose = () => {
+      if (!editor.open) editor.replaceChildren();
+    };
     section.append(listing, add, panel, editor);
-    await reload();
+    syncCharts();
+    status(latest);
   }
 }

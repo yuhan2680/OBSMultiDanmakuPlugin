@@ -3,16 +3,18 @@ package app
 import (
 	"context"
 	"errors"
-	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
-	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/media"
 	"slices"
 	"strings"
+
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/media"
 )
 
 type Destination struct {
 	config.CustomTarget
-	HasURL bool `json:"hasURL"`
-	HasKey bool `json:"hasKey"`
+	HasURL         bool   `json:"hasURL"`
+	HasKey         bool   `json:"hasKey"`
+	SecretRevision string `json:"secretRevision,omitempty"`
 }
 type DestinationEdit struct {
 	config.CustomTarget
@@ -22,9 +24,15 @@ type DestinationEdit struct {
 }
 
 func (a *App) Destinations() []Destination {
+	a.op.Lock()
+	defer a.op.Unlock()
+	return a.destinations(a.store.Settings().Custom)
+}
+
+func (a *App) destinations(custom []config.CustomTarget) []Destination {
 	list := []Destination{}
-	for _, t := range a.store.Settings().Custom {
-		list = append(list, Destination{t, a.store.Has(t.ID + "/ingestURL"), a.store.Has(t.ID + "/streamKey")})
+	for _, t := range custom {
+		list = append(list, Destination{CustomTarget: t, HasURL: a.store.Has(t.ID + "/ingestURL"), HasKey: a.store.Has(t.ID + "/streamKey"), SecretRevision: a.store.SecretRevision(t.ID)})
 	}
 	return list
 }
@@ -65,9 +73,22 @@ func (a *App) resetCustom() {
 		}
 	}
 }
-func (a *App) SaveDestination(edit DestinationEdit) (string, error) {
+func (a *App) checkDestination(profile, revision string) error {
+	if err := a.checkProfile(profile); err != nil {
+		return err
+	}
+	if revision == "" {
+		return errors.New("设置已更新，请载入最新设置后再操作。")
+	}
+	return a.checkRevision(revision)
+}
+
+func (a *App) SaveDestination(profile, revision string, edit DestinationEdit) (string, error) {
 	a.op.Lock()
 	defer a.op.Unlock()
+	if err := a.checkDestination(profile, revision); err != nil {
+		return "", err
+	}
 	s := a.store.Settings()
 	t := edit.CustomTarget
 	t.Label = strings.TrimSpace(t.Label)
@@ -124,9 +145,12 @@ func (a *App) SaveDestination(edit DestinationEdit) (string, error) {
 	}
 	return t.ID, nil
 }
-func (a *App) DeleteDestination(id string) error {
+func (a *App) DeleteDestination(profile, revision, id string) error {
 	a.op.Lock()
 	defer a.op.Unlock()
+	if err := a.checkDestination(profile, revision); err != nil {
+		return err
+	}
 	s := a.store.Settings()
 	i := customIndex(s.Custom, id)
 	if i < 0 {
@@ -142,11 +166,21 @@ func (a *App) DeleteDestination(id string) error {
 	a.mu.Unlock()
 	return nil
 }
-func (a *App) ProbeDestination(ctx context.Context, id string) (media.ProbeResult, error) {
-	if !slices.Contains(config.IDs, id) && customIndex(a.store.Settings().Custom, id) < 0 {
-		return media.ProbeResult{}, errors.New("推流目标不存在")
+func (a *App) probeURL(profile, revision, id string) (string, error) {
+	a.op.Lock()
+	defer a.op.Unlock()
+	if err := a.checkDestination(profile, revision); err != nil {
+		return "", err
 	}
-	url, err := a.store.Get(id + "/ingestURL")
+	if !slices.Contains(config.IDs, id) && customIndex(a.store.Settings().Custom, id) < 0 {
+		return "", errors.New("推流目标不存在")
+	}
+	return a.store.Get(id + "/ingestURL")
+}
+
+func (a *App) ProbeDestination(ctx context.Context, profile, revision, id string) (media.ProbeResult, error) {
+	// Never serialize a network handshake with a shutdown or stop command.
+	url, err := a.probeURL(profile, revision, id)
 	if err != nil {
 		return media.ProbeResult{}, err
 	}

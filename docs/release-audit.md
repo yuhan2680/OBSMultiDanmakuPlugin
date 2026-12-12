@@ -33,6 +33,12 @@ git diff --exit-code -- go.mod go.sum scripts/license-review.json internal/local
 
 [日常检查](../.github/workflows/check.yml)和[发行流程](../.github/workflows/release.yml)还会运行[逐目标扫描](../scripts/audit-release.sh)。更新依赖时要先检查模块的实际用途、根目录及子目录中的许可、文件头和额外通知，再更新核对表。校验和验证版本一致性，无法替代许可证兼容性的复核。
 
+## Twitch 联播检查
+
+2026 年 12 月 12 日核对了 [Twitch 服务条款第 11 节](https://legal.twitch.com/en/legal/terms-of-service/#11-simulcasting)和[联播常见问题](https://help.twitch.tv/s/article/simulcasting-guidelines?language=en_US)。主播可私下使用合并聊天工具。联播时需维持 Twitch 观众的观看和互动质量，不得引导他们离开 Twitch 观看同一场直播，也不得在 Twitch 直播画面中合并其他平台的聊天或活动。
+
+同时启用内置 Twitch 和另一个推流目标时，工作台会显示可展开的提醒。自定义目标只参与数量统计，程序不会根据显示名称推断平台。通过自定义地址接入 Twitch 的用户也要自行核对。允许捕获其他来源的悬浮窗时，确认框会提示检查 OBS。界面无法代替对最终画面、音轨和互动行为的人工核验。
+
 ## 发布者仍需确认的事项
 
 | 平台或事项 | 待核实证据 |

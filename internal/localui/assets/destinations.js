@@ -49,7 +49,20 @@ var Destinations;
         edit(undefined, label);
     }
     Destinations.addPlatform = addPlatform;
+    // The form keeps its original target even as other windows refresh
+    // the list. An unrelated edit can advance the configuration revision
+    // without changing this target or either of its secret generations.
+    function checkTarget(profile, t) {
+        if (profile !== cfg.profileID)
+            throw new Error(I18n.t("当前直播方案已更改，请重新打开设置"));
+        if (t &&
+            JSON.stringify(cfg.destinations?.find((next) => next.id === t.id)) !==
+                JSON.stringify(t))
+            throw new Error(I18n.t("推流目标已更改，请关闭并重新打开目标设置。"));
+    }
     function edit(t, preset = "") {
+        const profile = cfg.profileID;
+        checkTarget(profile, t);
         const form = node("form", "custom-form"), title = node("h2", "", "" + (t ? I18n.t("编辑推流目标") : I18n.t("添加推流目标")));
         const name = textbox(form, I18n.t("目标名称"));
         name.value = t?.label ?? preset;
@@ -77,8 +90,11 @@ var Destinations;
         form.append(message, bar);
         form.onsubmit = async (event) => {
             event.preventDefault();
+            if (save.disabled || !editor.open || !editor.contains(form))
+                return;
             save.disabled = true;
             try {
+                checkTarget(profile, t);
                 await http("/api/destinations/save", "POST", {
                     id: t?.id ?? "",
                     label: name.value.trim(),
@@ -87,8 +103,8 @@ var Destinations;
                     enabled: enable.checked,
                     sessionOnly: temporary.checked,
                 });
-                editor.close();
-                await reload();
+                if (editor.contains(form))
+                    editor.close();
                 await refresh();
             }
             catch (err) {
@@ -104,22 +120,25 @@ var Destinations;
     }
     function enumerate() {
         listing.replaceChildren();
+        const profile = cfg.profileID;
         for (const t of targets) {
             const row = node("div", "custom-row"), title = node("strong", "", t.label);
             const state = node("span", "");
             state.dataset.customState = t.id;
             row.append(title, state, button(t.enabled ? I18n.t("停用") : I18n.t("启用"), async () => {
+                checkTarget(profile, t);
                 await http("/api/destinations/save", "POST", {
                     id: t.id,
                     label: t.label,
                     enabled: !t.enabled,
                 });
-                await reload();
+                await refresh();
             }), button(I18n.t("设置"), async () => edit(t)), button(I18n.t("删除"), async () => {
                 if (!confirm(I18n.t("删除此推流目标及其凭据？")))
                     return;
+                checkTarget(profile, t);
                 await http("/api/destinations/" + t.id, "DELETE", {});
-                await reload();
+                await refresh();
             }));
             listing.append(row);
         }
@@ -129,7 +148,6 @@ var Destinations;
         const canvas = node("canvas", "bitrate-chart");
         canvas.width = 420;
         canvas.height = 48;
-        canvas.setAttribute("aria-label", label + I18n.t("最近输出码率"));
         const detail = node("p", "help");
         article.append(legend, canvas, detail);
         if (id !== "twitcasting" &&
@@ -137,8 +155,18 @@ var Destinations;
             id !== "chzzk" &&
             id !== "cime")
             article.append(button(I18n.t("检查接入点"), async () => {
-                const r = await http("/api/destinations/" + id + "/probe", "POST", {});
-                notify(label +
+                let r;
+                try {
+                    r = await http("/api/destinations/" + id + "/probe", "POST", {});
+                }
+                catch (err) {
+                    if (!article.isConnected)
+                        return;
+                    throw err;
+                }
+                if (!article.isConnected)
+                    return;
+                notify((legend.textContent || label) +
                     " · " +
                     (r.tls ? "RTMPS" : "RTMP") +
                     I18n.t(" 握手成功，耗时 ") +
@@ -170,13 +198,25 @@ var Destinations;
         for (const t of list) {
             const c = history.get(t.id) ?? addChart(t.id, t.label);
             c.legend.textContent = t.label;
+            c.canvas.setAttribute("aria-label", t.label + I18n.t("最近输出码率"));
         }
     }
-    async function reload() {
-        targets = await http("/api/destinations");
+    function syncList() {
+        const incoming = cfg.destinations ?? [];
+        if (JSON.stringify(targets) === JSON.stringify(incoming))
+            return;
+        // A changed endpoint has a different bitrate history. Retire its
+        // chart, including any outstanding probe that targeted the old URL.
+        for (const next of incoming) {
+            const old = targets.find((t) => t.id === next.id);
+            if (old && old.secretRevision !== next.secretRevision) {
+                history.get(next.id)?.canvas.parentElement?.remove();
+                history.delete(next.id);
+            }
+        }
+        targets = incoming;
         enumerate();
         syncCharts();
-        status(latest);
     }
     function trace(chart) {
         const c = chart.canvas.getContext("2d");
@@ -224,6 +264,7 @@ var Destinations;
         latest = outputs;
         if (!listing)
             return;
+        syncList();
         if (!!statusData?.twitcasting?.ready !== history.has("twitcasting") ||
             !!statusData?.cime?.ready !== history.has("cime") ||
             !!statusData?.chzzk?.ready !== history.has("chzzk") ||
@@ -282,10 +323,10 @@ var Destinations;
     }
     Destinations.status = status;
     function enabledCount() {
-        return targets.filter((t) => t.enabled).length;
+        return cfg.destinations?.filter((t) => t.enabled).length ?? 0;
     }
     Destinations.enabledCount = enabledCount;
-    async function init() {
+    function init() {
         section = document.querySelector(".destinations");
         if (!section || listing)
             return;
@@ -322,9 +363,13 @@ var Destinations;
         };
         editor = node("dialog", "destination-editor");
         editor.setAttribute("aria-label", I18n.t("推流目标设置"));
-        editor.onclose = () => editor.replaceChildren();
+        editor.onclose = () => {
+            if (!editor.open)
+                editor.replaceChildren();
+        };
         section.append(listing, add, panel, editor);
-        await reload();
+        syncCharts();
+        status(latest);
     }
     Destinations.init = init;
 })(Destinations || (Destinations = {}));
