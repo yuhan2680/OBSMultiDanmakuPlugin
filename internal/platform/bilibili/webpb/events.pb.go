@@ -28,7 +28,11 @@ type Interaction struct {
 	Uid           int64                  `protobuf:"varint,1,opt,name=uid,proto3" json:"uid,omitempty"`
 	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	Type          int32                  `protobuf:"varint,5,opt,name=type,proto3" json:"type,omitempty"`
+	RoomId        int64                  `protobuf:"varint,6,opt,name=room_id,json=roomId,proto3" json:"room_id,omitempty"`
 	Timestamp     int64                  `protobuf:"varint,7,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
+	FansMedal     *Interaction_FansMedal `protobuf:"bytes,9,opt,name=fans_medal,json=fansMedal,proto3" json:"fans_medal,omitempty"`
+	IsMystery     bool                   `protobuf:"varint,21,opt,name=is_mystery,json=isMystery,proto3" json:"is_mystery,omitempty"`
+	Viewer        *Viewer                `protobuf:"bytes,22,opt,name=viewer,proto3" json:"viewer,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -84,11 +88,91 @@ func (x *Interaction) GetType() int32 {
 	return 0
 }
 
+func (x *Interaction) GetRoomId() int64 {
+	if x != nil {
+		return x.RoomId
+	}
+	return 0
+}
+
 func (x *Interaction) GetTimestamp() int64 {
 	if x != nil {
 		return x.Timestamp
 	}
 	return 0
+}
+
+func (x *Interaction) GetFansMedal() *Interaction_FansMedal {
+	if x != nil {
+		return x.FansMedal
+	}
+	return nil
+}
+
+func (x *Interaction) GetIsMystery() bool {
+	if x != nil {
+		return x.IsMystery
+	}
+	return false
+}
+
+func (x *Interaction) GetViewer() *Viewer {
+	if x != nil {
+		return x.Viewer
+	}
+	return nil
+}
+
+type Viewer struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Base          *Viewer_Base           `protobuf:"bytes,2,opt,name=base,proto3" json:"base,omitempty"`
+	Guard         *Viewer_Guard          `protobuf:"bytes,6,opt,name=guard,proto3" json:"guard,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Viewer) Reset() {
+	*x = Viewer{}
+	mi := &file_internal_platform_bilibili_webpb_events_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Viewer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Viewer) ProtoMessage() {}
+
+func (x *Viewer) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_platform_bilibili_webpb_events_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Viewer.ProtoReflect.Descriptor instead.
+func (*Viewer) Descriptor() ([]byte, []int) {
+	return file_internal_platform_bilibili_webpb_events_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *Viewer) GetBase() *Viewer_Base {
+	if x != nil {
+		return x.Base
+	}
+	return nil
+}
+
+func (x *Viewer) GetGuard() *Viewer_Guard {
+	if x != nil {
+		return x.Guard
+	}
+	return nil
 }
 
 type Gift struct {
@@ -105,7 +189,7 @@ type Gift struct {
 
 func (x *Gift) Reset() {
 	*x = Gift{}
-	mi := &file_internal_platform_bilibili_webpb_events_proto_msgTypes[1]
+	mi := &file_internal_platform_bilibili_webpb_events_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -117,7 +201,7 @@ func (x *Gift) String() string {
 func (*Gift) ProtoMessage() {}
 
 func (x *Gift) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_platform_bilibili_webpb_events_proto_msgTypes[1]
+	mi := &file_internal_platform_bilibili_webpb_events_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -130,7 +214,7 @@ func (x *Gift) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Gift.ProtoReflect.Descriptor instead.
 func (*Gift) Descriptor() ([]byte, []int) {
-	return file_internal_platform_bilibili_webpb_events_proto_rawDescGZIP(), []int{1}
+	return file_internal_platform_bilibili_webpb_events_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Gift) GetName() string {
@@ -180,14 +264,17 @@ type GiftBatch struct {
 	Uid           int64                  `protobuf:"varint,1,opt,name=uid,proto3" json:"uid,omitempty"`
 	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	GuardLevel    int32                  `protobuf:"varint,5,opt,name=guard_level,json=guardLevel,proto3" json:"guard_level,omitempty"`
+	Medal         *GiftBatch_Medal       `protobuf:"bytes,8,opt,name=medal,proto3" json:"medal,omitempty"`
+	BlindGift     *GiftBatch_BlindGift   `protobuf:"bytes,9,opt,name=blind_gift,json=blindGift,proto3" json:"blind_gift,omitempty"`
 	Gifts         []*Gift                `protobuf:"bytes,10,rep,name=gifts,proto3" json:"gifts,omitempty"`
+	Sender        *Viewer                `protobuf:"bytes,15,opt,name=sender,proto3" json:"sender,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GiftBatch) Reset() {
 	*x = GiftBatch{}
-	mi := &file_internal_platform_bilibili_webpb_events_proto_msgTypes[2]
+	mi := &file_internal_platform_bilibili_webpb_events_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -199,7 +286,7 @@ func (x *GiftBatch) String() string {
 func (*GiftBatch) ProtoMessage() {}
 
 func (x *GiftBatch) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_platform_bilibili_webpb_events_proto_msgTypes[2]
+	mi := &file_internal_platform_bilibili_webpb_events_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -212,7 +299,7 @@ func (x *GiftBatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GiftBatch.ProtoReflect.Descriptor instead.
 func (*GiftBatch) Descriptor() ([]byte, []int) {
-	return file_internal_platform_bilibili_webpb_events_proto_rawDescGZIP(), []int{2}
+	return file_internal_platform_bilibili_webpb_events_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *GiftBatch) GetUid() int64 {
@@ -236,6 +323,20 @@ func (x *GiftBatch) GetGuardLevel() int32 {
 	return 0
 }
 
+func (x *GiftBatch) GetMedal() *GiftBatch_Medal {
+	if x != nil {
+		return x.Medal
+	}
+	return nil
+}
+
+func (x *GiftBatch) GetBlindGift() *GiftBatch_BlindGift {
+	if x != nil {
+		return x.BlindGift
+	}
+	return nil
+}
+
 func (x *GiftBatch) GetGifts() []*Gift {
 	if x != nil {
 		return x.Gifts
@@ -243,16 +344,284 @@ func (x *GiftBatch) GetGifts() []*Gift {
 	return nil
 }
 
+func (x *GiftBatch) GetSender() *Viewer {
+	if x != nil {
+		return x.Sender
+	}
+	return nil
+}
+
+type Interaction_FansMedal struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Level         int32                  `protobuf:"varint,2,opt,name=level,proto3" json:"level,omitempty"`
+	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Interaction_FansMedal) Reset() {
+	*x = Interaction_FansMedal{}
+	mi := &file_internal_platform_bilibili_webpb_events_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Interaction_FansMedal) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Interaction_FansMedal) ProtoMessage() {}
+
+func (x *Interaction_FansMedal) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_platform_bilibili_webpb_events_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Interaction_FansMedal.ProtoReflect.Descriptor instead.
+func (*Interaction_FansMedal) Descriptor() ([]byte, []int) {
+	return file_internal_platform_bilibili_webpb_events_proto_rawDescGZIP(), []int{0, 0}
+}
+
+func (x *Interaction_FansMedal) GetLevel() int32 {
+	if x != nil {
+		return x.Level
+	}
+	return 0
+}
+
+func (x *Interaction_FansMedal) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type Viewer_Base struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	IsMystery     bool                   `protobuf:"varint,4,opt,name=is_mystery,json=isMystery,proto3" json:"is_mystery,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Viewer_Base) Reset() {
+	*x = Viewer_Base{}
+	mi := &file_internal_platform_bilibili_webpb_events_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Viewer_Base) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Viewer_Base) ProtoMessage() {}
+
+func (x *Viewer_Base) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_platform_bilibili_webpb_events_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Viewer_Base.ProtoReflect.Descriptor instead.
+func (*Viewer_Base) Descriptor() ([]byte, []int) {
+	return file_internal_platform_bilibili_webpb_events_proto_rawDescGZIP(), []int{1, 0}
+}
+
+func (x *Viewer_Base) GetIsMystery() bool {
+	if x != nil {
+		return x.IsMystery
+	}
+	return false
+}
+
+type Viewer_Guard struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Level         int32                  `protobuf:"varint,1,opt,name=level,proto3" json:"level,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Viewer_Guard) Reset() {
+	*x = Viewer_Guard{}
+	mi := &file_internal_platform_bilibili_webpb_events_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Viewer_Guard) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Viewer_Guard) ProtoMessage() {}
+
+func (x *Viewer_Guard) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_platform_bilibili_webpb_events_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Viewer_Guard.ProtoReflect.Descriptor instead.
+func (*Viewer_Guard) Descriptor() ([]byte, []int) {
+	return file_internal_platform_bilibili_webpb_events_proto_rawDescGZIP(), []int{1, 1}
+}
+
+func (x *Viewer_Guard) GetLevel() int32 {
+	if x != nil {
+		return x.Level
+	}
+	return 0
+}
+
+type GiftBatch_Medal struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Level         int32                  `protobuf:"varint,5,opt,name=level,proto3" json:"level,omitempty"`
+	Name          string                 `protobuf:"bytes,6,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GiftBatch_Medal) Reset() {
+	*x = GiftBatch_Medal{}
+	mi := &file_internal_platform_bilibili_webpb_events_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GiftBatch_Medal) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GiftBatch_Medal) ProtoMessage() {}
+
+func (x *GiftBatch_Medal) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_platform_bilibili_webpb_events_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GiftBatch_Medal.ProtoReflect.Descriptor instead.
+func (*GiftBatch_Medal) Descriptor() ([]byte, []int) {
+	return file_internal_platform_bilibili_webpb_events_proto_rawDescGZIP(), []int{3, 0}
+}
+
+func (x *GiftBatch_Medal) GetLevel() int32 {
+	if x != nil {
+		return x.Level
+	}
+	return 0
+}
+
+func (x *GiftBatch_Medal) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type GiftBatch_BlindGift struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OriginalId    int64                  `protobuf:"varint,2,opt,name=original_id,json=originalId,proto3" json:"original_id,omitempty"`
+	OriginalName  string                 `protobuf:"bytes,3,opt,name=original_name,json=originalName,proto3" json:"original_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GiftBatch_BlindGift) Reset() {
+	*x = GiftBatch_BlindGift{}
+	mi := &file_internal_platform_bilibili_webpb_events_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GiftBatch_BlindGift) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GiftBatch_BlindGift) ProtoMessage() {}
+
+func (x *GiftBatch_BlindGift) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_platform_bilibili_webpb_events_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GiftBatch_BlindGift.ProtoReflect.Descriptor instead.
+func (*GiftBatch_BlindGift) Descriptor() ([]byte, []int) {
+	return file_internal_platform_bilibili_webpb_events_proto_rawDescGZIP(), []int{3, 1}
+}
+
+func (x *GiftBatch_BlindGift) GetOriginalId() int64 {
+	if x != nil {
+		return x.OriginalId
+	}
+	return 0
+}
+
+func (x *GiftBatch_BlindGift) GetOriginalName() string {
+	if x != nil {
+		return x.OriginalName
+	}
+	return ""
+}
+
 var File_internal_platform_bilibili_webpb_events_proto protoreflect.FileDescriptor
 
 const file_internal_platform_bilibili_webpb_events_proto_rawDesc = "" +
 	"\n" +
-	"-internal/platform/bilibili/webpb/events.proto\x12\x13bilibili.web.events\"e\n" +
+	"-internal/platform/bilibili/webpb/events.proto\x12\x13bilibili.web.events\"\xd4\x02\n" +
 	"\vInteraction\x12\x10\n" +
 	"\x03uid\x18\x01 \x01(\x03R\x03uid\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
-	"\x04type\x18\x05 \x01(\x05R\x04type\x12\x1c\n" +
-	"\ttimestamp\x18\a \x01(\x03R\ttimestamp\"\x9a\x01\n" +
+	"\x04type\x18\x05 \x01(\x05R\x04type\x12\x17\n" +
+	"\aroom_id\x18\x06 \x01(\x03R\x06roomId\x12\x1c\n" +
+	"\ttimestamp\x18\a \x01(\x03R\ttimestamp\x12I\n" +
+	"\n" +
+	"fans_medal\x18\t \x01(\v2*.bilibili.web.events.Interaction.FansMedalR\tfansMedal\x12\x1d\n" +
+	"\n" +
+	"is_mystery\x18\x15 \x01(\bR\tisMystery\x123\n" +
+	"\x06viewer\x18\x16 \x01(\v2\x1b.bilibili.web.events.ViewerR\x06viewer\x1a5\n" +
+	"\tFansMedal\x12\x14\n" +
+	"\x05level\x18\x02 \x01(\x05R\x05level\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\"\xbd\x01\n" +
+	"\x06Viewer\x124\n" +
+	"\x04base\x18\x02 \x01(\v2 .bilibili.web.events.Viewer.BaseR\x04base\x127\n" +
+	"\x05guard\x18\x06 \x01(\v2!.bilibili.web.events.Viewer.GuardR\x05guard\x1a%\n" +
+	"\x04Base\x12\x1d\n" +
+	"\n" +
+	"is_mystery\x18\x04 \x01(\bR\tisMystery\x1a\x1d\n" +
+	"\x05Guard\x12\x14\n" +
+	"\x05level\x18\x01 \x01(\x05R\x05level\"\x9a\x01\n" +
 	"\x04Gift\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
 	"\x05count\x18\x03 \x01(\x03R\x05count\x12\x14\n" +
@@ -260,14 +629,25 @@ const file_internal_platform_bilibili_webpb_events_proto_rawDesc = "" +
 	"\x04coin\x18\b \x01(\tR\x04coin\x12 \n" +
 	"\vtransaction\x18\t \x01(\tR\vtransaction\x12\x1c\n" +
 	"\ttimestamp\x18\n" +
-	" \x01(\x03R\ttimestamp\"\x83\x01\n" +
+	" \x01(\x03R\ttimestamp\"\xc3\x03\n" +
 	"\tGiftBatch\x12\x10\n" +
 	"\x03uid\x18\x01 \x01(\x03R\x03uid\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1f\n" +
 	"\vguard_level\x18\x05 \x01(\x05R\n" +
-	"guardLevel\x12/\n" +
+	"guardLevel\x12:\n" +
+	"\x05medal\x18\b \x01(\v2$.bilibili.web.events.GiftBatch.MedalR\x05medal\x12G\n" +
+	"\n" +
+	"blind_gift\x18\t \x01(\v2(.bilibili.web.events.GiftBatch.BlindGiftR\tblindGift\x12/\n" +
 	"\x05gifts\x18\n" +
-	" \x03(\v2\x19.bilibili.web.events.GiftR\x05giftsBMZKgithub.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/bilibili/webpbb\x06proto3"
+	" \x03(\v2\x19.bilibili.web.events.GiftR\x05gifts\x123\n" +
+	"\x06sender\x18\x0f \x01(\v2\x1b.bilibili.web.events.ViewerR\x06sender\x1a1\n" +
+	"\x05Medal\x12\x14\n" +
+	"\x05level\x18\x05 \x01(\x05R\x05level\x12\x12\n" +
+	"\x04name\x18\x06 \x01(\tR\x04name\x1aQ\n" +
+	"\tBlindGift\x12\x1f\n" +
+	"\voriginal_id\x18\x02 \x01(\x03R\n" +
+	"originalId\x12#\n" +
+	"\roriginal_name\x18\x03 \x01(\tR\foriginalNameBMZKgithub.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/bilibili/webpbb\x06proto3"
 
 var (
 	file_internal_platform_bilibili_webpb_events_proto_rawDescOnce sync.Once
@@ -281,19 +661,32 @@ func file_internal_platform_bilibili_webpb_events_proto_rawDescGZIP() []byte {
 	return file_internal_platform_bilibili_webpb_events_proto_rawDescData
 }
 
-var file_internal_platform_bilibili_webpb_events_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_internal_platform_bilibili_webpb_events_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_internal_platform_bilibili_webpb_events_proto_goTypes = []any{
-	(*Interaction)(nil), // 0: bilibili.web.events.Interaction
-	(*Gift)(nil),        // 1: bilibili.web.events.Gift
-	(*GiftBatch)(nil),   // 2: bilibili.web.events.GiftBatch
+	(*Interaction)(nil),           // 0: bilibili.web.events.Interaction
+	(*Viewer)(nil),                // 1: bilibili.web.events.Viewer
+	(*Gift)(nil),                  // 2: bilibili.web.events.Gift
+	(*GiftBatch)(nil),             // 3: bilibili.web.events.GiftBatch
+	(*Interaction_FansMedal)(nil), // 4: bilibili.web.events.Interaction.FansMedal
+	(*Viewer_Base)(nil),           // 5: bilibili.web.events.Viewer.Base
+	(*Viewer_Guard)(nil),          // 6: bilibili.web.events.Viewer.Guard
+	(*GiftBatch_Medal)(nil),       // 7: bilibili.web.events.GiftBatch.Medal
+	(*GiftBatch_BlindGift)(nil),   // 8: bilibili.web.events.GiftBatch.BlindGift
 }
 var file_internal_platform_bilibili_webpb_events_proto_depIdxs = []int32{
-	1, // 0: bilibili.web.events.GiftBatch.gifts:type_name -> bilibili.web.events.Gift
-	1, // [1:1] is the sub-list for method output_type
-	1, // [1:1] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	4, // 0: bilibili.web.events.Interaction.fans_medal:type_name -> bilibili.web.events.Interaction.FansMedal
+	1, // 1: bilibili.web.events.Interaction.viewer:type_name -> bilibili.web.events.Viewer
+	5, // 2: bilibili.web.events.Viewer.base:type_name -> bilibili.web.events.Viewer.Base
+	6, // 3: bilibili.web.events.Viewer.guard:type_name -> bilibili.web.events.Viewer.Guard
+	7, // 4: bilibili.web.events.GiftBatch.medal:type_name -> bilibili.web.events.GiftBatch.Medal
+	8, // 5: bilibili.web.events.GiftBatch.blind_gift:type_name -> bilibili.web.events.GiftBatch.BlindGift
+	2, // 6: bilibili.web.events.GiftBatch.gifts:type_name -> bilibili.web.events.Gift
+	1, // 7: bilibili.web.events.GiftBatch.sender:type_name -> bilibili.web.events.Viewer
+	8, // [8:8] is the sub-list for method output_type
+	8, // [8:8] is the sub-list for method input_type
+	8, // [8:8] is the sub-list for extension type_name
+	8, // [8:8] is the sub-list for extension extendee
+	0, // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_internal_platform_bilibili_webpb_events_proto_init() }
@@ -307,7 +700,7 @@ func file_internal_platform_bilibili_webpb_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_internal_platform_bilibili_webpb_events_proto_rawDesc), len(file_internal_platform_bilibili_webpb_events_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

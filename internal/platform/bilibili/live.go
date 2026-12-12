@@ -251,17 +251,16 @@ func handleEvent(body []byte, gameID, room string, emit func(chat.Event)) error 
 		return nil
 	}
 	var d struct {
-		GameID     string `json:"game_id"`
-		Room       int64  `json:"room_id"`
-		User       string `json:"uname"`
-		OpenID     string `json:"open_id"`
-		Text       string `json:"msg"`
-		ID         string `json:"msg_id"`
-		Time       int64  `json:"timestamp"`
-		Gift       string `json:"gift_name"`
-		Num        int64  `json:"gift_num"`
-		Price      int64
-		Paid       bool
+		GameID string `json:"game_id"`
+		Room   int64  `json:"room_id"`
+		User   string `json:"uname"`
+		OpenID string `json:"open_id"`
+		Text   string `json:"msg"`
+		ID     string `json:"msg_id"`
+		Time   int64  `json:"timestamp"`
+		openGift
+		Reply      string `json:"reply_uname"`
+		Glory      int    `json:"glory_level"`
 		Message    string
 		MessageID  int64   `json:"message_id"`
 		MessageIDs []int64 `json:"message_ids"`
@@ -291,9 +290,7 @@ func handleEvent(body []byte, gameID, room string, emit func(chat.Event)) error 
 	if d.WearsMedal {
 		e.Badges = medal(d.MedalName, d.MedalLevel)
 	}
-	if d.Guard >= 1 && d.Guard <= 3 {
-		e.Badges = joinBadges(e.Badges, guardName(d.Guard))
-	}
+	addGuard(&e, d.Guard)
 	if d.Admin == 1 {
 		e.Badges = joinBadges(e.Badges, "房管")
 	}
@@ -311,7 +308,10 @@ func handleEvent(body []byte, gameID, room string, emit func(chat.Event)) error 
 		e.Text = "直播已开始"
 	case "LIVE_OPEN_PLATFORM_DM":
 		e.Kind = "text"
-		e.Text = d.Text
+		e.Text = withReply(d.Text, d.Reply)
+		if d.Glory > 0 {
+			e.Badges = joinBadges(e.Badges, "荣耀 "+strconv.Itoa(d.Glory)+"级")
+		}
 		if d.DMType == 1 {
 			e.Emotes = d.Text
 		}
@@ -328,13 +328,8 @@ func handleEvent(body []byte, gameID, room string, emit func(chat.Event)) error 
 		e.Kind = "join"
 		e.Text = "进入直播间"
 	case "LIVE_OPEN_PLATFORM_SEND_GIFT":
-		if d.Gift == "" || d.Num <= 0 {
+		if !d.openGift.fill(&e) {
 			return nil
-		}
-		e.Kind = "gift"
-		e.Text = d.Gift + " ×" + strconv.FormatInt(d.Num, 10)
-		if d.Paid && d.Price > 0 {
-			e.SourceUnits = strconv.FormatInt(d.Price, 10) + " 金瓜子/个"
 		}
 	case "LIVE_OPEN_PLATFORM_SUPER_CHAT":
 		e.Kind = "super_chat"
@@ -349,9 +344,7 @@ func handleEvent(body []byte, gameID, room string, emit func(chat.Event)) error 
 		e.Kind = "membership"
 		e.Text = guardName(d.Guard)
 		e.AuthorID, e.AuthorName = d.UserInfo.OpenID, d.UserInfo.Name
-		if d.Count > 0 {
-			e.SourceUnits = strconv.FormatInt(d.Count, 10) + " " + d.Unit
-		}
+		e.SourceUnits = guardUnits(d.Count, d.Unit, d.Price)
 	case "LIVE_OPEN_PLATFORM_SUPER_CHAT_DEL":
 		for _, id := range d.MessageIDs[:min(256, len(d.MessageIDs))] {
 			if id <= 0 {

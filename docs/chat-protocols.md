@@ -38,13 +38,19 @@ Web 模式默认使用访客身份。许可涵盖登录读取时，可在设置�
 
 两种 Web 接入方式都使用 30 秒 WebSocket 心跳和有界 zlib/Brotli 解包。可显示弹幕及其表情标识、粉丝勋章和房管身份、礼物及原始单位、醒目留言与撤回、大航海、进房、关注、分享、点赞和上下播事件。`INTERACT_WORD_V2`、`SEND_GIFT_V2` 的 Protobuf 消息与旧版 JSON 消息按相同的来源和房间展示。协议回归使用本地样例和模拟房间服务。[Web 消息模型参考](https://github.com/xfgryujk/blivedm/tree/dev/blivedm/models)
 
+- **弹幕和回复**。网页弹幕有稳定编号时按房间去重，保留可见的回复对象和匹配正文的表情代码。开放平台支持回复对象与荣耀等级。两种模式都处理醒目留言下线。当前无法确认普通弹幕的撤回通知。
+- **礼物和大航海**。开放平台按连击编号和累计次数更新同一条礼物，乱序计数不会覆盖更高次数。单价和实际价值有差异时分开标明。盲盒只显示平台给出的信息，短期大航海保留完整时长。网页普通礼物和新版批量礼物用交易编号的摘要去重，聊天和导出中不显示原始交易编号。
+- **匿名身份**。网页标记为神秘用户时，隐藏账号、昵称和徽章。新版进房消息中的房间编号必须与当前连接一致。未提供的金额和身份不做推断。
+
+对应字段可查阅[互动消息](https://github.com/m42vin/bilibili-live-bridge/blob/363e4ca5a8008b18f196c8648414be519c424fe1/docs/open-live/websocket-commands.md)、[网页弹幕](https://github.com/pskdje/bilibili_live_message_stream/blob/edd286a78c94fc1b9623695b5767bccc8d52e19d/docs/cmd/DANMU_MSG.md)、[批量礼物](https://github.com/pskdje/bilibili_live_message_stream/blob/edd286a78c94fc1b9623695b5767bccc8d52e19d/protobuf/bilibili/live/gift/v1.proto)和[进房等互动](https://github.com/pskdje/bilibili_live_message_stream/blob/edd286a78c94fc1b9623695b5767bccc8d52e19d/protobuf/bilibili/live/xuserreward/v1.proto)。
+
 ## 私有表情显示
 
 在「聊天与弹幕 → 视图设置 → 表情包」选择 Twitch、7TV、BetterTTV 或 FrankerFaceZ，再点击「加载公共表情包」。Twitch 使用已授权的 User Access Token 获取全局表情目录。其他三项查询所选服务的公共全局目录。程序只在点击并确认时批量下载，服务端可看到本机公网 IP 和该次同步请求。图片请求只包含目录中的资源 ID。浏览器从本机内存读取图片，聊天正文、房间、用户名和令牌都不会发送给图片服务。[Twitch Global Emotes](https://dev.twitch.tv/docs/api/reference/chat/#get-global-emotes) · [7TV 公共目录](https://7tv.io/v3/emote-sets/global) · [BetterTTV 开发者](https://betterttv.com/developers) · [FrankerFaceZ 公共目录](https://www.frankerfacez.com/developers)
 
 加载前先选表情来源和适用平台。Twitch 可加载全部四种公共包。[7TV](https://github.com/SevenTV/Extension) 还支持 Kick 和 YouTube，[BetterTTV](https://betterttv.com/developers) 也可用于 YouTube。启用第二个平台时复用已有公共图片，不重复请求。只替换明确选中的平台，其他房间的原文保持不变。每来源一次最多处理 192 项和 8 MiB 图像，仅采用校验过的位图。Twitch 原生表情还会核对消息携带的表情 ID。7TV、BTTV、FFZ 采用各自在全局目录内的完整代码，FFZ 仅读取默认集合。加载失败时保留原有缓存与可读文本。切换直播方案、更换平台账号或房间、重新授权或清除凭据时，程序会取消旧目录同步并清空该会话的公共包和本机导入图片。旧图片地址随即失效。还可以在视图设置中手动清除缓存，程序退出时自动释放。
 
-所有平台都支持导入拥有使用权的本机图片。在「导入本机表情」选择平台、填写原始代码并选择 PNG、JPEG、GIF 或 WebP，单张限 64 KiB 和 384 × 384 像素，每个平台最多 64 项，全部导入图片合计最多 12 MiB。程序按来源逐词匹配代码，不同平台可以使用同码异图。登记只影响本机显示，导出或复制消息仍使用源文本。平台专属、订阅专属及频道自定义表情可通过此方式补充。
+所有平台都支持导入拥有使用权的本机图片。在「导入本机表情」选择平台、填写原始代码并选择 PNG、JPEG、GIF 或 WebP，单张限 64 KiB 和 384 × 384 像素，每个平台最多 64 项，全部导入图片合计最多 12 MiB。程序按平台匹配完整代码，同一个代码可对应不同的图片。方括号包围的本机代码也能紧贴中文或连续出现，如 `你好[微笑][微笑]`。每条最多显示 32 张，加载失败时还原代码。登记只影响本机显示，导出或复制消息仍使用源文本。平台专属、订阅专属及频道自定义表情可通过此方式补充。
 
 ## YouTube 私有合组 G4
 

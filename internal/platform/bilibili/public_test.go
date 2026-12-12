@@ -208,7 +208,7 @@ func TestNativeWebEventSamples(t *testing.T) {
 		{`{"cmd":"LIKE_INFO_V3_CLICK","data":{"uname":"冬舟","like_text":"给主播点赞","like_count":3}}`, "like", "给主播点赞", "", "", "3 次", ""},
 		{`{"cmd":"INTERACT_WORD","data":{"uname":"冬舟","msg_type":3,"roomid":99}}`, "share", "分享了直播间", "", "", "", ""},
 		{`{"cmd":"INTERACT_WORD_V2","data":{"pb":"CEcSBuWGrOiInygCOIDiz6oG"}}`, "follow", "关注了主播", "", "", "", ""},
-		{`{"cmd":"SEND_GIFT_V2","data":{"pb":"CEcSBuWGrOiInygDUh8SA+aYnxgCONAPQgRnb2xkSgdvcmRlci0xUIDiz6oG"}}`, "gift", "星 ×2", "舰长", "", "2000 gold", "gift:order-1"},
+		{`{"cmd":"SEND_GIFT_V2","data":{"pb":"CEcSBuWGrOiInygDUh8SA+aYnxgCONAPQgRnb2xkSgdvcmRlci0xUIDiz6oG"}}`, "gift", "星 ×2", "舰长", "", "2000 gold", biliKey("gift", "order-1")},
 	} {
 		var events []chat.Event
 		err := webEvent([]byte(tc.raw), "99", func(e chat.Event) { events = append(events, e) })

@@ -47,6 +47,12 @@ const viewsProbe = `
     const localRendered=EmotePacks.render({...make(9,"bilibili"),text:"[微笑]"}),localImage=localRendered.querySelector("img");
     expect(localImage?.alt==="[微笑]" && (await fetch(localImage.src)).headers.get("Content-Type")==="image/png","本机图像导入与读取");
     expect(!EmotePacks.render({...make(9,"youtube"),text:"[微笑]"}).querySelector("img"),"按来源渲染本机表情");
+    const inline=EmotePacks.render({...make(9,"bilibili"),text:"☀早[微笑][微笑]呀[未知] https://example.org/[微笑]"});
+    expect(inline.querySelectorAll("img").length===2&&inline.textContent==="☀早呀[未知] https://example.org/[微笑]","中文连排表情应保留原文和链接");
+    for(const img of [...inline.querySelectorAll("img")])img.dispatchEvent(new Event("error"));
+    expect(inline.textContent==="☀早[微笑][微笑]呀[未知] https://example.org/[微笑]","图片不可用时还原原文");
+    const many=EmotePacks.render({...make(9,"bilibili"),text:"[微笑]".repeat(34)});
+    expect(many.querySelectorAll("img").length===32&&many.textContent==="[微笑][微笑]","单条图片上限和原文保留");
     EmotePacks.setItems(await http("/api/emotes/import","POST",{platform:"showlive",name:"[微笑]",data:canvas.toDataURL("image/png").split(",")[1]}));
     const extraEmote=EmotePacks.render({...make(9,"showlive"),text:"[微笑]"}).querySelector("img");
     expect(extraEmote&&extraEmote.src!==localImage.src&&extraEmote.src.includes("/showlive-local/"),"扩展平台同码图片隔离");

@@ -1,8 +1,11 @@
 package bilibili
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"strconv"
+	"strings"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/bilibili/webpb"
@@ -23,6 +26,33 @@ func joinBadges(a, b string) string {
 		return a
 	}
 	return a + " · " + b
+}
+
+// Keep a stable, namespaced key for replays and both gift encodings.
+// Neither payment transaction references nor combo IDs belong in exports.
+func biliKey(kind string, parts ...string) string {
+	h := sha256.New()
+	for _, s := range parts {
+		h.Write([]byte(strconv.Itoa(len(s)) + ":" + s))
+	}
+	return kind + ":" + hex.EncodeToString(h.Sum(nil)[:16])
+}
+
+func privateViewer(e *chat.Event) {
+	e.AuthorName, e.AuthorID, e.Badges = "匿名", "", ""
+}
+
+func addGuard(e *chat.Event, level int) {
+	if level >= 1 && level <= 3 {
+		e.Badges = joinBadges(e.Badges, guardName(level))
+	}
+}
+
+func blindGift(name, original string) string {
+	if label := strings.TrimSpace(original); label != "" && label != name && len(label) <= 256 {
+		return label + " · " + name
+	}
+	return "盲盒 · " + name
 }
 func interaction(kind int32) (string, string) {
 	switch kind {
@@ -50,15 +80,15 @@ func publishGift(e chat.Event, name string, count, total int64, coin, transactio
 	e.Kind = "gift"
 	e.Text = name + " ×" + strconv.FormatInt(count, 10)
 	if (coin == "gold" || coin == "silver") && total > 0 {
-		e.SourceUnits = strconv.FormatInt(total, 10) + " " + coin
+		e.SourceUnits = joinBadges(e.SourceUnits, strconv.FormatInt(total, 10)+" "+coin)
 	}
-	if transaction != "" && transaction != "0" {
-		e.EventID = "gift:" + transaction
+	if transaction = strings.TrimSpace(transaction); transaction != "" && transaction != "0" {
+		e.EventID = biliKey("gift", transaction)
 	}
 	emit(e)
 }
 
-func webProtoEvent(cmd, encoded string, e chat.Event, emit func(chat.Event)) error {
+func webProtoEvent(cmd, encoded string, e chat.Event, mystery bool, emit func(chat.Event)) error {
 	if encoded == "" || len(encoded) > 128<<10 {
 		return errFrame
 	}
@@ -73,12 +103,20 @@ func webProtoEvent(cmd, encoded string, e chat.Event, emit func(chat.Event)) err
 		if err := dec.Unmarshal(data, &user); err != nil {
 			return errFrame
 		}
+		if user.RoomId != 0 && strconv.FormatInt(user.RoomId, 10) != e.RoomID {
+			return nil
+		}
 		e.Kind, e.Text = interaction(user.Type)
 		if e.Text != "" {
 			if user.Uid > 0 {
 				e.AuthorID = strconv.FormatInt(user.Uid, 10)
 			}
 			e.AuthorName = user.Name
+			e.Badges = medal(user.FansMedal.GetName(), int(user.FansMedal.GetLevel()))
+			addGuard(&e, int(user.Viewer.GetGuard().GetLevel()))
+			if mystery || user.IsMystery || user.Viewer.GetBase().GetIsMystery() {
+				privateViewer(&e)
+			}
 			e.PublishedAt = webStamp(user.Timestamp)
 			emit(e)
 		}
@@ -91,12 +129,22 @@ func webProtoEvent(cmd, encoded string, e chat.Event, emit func(chat.Event)) err
 		if batch.Uid > 0 {
 			e.AuthorID = strconv.FormatInt(batch.Uid, 10)
 		}
-		if batch.GuardLevel >= 1 && batch.GuardLevel <= 3 {
-			e.Badges = guardName(int(batch.GuardLevel))
+		e.Badges = medal(batch.Medal.GetName(), int(batch.Medal.GetLevel()))
+		guard := batch.GuardLevel
+		if guard == 0 {
+			guard = batch.Sender.GetGuard().GetLevel()
+		}
+		addGuard(&e, int(guard))
+		if mystery || batch.Sender.GetBase().GetIsMystery() {
+			privateViewer(&e)
 		}
 		for _, g := range batch.Gifts {
 			e.PublishedAt = webStamp(g.Timestamp)
-			publishGift(e, g.Name, g.Count, g.Total, g.Coin, g.Transaction, emit)
+			name := g.Name
+			if name != "" && batch.BlindGift.GetOriginalId() > 0 {
+				name = blindGift(name, batch.BlindGift.GetOriginalName())
+			}
+			publishGift(e, name, g.Count, g.Total, g.Coin, g.Transaction, emit)
 		}
 	}
 	return nil

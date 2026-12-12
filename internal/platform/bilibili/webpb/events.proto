@@ -5,10 +5,29 @@ option go_package = "github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platfor
 // The Web stream exposes these fields in base64 protobuf messages. Only the
 // fields consumed by the private console are declared here.
 message Interaction {
+  message FansMedal {
+    int32 level = 2;
+    string name = 3;
+  }
   int64 uid = 1;
   string name = 2;
   int32 type = 5;
+  int64 room_id = 6;
   int64 timestamp = 7;
+  FansMedal fans_medal = 9;
+  bool is_mystery = 21;
+  Viewer viewer = 22;
+}
+
+message Viewer {
+  message Base {
+    bool is_mystery = 4;
+  }
+  message Guard {
+    int32 level = 1;
+  }
+  Base base = 2;
+  Guard guard = 6;
 }
 
 message Gift {
@@ -21,8 +40,19 @@ message Gift {
 }
 
 message GiftBatch {
+  message Medal {
+    int32 level = 5;
+    string name = 6;
+  }
+  message BlindGift {
+    int64 original_id = 2;
+    string original_name = 3;
+  }
   int64 uid = 1;
   string name = 2;
   int32 guard_level = 5;
+  Medal medal = 8;
+  BlindGift blind_gift = 9;
   repeated Gift gifts = 10;
+  Viewer sender = 15;
 }

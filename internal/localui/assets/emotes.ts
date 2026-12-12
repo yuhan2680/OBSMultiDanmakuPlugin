@@ -54,8 +54,8 @@ namespace EmotePacks {
     const text = e.text || "";
     if (!count) return document.createTextNode(text);
     const fragment = document.createDocumentFragment();
-    // Only whole emote codes are substituted. Source metadata distinguishes
-    // native Twitch emotes from an identical third-party code.
+    // Source metadata distinguishes native Twitch emotes from identical
+    // third-party codes. Only self-delimiting local codes can occur inline.
     const native = new Set(
       (e.emotes ?? "").split(/[,/]/).map((s) => {
         const match =
@@ -66,18 +66,18 @@ namespace EmotePacks {
     );
     let last = 0,
       placed = 0;
-    for (const m of text.matchAll(/\S+/gu)) {
-      const code = m[0],
-        item = packs
-          .get(code)
-          ?.find((v) =>
-            v.provider.endsWith("-local")
-              ? v.provider === e.platform + "-local"
-              : e.platform === (v.platform || "twitch") &&
-                (v.provider !== "twitch" || native.has(v.id)),
-          );
-      if (!item) continue;
-      fragment.append(text.slice(last, m.index));
+    const place = (code: string, index: number, inline: boolean) => {
+      const item = packs
+        .get(code)
+        ?.find((v) =>
+          v.provider.endsWith("-local")
+            ? v.provider === e.platform + "-local"
+            : !inline &&
+              e.platform === (v.platform || "twitch") &&
+              (v.provider !== "twitch" || native.has(v.id)),
+        );
+      if (!item) return false;
+      fragment.append(text.slice(last, index));
       const img = document.createElement("img");
       img.alt = code;
       img.title =
@@ -95,8 +95,23 @@ namespace EmotePacks {
         item.id;
       img.onerror = () => img.replaceWith(document.createTextNode(code));
       fragment.append(img);
-      last = m.index! + code.length;
-      if (++placed === 32) break;
+      last = index + code.length;
+      placed++;
+      return true;
+    };
+    for (const word of text.matchAll(/\S+/gu)) {
+      const value = word[0];
+      if (
+        !place(value, word.index!, false) &&
+        value.includes("[") &&
+        !value.includes("://")
+      ) {
+        for (const code of value.matchAll(/\[[^\[\]\s]{1,94}\]/gu)) {
+          place(code[0], word.index! + code.index!, true);
+          if (placed === 32) break;
+        }
+      }
+      if (placed === 32) break;
     }
     fragment.append(text.slice(last));
     return fragment;

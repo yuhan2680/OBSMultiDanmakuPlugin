@@ -275,15 +275,25 @@ func webEvent(raw []byte, room string, emit func(chat.Event)) error {
 	var m struct {
 		Info   []json.RawMessage
 		RoomID json.Number `json:"roomid"`
+		Room   json.Number `json:"room_id"`
 		Data   struct {
-			RoomID    json.Number `json:"roomid"`
-			ID        json.Number
-			IDs       []json.Number
-			UID       json.Number
-			Uname     string
-			Msg       string                 `json:"message"`
-			User      struct{ Uname string } `json:"user_info"`
-			Gift      string                 `json:"giftName"`
+			RoomID json.Number `json:"roomid"`
+			ID     json.Number
+			IDs    []json.Number
+			UID    json.Number
+			Uname  string
+			Msg    string `json:"message"`
+			User   struct {
+				Uname   string
+				Guard   int         `json:"guard_level"`
+				Mystery mysteryFlag `json:"is_mystery"`
+			} `json:"user_info"`
+			Mystery   mysteryFlag     `json:"is_mystery"`
+			Sender    webViewer       `json:"sender_uinfo"`
+			Viewer    webViewer       `json:"uinfo"`
+			Blind     json.RawMessage `json:"blind_gift"`
+			Batch     json.RawMessage `json:"batch_combo_send"`
+			Gift      string          `json:"giftName"`
 			Num       int64
 			CoinType  string `json:"coin_type"`
 			Total     int64  `json:"total_coin"`
@@ -308,9 +318,12 @@ func webEvent(raw []byte, room string, emit func(chat.Event)) error {
 		return errFrame
 	}
 	d := m.Data
-	if (m.RoomID != "" && m.RoomID.String() != room) || (d.RoomID != "" && d.RoomID.String() != room) || (d.Room != "" && d.Room.String() != room) {
-		return nil
+	for _, scope := range []json.Number{m.RoomID, m.Room, d.RoomID, d.Room} {
+		if scope != "" && scope.String() != room {
+			return nil
+		}
 	}
+	mystery := d.Mystery || d.Sender.Base.Mystery || d.Viewer.Base.Mystery || d.User.Mystery
 	e := chat.Event{Platform: "bilibili", RoomID: room, AuthorName: d.Uname, AuthorID: d.UID.String(), ReceivedAt: time.Now().UTC()}
 	e.Badges = medal(d.Medal.Name, d.Medal.Level)
 	e.PublishedAt = webStamp(d.Time)
@@ -335,12 +348,15 @@ func webEvent(raw []byte, room string, emit func(chat.Event)) error {
 		if len(who) > 2 && json.Unmarshal(who[2], &admin) == nil && admin == 1 {
 			e.Badges = "房管"
 		}
+		hasMedal := false
 		if len(m.Info) > 3 {
 			var fields []json.RawMessage
 			var name string
 			var level int
 			if json.Unmarshal(m.Info[3], &fields) == nil && len(fields) >= 2 && json.Unmarshal(fields[0], &level) == nil && json.Unmarshal(fields[1], &name) == nil {
-				e.Badges = joinBadges(e.Badges, medal(name, level))
+				label := medal(name, level)
+				hasMedal = label != ""
+				e.Badges = joinBadges(e.Badges, label)
 			}
 		}
 		var meta []json.RawMessage
@@ -348,21 +364,33 @@ func webEvent(raw []byte, room string, emit func(chat.Event)) error {
 		if json.Unmarshal(m.Info[0], &meta) == nil && len(meta) > 4 && json.Unmarshal(meta[4], &stamp) == nil {
 			e.PublishedAt = webStamp(stamp)
 		}
-		if len(meta) > 13 {
-			var info struct {
-				Unique string `json:"emoticon_unique"`
-			}
-			data := meta[13]
-			var text string
-			if len(data) > 0 && data[0] == '"' && json.Unmarshal(data, &text) == nil {
-				data = []byte(text)
-			}
-			if json.Unmarshal(data, &info) == nil {
-				e.Emotes = info.Unique
-			}
-		}
+		webDanmaku(&e, meta, hasMedal)
 		e.Kind = "text"
 	case "SEND_GIFT":
+		if d.Gift == "" {
+			return nil
+		}
+		addGuard(&e, d.Guard)
+		if mystery {
+			privateViewer(&e)
+		}
+		var batch struct {
+			Count int64       `json:"batch_combo_num"`
+			Gift  string      `json:"gift_name"`
+			UID   json.Number `json:"uid"`
+		}
+		if webObject(d.Batch, &batch) && batch.Count > 1 && batch.Count >= d.Num && batch.Gift == d.Gift && d.UID != "" && d.UID == batch.UID {
+			e.SourceUnits = "连击 ×" + strconv.FormatInt(batch.Count, 10)
+		}
+		var blind struct {
+			ID   json.Number `json:"original_gift_id"`
+			Name string      `json:"original_gift_name"`
+		}
+		if webObject(d.Blind, &blind) {
+			if n, err := blind.ID.Int64(); err == nil && n > 0 {
+				d.Gift = blindGift(d.Gift, blind.Name)
+			}
+		}
 		var transaction string
 		if json.Unmarshal(d.TID, &transaction) != nil {
 			var number json.Number
@@ -373,7 +401,7 @@ func webEvent(raw []byte, room string, emit func(chat.Event)) error {
 		publishGift(e, d.Gift, d.Num, d.Total, d.CoinType, transaction, emit)
 		return nil
 	case "SEND_GIFT_V2", "INTERACT_WORD_V2":
-		return webProtoEvent(cmd, d.PB, e, emit)
+		return webProtoEvent(cmd, d.PB, e, bool(mystery), emit)
 	case "INTERACT_WORD":
 		e.Kind, e.Text = interaction(d.Type)
 	case "LIKE_INFO_V3_CLICK":
@@ -387,6 +415,7 @@ func webEvent(raw []byte, room string, emit func(chat.Event)) error {
 	case "SUPER_CHAT_MESSAGE":
 		e.Kind = "super_chat"
 		e.AuthorName = d.User.Uname
+		addGuard(&e, d.User.Guard)
 		e.Text = d.Msg
 		if d.ID != "" {
 			e.EventID = "sc:" + d.ID.String()
@@ -408,6 +437,9 @@ func webEvent(raw []byte, room string, emit func(chat.Event)) error {
 		if d.Num > 0 {
 			e.SourceUnits = strconv.FormatInt(d.Num, 10) + " 份"
 		}
+		if d.Price > 0 {
+			e.SourceUnits = joinBadges(e.SourceUnits, "标价 "+strconv.FormatInt(d.Price, 10)+" 金瓜子")
+		}
 	case "LIVE":
 		e.Kind = "stream_start"
 		e.Text = "直播已开始"
@@ -415,6 +447,9 @@ func webEvent(raw []byte, room string, emit func(chat.Event)) error {
 		return fmt.Errorf("哔哩哔哩直播已结束：%w", chat.ErrEnded)
 	default:
 		return nil
+	}
+	if mystery {
+		privateViewer(&e)
 	}
 	if e.Text != "" {
 		emit(e)
