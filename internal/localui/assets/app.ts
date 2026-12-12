@@ -212,6 +212,7 @@ async function http<T>(
         path === "/api/rooms/twitcasting" ||
         path === "/api/rooms/chzzk" ||
         path === "/api/rooms/cime" ||
+        path === "/api/rooms/obs17" ||
         path === "/api/rooms/kick")
     )
       headers["X-Config-Revision"] = revision;

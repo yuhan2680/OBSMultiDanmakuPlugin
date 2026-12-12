@@ -1,5 +1,17 @@
 // Traditional Chinese interface strings. Placeholders are filled with original values.
 const traditionalCatalog: Record<string, string> = {
+  "17LIVE · 官方 OBS 插件联动": "17LIVE · 官方 OBS 外掛程式聯動",
+  "请在房间内粘贴本场 17LIVE 插件的 Chat URL，核对后连接":
+    "請在房間內貼上本場 17LIVE 外掛程式的 Chat URL，確認後連線",
+  "请检查 17LIVE 官方插件的本机 Chat URL":
+    "請檢查 17LIVE 官方外掛程式的本機 Chat URL",
+  "请核对 17LIVE 官方插件的本场 Chat URL，保持 OBS 聊天窗口打开：operator action required":
+    "請確認本場 17LIVE 外掛程式的 Chat URL，保持 OBS 聊天室開啟。",
+  "17LIVE 插件连接或场次已改变，请重新核对并连接：operator action required":
+    "17LIVE 外掛程式連線或場次已改變，請重新確認並連線。",
+  "已连接 17LIVE 插件，等待本场聊天": "已連線 17LIVE 外掛程式，等待本場聊天",
+  "来自本机 17LIVE 官方插件，房间已手动核对":
+    "來自本機 17LIVE 官方外掛程式，房間已手動確認",
   "切换 Twitch 聊天协议需要重新授权，请确认后重试。":
     "切換 Twitch 聊天協定需要重新授權，請確認後重試。",
   "请填写 Twitch 应用 Client ID 并授权。仅获得书面许可的客户端可使用访客 IRC。":

@@ -23,6 +23,8 @@ var ExtraRooms;
     }
     ExtraRooms.tikHint = tikHint;
     function localHint(mode) {
+        if (mode === "obs17")
+            return text("需在同一台电脑打开 17LIVE 官方 OBS 插件 1.3.1 的聊天窗口，再核对本场地址。", "Open chat in the official 17LIVE OBS plugin 1.3.1 on this computer and verify this session’s address.", "需在同一台電腦開啟 17LIVE 官方 OBS 外掛程式 1.3.1 的聊天室，再確認本場網址。");
         if (mode === "nair")
             return text("需要在本机 N Air 里绑定本场节目", "Pair this program with N Air on this computer", "需在本機 N Air 綁定本場節目");
         if (mode === "local")
@@ -104,7 +106,7 @@ var ExtraRooms;
             acfun: "A站",
             niconico: "ニコ生 nico生放送 n站",
             showlive: "showlive",
-            live17: "17直播 17live",
+            live17: "17直播 17live OBS",
             soop: "afreecatv",
             tiktok: "抖音国际版",
             twitcasting: "ツイキャス",
@@ -135,6 +137,12 @@ var ExtraRooms;
                 label: text("官方接入", "Official", "官方接入"),
                 match: supportsAPI,
                 hint: text("需申请对应权限。抖音和快手只接收获批玩法的互动。", "Requires approval. Douyin and Kuaishou support approved game events only.", "需申請對應權限。抖音和快手只接收獲准玩法的互動。"),
+            },
+            {
+                id: "desktop",
+                label: text("工具联动", "Desktop", "工具聯動"),
+                match: (site) => ["obs17", "nair", "tikfinity"].some((mode) => has(site, mode)),
+                hint: text("需在本机运行对应工具，连接前核对当前房间和场次。", "Open the matching desktop tool and verify the channel and session before connecting.", "需在本機執行對應工具，連線前核對目前房間和場次。"),
             },
             {
                 id: "ingest",
@@ -173,6 +181,8 @@ var ExtraRooms;
             }
             if (has(site, "nair"))
                 tag("N Air");
+            if (has(site, "obs17"))
+                tag("OBS");
             if (has(site, "tikfinity"))
                 tag("TikFinity");
             if (has(site, "poll"))
@@ -690,6 +700,117 @@ var ExtraRooms;
         root.append(info, actions, node("small", "", text("仅粘贴到可信的本机应用。断开后请重新配对。", "Paste only into a trusted local app. Pair again after disconnecting.", "僅貼至可信的本機應用程式。斷線後請重新配對。")));
         return root;
     }
+    // Keep the local Chat URL and the OBS plugin's user ID out of HTTP
+    // requests, storage, error strings and exports. Only accept the shape
+    // emitted by the official ChatDock for this room.
+    function parseDock(raw, room) {
+        raw = raw.trim().replace(/^Chat URL:\s*/, "");
+        if (raw.length > 2048 ||
+            /[\s\\#]/.test(raw) ||
+            !/^http:\/\/localhost:\d{5}\/[A-Za-z0-9_-]{1,24}\.html\?/.test(raw))
+            return;
+        try {
+            const u = new URL(raw);
+            const query = u.searchParams;
+            if (query.size !== 3 ||
+                query.get("roomID") !== room ||
+                !query.get("userID"))
+                return;
+            const match = /^ws:\/\/127\.0\.0\.1:(\d{5})\/?$/.exec(query.get("ws") || "");
+            if (!match)
+                return;
+            const http = Number(u.port), socket = Number(match[1]);
+            if (http < 32768 || socket < 32768 || socket > 65535 || http === socket)
+                return;
+            return { http, socket };
+        }
+        catch {
+            return;
+        }
+    }
+    function dockPanel(card) {
+        const root = node("div", "extra-how dock17");
+        const input = node("input");
+        input.autocomplete = "off";
+        input.spellcheck = false;
+        input.type = "text";
+        const label = text("粘贴 OBS 日志中的 Chat URL", "Paste the Chat URL from the OBS log", "貼上 OBS 記錄中的 Chat URL");
+        input.setAttribute("aria-label", label);
+        const feedback = node("small");
+        feedback.setAttribute("role", "status");
+        let ports;
+        let acceptedRevision;
+        const reset = () => {
+            ports = undefined;
+            acceptedRevision = undefined;
+            input.value = "";
+            input.placeholder = label;
+            input.removeAttribute("aria-invalid");
+            feedback.textContent = "";
+        };
+        reset();
+        const accept = (raw) => {
+            reset();
+            ports = parseDock(raw, card.room);
+            if (!ports) {
+                input.setAttribute("aria-invalid", "true");
+                feedback.textContent = text("请只粘贴与本房间匹配的本机 Chat URL。", "Paste only the local Chat URL for this room.", "請只貼上與此房間相符的本機 Chat URL。");
+                return;
+            }
+            // This card came from the status feed. Its room can be newer than
+            // the form if the room was just added and /api/config is in flight.
+            acceptedRevision = latest?.configRevision || cfg.revision;
+            input.placeholder = text("房号相符，按回车核对", "Room matches. Press Enter to confirm.", "房號相符，按 Enter 核對");
+            feedback.textContent = text("只在本次连接使用本机端口。", "Local ports are used only for this connection.", "本機連接埠只用於這次連線。");
+        };
+        input.addEventListener("paste", (event) => {
+            event.preventDefault();
+            accept(event.clipboardData?.getData("text/plain") || "");
+        });
+        input.addEventListener("input", () => accept(input.value));
+        input.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" && !event.isComposing) {
+                event.preventDefault();
+                card.toggle.click();
+            }
+        });
+        root.append(node("span", "", localHint("obs17")), input, feedback, link(text("如何获取 Chat URL", "Find the Chat URL", "如何取得 Chat URL"), "https://github.com/yuhan2680/OBSMultiDanmakuPlugin/blob/main/docs/17live.md"));
+        const connect = async () => {
+            const checked = ports;
+            if (!checked) {
+                accept("");
+                input.focus();
+                return;
+            }
+            const revision = acceptedRevision;
+            reset();
+            if (!confirm(text("确认官方插件正在显示自己的 17LIVE 房间 " +
+                card.room +
+                "，并且有权读取本场公开互动？切换账号或房间前请先断开。", "Is the plugin showing your 17LIVE room " +
+                card.room +
+                " and do you have permission to read public events? Disconnect before changing accounts or rooms.", "確認官方外掛程式正在顯示自己的 17LIVE 房間 " +
+                card.room +
+                "，且有權讀取本場公開互動？切換帳號或房間前請先中斷。")))
+                return;
+            if (cfg.revision !== revision)
+                await refresh();
+            if (cards.get(card.site.id) !== card || card.active)
+                return;
+            if (!revision ||
+                cfg.revision !== revision ||
+                (latest?.configRevision && latest.configRevision !== revision)) {
+                feedback.textContent = text("设置已更改，请重新粘贴本场 Chat URL。", "Settings changed. Paste this session’s Chat URL again.", "設定已更改，請重新貼上本場 Chat URL。");
+                input.focus();
+                return;
+            }
+            await http("/api/rooms/obs17", "POST", {
+                room: card.room,
+                ports: checked,
+            });
+            await refresh();
+        };
+        return { root, connect, reset };
+    }
     function create(site, room, mode) {
         const id = site.id, root = node("article", "extra-card"), head = node("div", "extra-head"), tools = node("div", "extra-tools"), list = node("div", "extra-msgs");
         root.id = "extra-" + id;
@@ -709,6 +830,8 @@ var ExtraRooms;
         const toggle = button("", async () => {
             if (card.active)
                 return command("disconnect");
+            if (card.dock)
+                return card.dock.connect();
             if (mode === "tikfinity") {
                 if (confirm(I18n.f("已在本机 TikFinity 连接 @{0} 并获准读取本场互动？若频道不一致，请先在 TikFinity 中切换。", room)))
                     await command("confirm-tikfinity");
@@ -767,7 +890,11 @@ var ExtraRooms;
             root.append(CreatorTools.panel(id, room));
         if (id === "kick")
             root.append(KickOutput.panel(room));
-        if (localHint(mode))
+        if (mode === "obs17") {
+            card.dock = dockPanel(card);
+            root.append(card.dock.root);
+        }
+        else if (localHint(mode))
             root.append(localGuide(card));
         if (mode === "tikfinity") {
             const how = node("div", "extra-how", tikHint());
@@ -865,6 +992,8 @@ var ExtraRooms;
             .join(" · ");
         if (e.protocol === "tikfinity")
             line.append(node("small", "extra-attribution", "TikFinity"));
+        if (e.protocol === "obs17")
+            line.append(node("small", "extra-attribution", "17LIVE OBS"));
         if (e.protocol === "nair" || e.protocol === "local")
             line.append(node("small", "extra-attribution", e.protocol === "nair"
                 ? "N Air"
@@ -1000,6 +1129,11 @@ var ExtraRooms;
                 "AUTHORIZING",
             ].includes(code);
             const guide = c.root.querySelector(".local-guide");
+            if (c.dock) {
+                if (c.active)
+                    c.dock.reset();
+                c.dock.root.hidden = c.active;
+            }
             if (guide)
                 guide.hidden = !(code === "CONNECTED" ||
                     (code === "CONNECTING" && !!chat?.detail));
@@ -1014,7 +1148,7 @@ var ExtraRooms;
             c.nav.lastElementChild.setAttribute("data-state", code);
             const label = c.active
                 ? I18n.t("断开")
-                : c.mode === "tikfinity"
+                : c.mode === "tikfinity" || c.mode === "obs17"
                     ? I18n.t("核对并连接")
                     : c.mode === "browser"
                         ? text("开启接收", "Enable", "開啟接收")

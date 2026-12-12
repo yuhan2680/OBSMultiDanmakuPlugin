@@ -36,6 +36,8 @@ func TestPlatformPicker(t *testing.T) {
     check(sites()==="chzzk,cime,kick,twitcasting","misleading stream key filter");
     filter("official");
     check(sites()==="chzzk,cime,douyin,huya,kick,kuaishou,soop,twitcasting","official filter");
+    filter("desktop");
+    check(sites()==="live17,niconico,tiktok","desktop integration filter");
     filter("web");
     check(sites()==="acfun,chzzk,cime,douyu,kick,niconico,showroom,soop","direct filter");
     find("show");

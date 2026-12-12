@@ -25,6 +25,13 @@ type CreatorReader interface {
 	Read(context.Context, Config, func(Event), func(string, string)) error
 }
 
+// DockPorts are confirmed by the operator for a single local OBS session.
+// No host, chat URL, username or platform login is needed by the reader.
+type DockPorts struct {
+	HTTP   uint16 `json:"http"`
+	Socket uint16 `json:"socket"`
+}
+
 type Config struct {
 	Creator CreatorReader
 	// Project records only the lifecycle of an authorized Bilibili project.
@@ -40,6 +47,7 @@ type Config struct {
 	VerifiedYouTubeSource func(channel, video string, oauthRead bool)
 	// LocalSetup only exists on an explicitly selected on-device input.
 	LocalSetup func(endpoint, body string)
+	Dock       DockPorts
 	Secret     func(string) string
 	// OptionalSecret returns an empty value only when no credential was configured.
 	// An unavailable credential must not implicitly change the connection identity.

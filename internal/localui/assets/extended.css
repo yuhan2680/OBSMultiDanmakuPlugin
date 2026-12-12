@@ -44,6 +44,7 @@
 }
 .site-filters {
   display: flex;
+  flex-wrap: wrap;
   gap: 3px;
   padding: 3px;
   border-radius: 9px;
@@ -229,6 +230,21 @@
   border-radius: 8px;
   background: var(--accent-soft);
   font-size: 13px;
+}
+.dock17:not([hidden]) {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.dock17 input {
+  width: 100%;
+  min-width: 0;
+}
+.dock17 small:empty {
+  display: none;
+}
+.dock17 input[aria-invalid] + small {
+  color: var(--warn);
 }
 .tc-control {
   display: grid;

@@ -21,6 +21,14 @@ func (s *Server) sourceCommand(w http.ResponseWriter, r *http.Request, p string)
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
 	switch p {
+	case "/api/rooms/obs17":
+		var in struct {
+			Room  string         `json:"room"`
+			Ports chat.DockPorts `json:"ports"`
+		}
+		if body(w, r, &in, false) {
+			reply(w, s.app.ConfirmOBS17(r.Header.Get("X-Profile-ID"), r.Header.Get("X-Config-Revision"), in.Room, in.Ports))
+		}
 	case "/api/rooms/kick":
 		var cmd app.KickCommand
 		if body(w, r, &cmd, false) {

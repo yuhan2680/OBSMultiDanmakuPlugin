@@ -8,6 +8,7 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/overlay"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/extra"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 )
 
@@ -166,8 +167,11 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice, desktopConfirme
 		a.mu.Unlock()
 		return RoomConnection{Room: r, Next: "browser"}, nil
 	}
-	if mode == "tikfinity" && !desktopConfirmed {
-		const detail = "请在 TikFinity 核对频道，再点击房间旁的「核对并连接」"
+	if mode == "obs17" || mode == "tikfinity" && !desktopConfirmed {
+		detail := "请在 TikFinity 核对频道，再点击房间旁的「核对并连接」"
+		if mode == "obs17" {
+			detail = "请在房间内粘贴本场 17LIVE 插件的 Chat URL，核对后连接"
+		}
 		a.mu.Lock()
 		a.states[id] = State{"ACTION_REQUIRED", detail}
 		a.mu.Unlock()
@@ -208,6 +212,39 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice, desktopConfirme
 			}
 		}
 	}
+	a.startExtra(target, c, adapter)
+	return RoomConnection{Room: r, Next: "connecting"}, nil
+}
+
+// ConfirmOBS17 only accepts the confirmed ports of a local ChatDock.
+// Nothing is persisted or retried. Caller must have selected this room
+// and mode in the current profile before starting the local connection.
+func (a *App) ConfirmOBS17(profile, revision, room string, ports chat.DockPorts) error {
+	a.op.Lock()
+	defer a.op.Unlock()
+	if err := a.checkProfile(profile); err != nil {
+		return err
+	}
+	if err := a.checkRevision(revision); err != nil {
+		return err
+	}
+	cfg := a.store.Settings()
+	t := config.Target{ID: "live17", Room: room, Mode: "obs17"}
+	adapter, ok := sourceFor(t)
+	if !ok || revision == "" || room == "" || cfg.Extra[t.ID] != room || cfg.ExtraMode(t.ID) != t.Mode {
+		return errors.New("直播间或协议已更改，请重新打开设置")
+	}
+	if !extra.ValidOBS17Ports(ports) || int(ports.HTTP) == a.uiPort || int(ports.Socket) == a.uiPort {
+		return errors.New("请检查 17LIVE 官方插件的本机 Chat URL")
+	}
+	a.stopJob(t.ID)
+	a.Events.ForgetSource(t.ID)
+	a.startExtra(t, chat.Config{Room: room, Mode: t.Mode, Dock: ports}, adapter)
+	return nil
+}
+
+func (a *App) startExtra(target config.Target, c chat.Config, adapter source) {
+	id, mode := target.ID, target.Mode
 	ctx, j, report := a.newJob(id, true)
 	if mode == "nair" || mode == "local" {
 		c.LocalSetup = func(url, body string) {
@@ -223,7 +260,6 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice, desktopConfirme
 		defer a.finishJob(id, j)
 		a.runChat(ctx, target, c, adapter, report)
 	}()
-	return RoomConnection{Room: r, Next: "connecting"}, nil
 }
 
 func (a *App) closeExtra(id string) {

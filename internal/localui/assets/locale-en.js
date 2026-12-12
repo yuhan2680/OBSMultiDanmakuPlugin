@@ -1,5 +1,12 @@
 "use strict";
 const englishCatalog = {
+    "17LIVE · 官方 OBS 插件联动": "17LIVE · Official OBS plugin",
+    "请在房间内粘贴本场 17LIVE 插件的 Chat URL，核对后连接": "Paste this session’s 17LIVE Chat URL in the room panel, verify it and connect.",
+    "请检查 17LIVE 官方插件的本机 Chat URL": "Check the local Chat URL from the 17LIVE plugin.",
+    "请核对 17LIVE 官方插件的本场 Chat URL，保持 OBS 聊天窗口打开：operator action required": "Check this session’s Chat URL and keep the official 17LIVE OBS chat open.",
+    "17LIVE 插件连接或场次已改变，请重新核对并连接：operator action required": "17LIVE connection or session changed. Verify the room and reconnect.",
+    "已连接 17LIVE 插件，等待本场聊天": "17LIVE plugin connected. Waiting for chat.",
+    "来自本机 17LIVE 官方插件，房间已手动核对": "Via the 17LIVE OBS plugin. Room checked manually.",
     "切换 Twitch 聊天协议需要重新授权，请确认后重试。": "Changing the Twitch chat protocol requires a new authorization. Confirm the change and try again.",
     "请填写 Twitch 应用 Client ID 并授权。仅获得书面许可的客户端可使用访客 IRC。": "Enter your Twitch client ID and authorize. Guest IRC requires prior written permission for this client.",
     "AcFun 已终止当前访客连接，请到直播间核对访问权限：operator action required": "AcFun ended this guest connection. Check access in the live room.",
