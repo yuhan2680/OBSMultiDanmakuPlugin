@@ -11,15 +11,25 @@ import (
 // adapter. Only the local lookup key reaches the rendering client. The host,
 // query, message, author and credentials are never part of an image request.
 type NativeIcon struct {
-	ID   string `json:"id"`
-	Code string `json:"-"`
-	File string `json:"-"`
+	ID string `json:"id"`
+	// AcFun can repeat a label for several different pictures in a
+	// single message. Offset is the UTF-16 index in the displayed text.
+	Offset int    `json:"offset,omitempty"`
+	Code   string `json:"-"`
+	File   string `json:"-"`
 }
 
 // Shared read-only after publication, like the event's Amount.
 type NativeIcons []NativeIcon
 
 func (e *Event) AddIcon(code, file string) {
+	e.AddIconAt(code, file, 0)
+}
+
+func (e *Event) AddIconAt(code, file string, offset int) {
+	if offset < 0 || offset > 4096 {
+		return
+	}
 	if e.Icons == nil {
 		e.Icons = new(NativeIcons)
 	}
@@ -27,12 +37,12 @@ func (e *Event) AddIcon(code, file string) {
 		return
 	}
 	for _, prev := range *e.Icons {
-		if prev.Code == code {
+		if prev.Code == code && prev.Offset == offset {
 			return
 		}
 	}
 	sum := sha256.Sum256([]byte(e.Platform + "\x00" + e.RoomID + "\x00" + code + "\x00" + file))
-	*e.Icons = append(*e.Icons, NativeIcon{ID: hex.EncodeToString(sum[:16]), Code: code, File: file})
+	*e.Icons = append(*e.Icons, NativeIcon{ID: hex.EncodeToString(sum[:16]), Code: code, Offset: offset, File: file})
 }
 
 // RecentIcons returns distinct images only from the most recent uninterrupted

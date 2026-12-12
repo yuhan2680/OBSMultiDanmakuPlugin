@@ -15,9 +15,11 @@ namespace EmotePacks {
     altstream: "Altstream",
     owncast: "Owncast",
     kick: "Kick",
+    acfun: "AcFun",
     bilibili: I18n.t("哔哩哔哩"),
   };
   const packs = new Map<string, PackItem[]>();
+  const acImages = new Map<string, PackItem>();
   const destinations: Record<string, string[]> = {
     twitch: ["twitch"],
     "7tv": ["twitch", "kick", "youtube"],
@@ -26,12 +28,14 @@ namespace EmotePacks {
     altstream: ["altstream"],
     owncast: ["owncast"],
     kick: ["kick"],
+    acfun: ["acfun"],
     bilibili: ["bilibili"],
   };
   const channelOnlySource = (id: string) =>
     id === "altstream" ||
     id === "owncast" ||
     id === "kick" ||
+    id === "acfun" ||
     id === "bilibili";
   function applicable(provider: string, channel: boolean) {
     if (channelOnlySource(provider) && !channel) return [];
@@ -51,6 +55,7 @@ namespace EmotePacks {
   }
   export function setItems(items: PackItem[]) {
     packs.clear();
+    acImages.clear();
     count = 0;
     for (const item of items) {
       if (
@@ -67,6 +72,7 @@ namespace EmotePacks {
       const entries = packs.get(item.name) || [];
       entries.push(item);
       packs.set(item.name, entries);
+      if (item.provider === "acfun") acImages.set(item.id, item);
       count++;
     }
     ExtraRooms.refreshEmotes();
@@ -118,7 +124,12 @@ namespace EmotePacks {
     );
     let last = 0,
       placed = 0;
-    const place = (code: string, index: number, inline: boolean) => {
+    const place = (
+      code: string,
+      index: number,
+      inline: boolean,
+      acID?: string,
+    ) => {
       const item = packs
         .get(code)
         ?.find((v) =>
@@ -126,6 +137,7 @@ namespace EmotePacks {
             ? v.provider === e.platform + "-local"
             : (!inline || channelOnlySource(v.provider)) &&
               e.platform === (v.platform || "twitch") &&
+              (v.provider !== "acfun" || v.id === acID) &&
               (v.provider !== "twitch" || native.has(v.id)) &&
               ((v.provider !== "kick" && v.provider !== "bilibili") ||
                 (!!v.roomID &&
@@ -160,24 +172,50 @@ namespace EmotePacks {
       placed++;
       return true;
     };
-    for (const word of text.matchAll(/\S+/gu)) {
-      const value = word[0];
-      if (
-        !place(value, word.index!, false) &&
-        (value.includes("[") ||
-          (channelOnlySource(e.platform) && value.includes(":"))) &&
-        !value.includes("://")
-      ) {
-        const tokens = channelOnlySource(e.platform)
-          ? /\[[^\[\]\s]{1,94}\]|:[A-Za-z0-9_+-]{1,54}:/gu
-          : /\[[^\[\]\s]{1,94}\]/gu;
-        for (const code of value.matchAll(tokens)) {
-          place(code[0], word.index! + code.index!, true);
-          if (placed === 32) break;
+    const renderRange = (start: number, end: number) => {
+      if (placed >= 32 || start === end) return;
+      for (const word of text.slice(start, end).matchAll(/\S+/gu)) {
+        const value = word[0];
+        if (
+          !place(value, start + word.index!, false) &&
+          (value.includes("[") ||
+            (channelOnlySource(e.platform) && value.includes(":"))) &&
+          !value.includes("://")
+        ) {
+          const tokens = channelOnlySource(e.platform)
+            ? /\[[^\[\]\s]{1,94}\]|:[A-Za-z0-9_+-]{1,54}:/gu
+            : /\[[^\[\]\s]{1,94}\]/gu;
+          for (const code of value.matchAll(tokens)) {
+            place(code[0], start + word.index! + code.index!, true);
+            if (placed === 32) break;
+          }
         }
+        if (placed === 32) break;
       }
-      if (placed === 32) break;
+    };
+    // Rich text may have two different images with an identical label
+    // glued to a word. Match the exact UTF-16 offset from the SDK segments.
+    let start = 0;
+    if (e.platform === "acfun" && e.protocol === "web" && e.roomID && e.icons) {
+      for (const icon of e.icons) {
+        const image = acImages.get(icon.id),
+          at = icon.offset ?? 0;
+        if (
+          !image ||
+          image.roomID !== e.roomID ||
+          !Number.isInteger(at) ||
+          at < start ||
+          !text.startsWith(image.name, at) ||
+          /:\/\/\S*$/u.test(text.slice(0, at))
+        )
+          continue;
+        renderRange(start, at);
+        if (placed >= 32) break;
+        if (place(image.name, at, true, icon.id))
+          start = at + image.name.length;
+      }
     }
+    renderRange(start, text.length);
     fragment.append(text.slice(last));
     return fragment;
   }
@@ -224,11 +262,16 @@ namespace EmotePacks {
       reference.readOnly =
         source.value === "owncast" ||
         source.value === "kick" ||
+        source.value === "acfun" ||
         source.value === "bilibili";
       if (source.value === "bilibili") {
         refLabel.textContent = I18n.t("当前哔哩哔哩房间");
         reference.value = ChatViews.biliIconRoom();
         reference.placeholder = I18n.t("请先接收当前哔哩哔哩房间的表情弹幕");
+      } else if (source.value === "acfun") {
+        refLabel.textContent = I18n.t("当前 AcFun 直播间");
+        reference.value = statusData?.extraRooms?.acfun || "";
+        reference.placeholder = I18n.t("请先接收当前 AcFun 直播间的富文本表情");
       } else if (source.value === "kick") {
         refLabel.textContent = I18n.t("当前 Kick 频道");
         reference.value = statusData?.extraRooms?.kick || "";
@@ -329,6 +372,13 @@ namespace EmotePacks {
           (!value || statusData?.extraRooms?.kick !== value)
         )
           throw new Error(I18n.t("请先添加对应的 Kick 频道"));
+        if (
+          provider === "acfun" &&
+          (!value ||
+            statusData?.extraRooms?.acfun !== value ||
+            (statusData?.extraModes?.acfun || "web") !== "web")
+        )
+          throw new Error(I18n.t("请先接收当前 AcFun 直播间的富文本表情"));
         if (shareReference && (!value || /[?#%\\\s]/.test(value)))
           throw Error(I18n.t("表情集链接或公开编号不正确"));
         const notice =
@@ -337,25 +387,30 @@ namespace EmotePacks {
                 "加载哔哩哔哩房间「{0}」最近出现的原生表情？最多向哔哩哔哩图片服务发送 24 个图片编号，不会发送房间号、弹幕或凭据。",
                 value,
               )
-            : provider === "kick"
+            : provider === "acfun"
               ? I18n.f(
-                  "从 Kick 加载频道「{0}」最近出现的原生表情？最多向 Kick 图片服务发送 24 个表情编号，不会发送频道名、评论或凭据。",
+                  "加载 AcFun 直播间「{0}」最近出现的富文本表情？最多向公共图片服务发送 24 个图片编号，不会发送房间号、弹幕或凭据。",
                   value,
                 )
-              : shareReference
+              : provider === "kick"
                 ? I18n.f(
-                    "允许向 {0} 查询「{1}」，仅用于 {2} 的本机显示？只填写你有权提供的公开资料。不会发送聊天或登录凭据。",
-                    providers[provider],
+                    "从 Kick 加载频道「{0}」最近出现的原生表情？最多向 Kick 图片服务发送 24 个表情编号，不会发送频道名、评论或凭据。",
                     value,
-                    ExtraRooms.name(platform),
                   )
-                : channel
-                  ? I18n.t("使用当前 Twitch 授权核对本人频道并加载频道表情？")
-                  : I18n.f(
-                      "为 {1} 加载 {0} 公共表情包？有缓存时会复用本机图片。",
+                : shareReference
+                  ? I18n.f(
+                      "允许向 {0} 查询「{1}」，仅用于 {2} 的本机显示？只填写你有权提供的公开资料。不会发送聊天或登录凭据。",
                       providers[provider],
+                      value,
                       ExtraRooms.name(platform),
-                    );
+                    )
+                  : channel
+                    ? I18n.t("使用当前 Twitch 授权核对本人频道并加载频道表情？")
+                    : I18n.f(
+                        "为 {1} 加载 {0} 公共表情包？有缓存时会复用本机图片。",
+                        providers[provider],
+                        ExtraRooms.name(platform),
+                      );
         if (!confirm(notice) || expected !== session) return;
         status.textContent = I18n.t("正在加载表情，请稍候…");
         const pack = await http<{ items: PackItem[]; skipped: number }>(

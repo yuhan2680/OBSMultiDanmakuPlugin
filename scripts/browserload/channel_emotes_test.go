@@ -98,6 +98,18 @@ func TestBrowserChannelEmotes(t *testing.T) {
   ChatViews.snapshot([bl("314","official","bi2")]);
   await sync();
   check(requests.length===7&&requests[6][0].provider==="bilibili"&&requests[6][0].channel&&requests[6][0].reference==="314"&&requests[6][0].shareReference&&input.value==="314","wrong Bilibili selection");
+  change(source,"acfun");
+  question="";await sync();
+  check(!question&&requests.length===7&&scope.disabled&&platform.disabled&&input.readOnly&&platform.value==="acfun","missing AcFun room");
+  statusData.extraRooms={...statusData.extraRooms,acfun:"789"};
+  change(source,"acfun");
+  allow=false;await sync();
+  check(question.includes("789")&&question.includes("24")&&requests.length===7,"no AcFun image confirmation");
+  allow=true;await sync();
+  check(requests.length===8&&requests[7][0].provider==="acfun"&&requests[7][0].channel&&requests[7][0].reference==="789"&&requests[7][0].shareReference&&input.value==="789","wrong AcFun selection");
+  statusData.extraModes={...statusData.extraModes,acfun:"browser"};
+  question="";await sync();
+  check(!question&&requests.length===8,"read an AcFun image from browser mode");
   change(source,"7tv");
   check(!scope.disabled&&!input.value&&!input.readOnly,"locked following provider");
   EmotePacks.setItems([
@@ -107,6 +119,8 @@ func TestBrowserChannelEmotes(t *testing.T) {
     {provider:"bilibili",id:"bi1",name:"[笑]",platform:"bilibili",roomID:"77123",channel:true},
     {provider:"bilibili",id:"bi2",name:"[笑]",platform:"bilibili",roomID:"314",channel:true},
     {provider:"bilibili",id:"bi3",name:"[笑]",platform:"bilibili",roomID:"314",channel:true},
+    {provider:"acfun",id:"a1",name:"acmini",platform:"acfun",roomID:"789",channel:true},
+    {provider:"acfun",id:"a2",name:"acmini",platform:"acfun",roomID:"789",channel:true},
     {provider:"7tv",channel:true,id:"custom",name:"Cat",platform:"kick"},
     {provider:"7tv",id:"default",name:"Cat",platform:"kick"},
     {provider:"twitch",channel:true,id:"emotesv2_12",name:"Same",platform:"twitch"},
@@ -120,6 +134,10 @@ func TestBrowserChannelEmotes(t *testing.T) {
   const bili=(...args)=>EmotePacks.render(bl(...args)).querySelector("img")?.src;
   check(bili("77123","web","bi1")?.endsWith("/bilibili-channel-bilibili/bi1")&&bili("314","official","bi3")?.endsWith("/bilibili-channel-bilibili/bi3"),"Bilibili file id mismatch");
   check(!bili("314","web","bi1")&&!bili("314","local","bi2")&&!bili("314","browser","bi2")&&!bili("314","official","")&&!render("youtube","[笑]"),"Bilibili image crossed a scope");
+  const ac=(roomID="789",protocol="web",text="🎵你好acmini呀acmini！acmini",icons=[{id:"a1",offset:4},{id:"a2",offset:11}])=>EmotePacks.render({platform:"acfun",roomID,protocol,text,icons});
+  const aa=ac(),imgs=aa.querySelectorAll("img");
+  check(imgs.length===2&&imgs[0].src.endsWith("/acfun-channel-acfun/a1")&&imgs[1].src.endsWith("/acfun-channel-acfun/a2")&&aa.textContent==="🎵你好呀！acmini","wrong rich-text offset or file");
+  check(!ac("other").querySelector("img")&&!ac("789","browser").querySelector("img")&&!ac("789","web","acmini",[]).querySelector("img")&&!ac("789","web","https://example.org/acmini",[{id:"a1",offset:20}]).querySelector("img"),"AcFun image crossed source, room or text boundary");
   check(render("twitch","Same","Same(emotesv2_12)").endsWith("/twitch-channel-twitch/emotesv2_12")&&!render("twitch","Same"),"native emote id mismatch");
   check(render("youtube","Third").endsWith("/ffz-channel-youtube/125"),"missing FFZ");
   check(render("altstream","你好:Wave:!").endsWith("/altstream-channel-altstream/alt123")&&!render("kick",":Wave:")&&!render("altstream","https://example.invalid/:Wave:"),"wrong inline sticker scope");

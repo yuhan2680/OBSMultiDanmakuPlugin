@@ -26,6 +26,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/acicon"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/owncast"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 )
@@ -118,6 +119,7 @@ func (c *Cache) list() []Item {
 	out = append(out, c.packs[channelKey("owncast", "owncast")].items...)
 	out = append(out, c.packs[channelKey("kick", "kick")].items...)
 	out = append(out, c.packs[channelKey("bilibili", "bilibili")].items...)
+	out = append(out, c.packs[channelKey("acfun", "acfun")].items...)
 	for _, src := range []string{"twitch", "7tv", "bttv", "ffz"} {
 		for _, dest := range []string{"twitch", "kick", "youtube"} {
 			out = append(out, c.packs[channelKey(src, dest)].items...)
@@ -470,7 +472,7 @@ func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool
 	pack := collection{images: map[string]Asset{}, targets: previous.targets}
 	if src == "twitch" {
 		pack.expires = start.Add(23 * time.Hour)
-	} else if src == "kick" || src == "bilibili" {
+	} else if src == "kick" || src == "bilibili" || src == "acfun" {
 		pack.expires = start.Add(time.Hour)
 	}
 	if len(pack.targets) == 0 {
@@ -507,6 +509,9 @@ func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool
 			if src == "altstream" && altStickerPath.MatchString(item.stickerPath) {
 				address = altOrigin + item.stickerPath
 			}
+			if src == "acfun" && acicon.Valid(item.stickerPath) {
+				address = acicon.Origin + item.stickerPath
+			}
 			if src == "bilibili" && biliIconFile.MatchString(item.stickerPath) {
 				address = biliIconOrigin + item.stickerPath
 			}
@@ -514,7 +519,7 @@ func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool
 				continue
 			}
 			limit := maxImage
-			if (src == "altstream" || src == "owncast" || src == "bilibili") && strings.HasSuffix(item.stickerPath, ".png") {
+			if (src == "altstream" || src == "owncast" || src == "bilibili" || src == "acfun") && strings.HasSuffix(item.stickerPath, ".png") {
 				limit = maxStickerInput
 			}
 			b, err := fetch(ctx, client, address, limit)

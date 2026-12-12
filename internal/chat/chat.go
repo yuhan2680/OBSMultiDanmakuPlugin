@@ -180,7 +180,8 @@ func (b *Buffer) Publish(e Event) {
 	e.Badges = clip(e.Badges, 512)
 	e.Emotes = clip(e.Emotes, 512)
 	if e.Icons != nil {
-		if e.Platform != "bilibili" || e.Kind != "text" || (e.Protocol != "official" && e.Protocol != "web") || len(*e.Icons) > 8 {
+		native := e.Platform == "bilibili" && (e.Protocol == "official" || e.Protocol == "web") || e.Platform == "acfun" && e.Protocol == "web"
+		if !native || e.Kind != "text" || len(*e.Icons) > 8 {
 			e.Icons = nil
 		} else {
 			icons := append(NativeIcons(nil), (*e.Icons)...)

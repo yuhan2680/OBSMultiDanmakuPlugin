@@ -97,7 +97,7 @@ type ChatEvent<P extends string = Platform> = {
   relatedID?: string;
   badges?: string;
   emotes?: string;
-  icons?: { id: string }[];
+  icons?: { id: string; offset?: number }[];
   text: string;
   receivedAt: string;
   publishedAt?: string;

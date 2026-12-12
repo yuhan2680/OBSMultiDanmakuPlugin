@@ -60,6 +60,20 @@ func (a *App) BiliEmotes(ctx context.Context, cache *emotes.Cache, room string) 
 	return cache.SyncBilibili(ctx, room, icons)
 }
 
+// Only images from the SDK's typed rich-text segments can be loaded.
+// A browser, relay or text-only message cannot request a file by name.
+func (a *App) AcFunEmotes(ctx context.Context, cache *emotes.Cache, room string) (emotes.Result, error) {
+	a.op.Lock()
+	cfg := a.store.Settings()
+	if room == "" || cfg.Extra["acfun"] != room || cfg.ExtraMode("acfun") != "web" || a.emoteCache.Load() != cache {
+		a.op.Unlock()
+		return emotes.Result{}, emotes.ErrAcFunIcons
+	}
+	icons := a.Events.RecentIcons("acfun", room, "web", emotes.AcFunIconLimit)
+	a.op.Unlock()
+	return cache.SyncAcFun(ctx, room, icons)
+}
+
 func (a *App) TwitchEmotes(ctx context.Context, cache *emotes.Cache, channel bool) ([]emotes.Item, error) {
 	a.op.Lock()
 	defer a.op.Unlock()

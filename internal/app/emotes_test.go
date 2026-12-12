@@ -9,6 +9,41 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/emotes"
 )
 
+func TestAcFunIconsRequireCurrentRoomAndDirectMode(t *testing.T) {
+	a := newLocalFixture(t)
+	cache := a.EmoteCache()
+	cfg := a.store.Settings()
+	cfg.Extra = map[string]string{"acfun": "123"}
+	cfg.ExtraModes = map[string]string{"acfun": "browser"}
+	save := func() {
+		t.Helper()
+		if err := a.store.Update(&cfg, nil, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save()
+	e := chat.Event{Platform: "acfun", RoomID: "123", Protocol: "web", Kind: "text", Text: "[笑]"}
+	e.AddIcon(e.Text, "1587040894618third_party_s35465986.png")
+	a.Events.Publish(e)
+	check := func(room string) {
+		t.Helper()
+		if _, err := a.AcFunEmotes(t.Context(), cache, room); !errors.Is(err, emotes.ErrAcFunIcons) {
+			t.Fatal("unexpected image access", room, err)
+		}
+	}
+	check("123")
+	cfg.ExtraModes["acfun"] = "web"
+	save()
+	check("124")
+	a.resetEmotes()
+	check("123")
+	cache = a.EmoteCache()
+	cfg.Extra["acfun"] = "124"
+	save()
+	check("124")
+	check("123")
+}
+
 func TestBiliIconsRequireApprovedModeAndSession(t *testing.T) {
 	a := newLocalFixture(t)
 	cache := a.EmoteCache()

@@ -15,14 +15,76 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf16"
+	"unicode/utf8"
 
 	ac "github.com/orzogc/acfundanmu"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/acicon"
 )
 
 // This status belongs to our private worker, not to the upstream protocol.
 // The provider's free-form reason must not reach logs, the UI or exports.
 const acAccessDenied = 73
+
+// A distinct worker envelope transfers only validated file names between
+// our two processes. Rebind them to the room, code and exact character
+// position here. Public chat JSON carries no source URL or file name.
+type acPicture struct {
+	Code   string `json:"code"`
+	File   string `json:"file"`
+	Offset int    `json:"offset"`
+}
+type acRecord struct {
+	chat.Event
+	Pictures []acPicture `json:"pictures,omitempty"`
+}
+
+func acToWorker(e chat.Event) acRecord {
+	row := acRecord{Event: e}
+	row.Icons = nil
+	if e.Icons != nil {
+		for _, icon := range *e.Icons {
+			row.Pictures = append(row.Pictures, acPicture{icon.Code, icon.File, icon.Offset})
+		}
+	}
+	return row
+}
+
+func acFromWorker(raw []byte, room string) (chat.Event, bool) {
+	var row acRecord
+	if json.Unmarshal(raw, &row) != nil || row.RoomID != room || len(row.Pictures) > 8 || row.Icons != nil {
+		return chat.Event{}, false
+	}
+	e := row.Event
+	if e.Kind == "" {
+		return chat.Event{RoomID: room}, true
+	}
+	if e.Platform != "acfun" {
+		return chat.Event{}, false
+	}
+	if len(row.Pictures) == 0 || e.Kind != "text" || len(e.Text) > 4096 {
+		return e, true
+	}
+	body := utf16.Encode([]rune(e.Text))
+	last := 0
+	for _, p := range row.Pictures {
+		if p.Offset < last || p.Offset >= len(body) || !acicon.Valid(p.File) || !acPictureCode(p.Code) {
+			continue
+		}
+		end := p.Offset + len(utf16.Encode([]rune(p.Code)))
+		if end > len(body) || string(utf16.Decode(body[p.Offset:end])) != p.Code {
+			continue
+		}
+		e.AddIconAt(p.Code, p.File, p.Offset)
+		last = end
+	}
+	return e, true
+}
+func acPictureCode(code string) bool {
+	return code != "" && len(code) <= 96 && utf8.ValidString(code) && !strings.Contains(code, "://") && strings.IndexFunc(code, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) < 0
+}
 
 // The guest SDK initializes synchronously without a context and can log raw
 // server responses. Run it in a cancellable copy of this executable with no
@@ -54,8 +116,8 @@ func AcFun(ctx context.Context, c chat.Config, emit Emit, report Report) error {
 	scanner.Buffer(nil, 256<<10)
 	connected := false
 	for scanner.Scan() {
-		var e chat.Event
-		if json.Unmarshal(scanner.Bytes(), &e) != nil || e.RoomID != c.Room {
+		e, ok := acFromWorker(scanner.Bytes(), c.Room)
+		if !ok {
 			cancel()
 			break
 		}
@@ -170,6 +232,15 @@ func acEvent(room string, m ac.DanmuMessage) chat.Event {
 			case *ac.RichTextPlain:
 				b.WriteString(p.Text)
 			case *ac.RichTextImage:
+				if b.Len() <= 4096 && (e.Icons == nil || len(*e.Icons) < 8) {
+					code := strings.TrimSpace(p.AlternativeText)
+					if code == "" {
+						code = "[图片]"
+					}
+					if file := acicon.FromURLs(p.Pictures); file != "" && acPictureCode(code) {
+						e.AddIconAt(code, file, len(utf16.Encode([]rune(b.String()))))
+					}
+				}
 				if alt := strings.TrimSpace(p.AlternativeText); alt != "" {
 					b.WriteString(alt)
 					emotes = append(emotes, alt)
@@ -207,7 +278,7 @@ func AcFunWorker(room string) int {
 		}
 		mu.Lock()
 		defer mu.Unlock()
-		if enc.Encode(e) != nil {
+		if enc.Encode(acToWorker(e)) != nil {
 			os.Exit(1)
 		}
 	}
