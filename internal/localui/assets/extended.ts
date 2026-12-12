@@ -1487,6 +1487,7 @@ namespace ExtraRooms {
     };
     return Object.hasOwnProperty.call(map, kind) ? map[kind] : "";
   }
+  const giftRows = new WeakMap<Element, ChatEvent>();
   function message(e: ChatEvent) {
     const line = node("div", "extra-message");
     const date = new Date(e.publishedAt || e.receivedAt);
@@ -1500,6 +1501,7 @@ namespace ExtraRooms {
     const tag = eventLabel(e.kind);
     if (tag) line.append(node("strong", "extra-kind", tag));
     line.dataset.kind = e.kind;
+    if (e.kind === "gift") giftRows.set(line, e);
     line.title = [
       name(e.platform),
       e.protocol &&
@@ -1585,6 +1587,15 @@ namespace ExtraRooms {
     for (const c of cards.values()) redraw(c);
   }
   export function push(e: ChatEvent) {
+    if (e.updated) {
+      const prior = updateGift(buffer.get(e.platform) ?? [], e);
+      const card = cards.get(e.platform);
+      if (!prior || !card || !belongsTo(card, prior)) return;
+      for (const row of Array.from(card.list.children)) {
+        if (giftRows.get(row) === prior) row.replaceWith(message(prior));
+      }
+      return;
+    }
     if (!remember(e)) return;
     const c = cards.get(e.platform);
     if (!c || !belongsTo(c, e)) return;

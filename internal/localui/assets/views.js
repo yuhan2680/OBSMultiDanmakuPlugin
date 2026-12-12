@@ -113,6 +113,7 @@ var ChatViews;
     let command, reload, onError;
     let states = {};
     let history = [];
+    const gifts = new WeakMap();
     let search = "", block = "", highlight = "", sound = false, speak = false, fold = false;
     let quickSource = "all";
     const muted = new Set(), emphasis = new Set(), paused = new Set();
@@ -607,6 +608,8 @@ var ChatViews;
             return;
         }
         const { row, count } = contentRow(e);
+        if (e.kind === "gift")
+            gifts.set(row, e);
         row.dataset.received = e.receivedAt;
         l.last = { e, row, badge: count, count: 1 };
         l.list.append(row);
@@ -757,6 +760,28 @@ var ChatViews;
             typeof e.receivedAt !== "string" ||
             typeof e.kind !== "string")
             return;
+        if (e.updated) {
+            const prior = updateGift(history, e);
+            if (!prior)
+                return;
+            // Pending flying messages share the object. An in-flight message
+            // keeps its measured width and won't be played a second time.
+            for (const lane of lanes) {
+                for (const row of Array.from(lane.list.children)) {
+                    if (gifts.get(row) !== prior)
+                        continue;
+                    const label = valueLabel(prior);
+                    const value = row.querySelector(".cv-value");
+                    if (value)
+                        value.textContent = label;
+                    else
+                        row
+                            .querySelector(".cv-kind")
+                            ?.before(node("span", "cv-value", label));
+                }
+            }
+            return;
+        }
         history.push(e);
         if (history.length > 5000)
             history.shift();

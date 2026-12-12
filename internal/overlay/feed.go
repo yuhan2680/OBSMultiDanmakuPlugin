@@ -1,17 +1,19 @@
 package overlay
 
 import (
-	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
-	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 	"strings"
 	"sync"
 	"time"
 	"unicode"
+
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 )
 
 const historyLimit = 1500
 
 type line struct {
+	eventID                             string
 	text                                string
 	seq                                 uint64
 	body, platform, author, room, stamp string
@@ -21,15 +23,34 @@ type history struct {
 	ring       [historyLimit]line
 	next, size int
 	revision   uint64
+	sequence   uint64
 }
 
 func (h *history) add(row line) {
 	h.revision++
-	row.seq = h.revision
+	h.sequence++
+	row.seq = h.sequence
 	h.ring[h.next] = row
 	h.next = (h.next + 1) % len(h.ring)
 	h.size = min(len(h.ring), h.size+1)
 }
+
+func (h *history) put(row line, update bool) {
+	if !update {
+		h.add(row)
+		return
+	}
+	for i := range h.size {
+		old := &h.ring[(h.next-1-i+len(h.ring))%len(h.ring)]
+		if old.platform == row.platform && old.room == row.room && old.eventID == row.eventID && old.received == row.received {
+			row.seq = old.seq
+			*old = row
+			h.revision++
+			return
+		}
+	}
+}
+
 func (h *history) copy() []line {
 	rows := make([]line, h.size)
 	for i := range rows {
@@ -76,7 +97,17 @@ func format(e chat.Event) line {
 		stamp = t.In(time.Local).Format("15:04") + " "
 	}
 	author, body := cleanText(e.AuthorName), cleanText(e.Text)
-	return line{text: stamp + "[" + sourceNames[e.Platform] + "] " + author + "　" + body, body: body, platform: e.Platform, author: author, room: cleanText(e.RoomID), stamp: strings.TrimSpace(stamp), received: e.ReceivedAt}
+	var details []string
+	if e.Amount != nil && e.Amount.Decimal != "" && e.Amount.Currency != "" {
+		details = append(details, cleanText(e.Amount.Decimal+" "+e.Amount.Currency))
+	}
+	if units := strings.TrimSpace(cleanText(e.SourceUnits)); units != "" {
+		details = append(details, units)
+	}
+	if len(details) > 0 {
+		body = "[" + strings.Join(details, " · ") + "] " + body
+	}
+	return line{eventID: e.EventID, text: stamp + "[" + sourceNames[e.Platform] + "] " + author + "　" + body, body: body, platform: e.Platform, author: author, room: cleanText(e.RoomID), stamp: strings.TrimSpace(stamp), received: e.ReceivedAt}
 }
 
 type feed struct {
@@ -100,12 +131,12 @@ func (f *feed) append(e chat.Event) {
 		return
 	}
 	s := format(e)
-	h.add(s)
+	h.put(s, e.Updated)
 	for _, id := range mixedGroups[e.Platform] {
 		if youtubeGroup(id) && (f.mix == "" || e.Platform == "youtube" && e.MixSession != f.mix) {
 			continue
 		}
-		f.histories[id].add(s)
+		f.histories[id].put(s, e.Updated)
 	}
 }
 func (f *feed) read(b source) {

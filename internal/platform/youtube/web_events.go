@@ -44,6 +44,9 @@ func (t webText) String() string {
 }
 
 type webItem struct {
+	GiftName                                                                               json.RawMessage
+	GiftAmountText, AmountText, ComboCountText                                             webText
+	ComboCount, GiftComboCount                                                             json.Number
 	ID, AuthorExternalChannelID, TimestampUsec                                             string
 	Message, AuthorName, PurchaseAmountText, HeaderPrimaryText, HeaderSubtext, PrimaryText webText
 	Sticker                                                                                struct {
@@ -53,6 +56,37 @@ type webItem struct {
 		LiveChatSponsorshipsHeaderRenderer struct{ AuthorName, PrimaryText webText }
 	}
 	AuthorBadges []struct{ LiveChatAuthorBadgeRenderer struct{ Tooltip string } }
+}
+
+func webGift(e *chat.Event, item webItem) bool {
+	var label string
+	if len(item.GiftName) > 0 && json.Unmarshal(item.GiftName, &label) != nil {
+		var name webText
+		if json.Unmarshal(item.GiftName, &name) != nil {
+			return false
+		}
+		label = name.String()
+	}
+	if label = strings.TrimSpace(label); label != "" {
+		e.Text = label
+	}
+	if strings.TrimSpace(e.Text) == "" {
+		return false
+	}
+	// These are localized labels, not a catalog price or a currency.
+	for _, v := range []webText{item.GiftAmountText, item.PurchaseAmountText, item.AmountText} {
+		if units := strings.TrimSpace(v.String()); units != "" {
+			e.SourceUnits = units
+			break
+		}
+	}
+	for _, value := range []string{item.ComboCount.String(), item.GiftComboCount.String(), item.ComboCountText.String()} {
+		if n, err := strconv.ParseInt(strings.TrimSpace(value), 10, 32); err == nil && n > 0 {
+			giftStreak(e, n)
+			break
+		}
+	}
+	return true
 }
 
 type webAction struct {
@@ -65,29 +99,9 @@ type webAction struct {
 	MarkChatItemsByAuthorAsDeletedAction              *struct{ ExternalChannelID string }
 }
 
-// The page uses author-wide removals as well as individual message removals.
-// Keep only IDs in the same bounded window as the shared chat buffer.
-type webHistory struct {
-	order    []string
-	author   map[string]string
-	position int
-}
-
-func (h *webHistory) remember(id, author string) {
-	if _, ok := h.author[id]; ok {
-		return
-	}
-	if len(h.order) < chat.Limit {
-		h.order = append(h.order, id)
-	} else {
-		delete(h.author, h.order[h.position])
-		h.order[h.position] = id
-		h.position = (h.position + 1) % len(h.order)
-	}
-	h.author[id] = author
-}
-
-func (h *webHistory) action(video string, a webAction, emit func(chat.Event)) {
+// Process author-wide removals against the shared buffer. A per-connection
+// index loses the IDs of comments that arrived before a reconnect.
+func webChatAction(video string, a webAction, emit func(chat.Event)) {
 	deleted := func(id string) {
 		if id == "" || len(id) > 490 {
 			return
@@ -103,12 +117,8 @@ func (h *webHistory) action(video string, a webAction, emit func(chat.Event)) {
 		return
 	case a.MarkChatItemsByAuthorAsDeletedAction != nil:
 		author := a.MarkChatItemsByAuthorAsDeletedAction.ExternalChannelID
-		if author != "" {
-			for _, id := range h.order {
-				if h.author[id] == author {
-					deleted(id)
-				}
-			}
+		if strings.TrimSpace(author) != "" && len(author) <= 512 {
+			emit(chat.Event{Platform: "youtube", RoomID: video, Clear: chat.ClearUser, AuthorID: author})
 		}
 		return
 	}
@@ -134,6 +144,8 @@ func (h *webHistory) action(video string, a webAction, emit func(chat.Event)) {
 			kind = "super_chat"
 		case "liveChatPaidStickerRenderer":
 			kind = "super_sticker"
+		case "liveChatGiftMessageRenderer", "liveChatGiftItemRenderer", "liveChatGiftRenderer":
+			kind = "gift"
 		case "liveChatMembershipItemRenderer", "liveChatSponsorshipsGiftPurchaseAnnouncementRenderer", "liveChatSponsorshipsGiftRedemptionAnnouncementRenderer":
 			kind = "membership"
 		default:
@@ -143,7 +155,6 @@ func (h *webHistory) action(video string, a webAction, emit func(chat.Event)) {
 		if json.Unmarshal(data, &item) != nil || item.ID == "" || len(item.ID) > 490 || len(item.AuthorExternalChannelID) > 512 {
 			return
 		}
-		h.remember(item.ID, item.AuthorExternalChannelID)
 		e := baseEvent(video, item.ID, item.AuthorExternalChannelID, item.AuthorName.String(), "", item.Message.String())
 		e.Kind = kind
 		if stamp, err := strconv.ParseInt(item.TimestampUsec, 10, 64); err == nil && stamp > 0 && stamp < 253402300800000000 {
@@ -163,6 +174,13 @@ func (h *webHistory) action(video string, a webAction, emit func(chat.Event)) {
 		}
 		e.Badges = badges.String()
 		switch kind {
+		case "gift":
+			if a.ReplaceChatItemAction != nil && a.ReplaceChatItemAction.TargetItemID != item.ID {
+				return
+			}
+			if !webGift(&e, item) {
+				return
+			}
 		case "super_chat", "super_sticker":
 			// The page renders a localized price. A "$" symbol alone doesn't
 			// distinguish AUD, CAD, USD, etc. Preserve exactly what it displays.
@@ -194,7 +212,6 @@ type webBatch struct {
 }
 
 func webPoll(ctx context.Context, client *http.Client, page webPage, video string, cursor webContinuation, emit func(chat.Event), state func(string, string)) error {
-	h := webHistory{author: make(map[string]string)}
 	connected := false
 	for {
 		body, err := json.Marshal(struct {
@@ -244,7 +261,7 @@ func webPoll(ctx context.Context, client *http.Client, page webPage, video strin
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			h.action(video, action, emit)
+			webChatAction(video, action, emit)
 		}
 		next, ok := batch.Continuations.next()
 		if !ok {

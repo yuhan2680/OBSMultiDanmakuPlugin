@@ -104,7 +104,7 @@ func TestRunWebChannelContinuationAndEvents(t *testing.T) {
 	if e := events[4]; e.Kind != "membership" || e.AuthorName != "D" || e.Text != "Gifted 5 memberships" {
 		t.Fatal(e)
 	}
-	if events[5].Kind != "deletion" || events[5].RelatedID != "paid" || events[6].RelatedID != "msg" {
+	if events[5].Kind != "deletion" || events[5].RelatedID != "paid" || events[6].Clear != chat.ClearUser || events[6].AuthorID != "author" {
 		t.Fatal(events[5:])
 	}
 }

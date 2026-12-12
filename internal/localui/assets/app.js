@@ -6,6 +6,22 @@ const names = {
     twitch: "Twitch",
 };
 const marks = { youtube: "YT", bilibili: "BL", twitch: "TW" };
+// A cumulative gift update can only amend a known row. It cannot
+// introduce a new item after the row was cleared or scrolled out.
+function updateGift(items, e) {
+    if (!e.eventID || e.kind !== "gift" || !e.sourceUnits)
+        return;
+    const prior = items.find((v) => v.kind === "gift" &&
+        v.platform === e.platform &&
+        v.protocol === e.protocol &&
+        v.roomID === e.roomID &&
+        v.eventID === e.eventID &&
+        v.mixSession === e.mixSession &&
+        v.receivedAt === e.receivedAt);
+    if (prior)
+        prior.sourceUnits = e.sourceUnits;
+    return prior;
+}
 const stateLabels = {
     IDLE: I18n.t("未启动"),
     LISTENING: I18n.t("等待 OBS 接入"),

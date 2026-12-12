@@ -1064,6 +1064,7 @@ var ExtraRooms;
         };
         return Object.hasOwnProperty.call(map, kind) ? map[kind] : "";
     }
+    const giftRows = new WeakMap();
     function message(e) {
         const line = node("div", "extra-message");
         const date = new Date(e.publishedAt || e.receivedAt);
@@ -1072,6 +1073,8 @@ var ExtraRooms;
         if (tag)
             line.append(node("strong", "extra-kind", tag));
         line.dataset.kind = e.kind;
+        if (e.kind === "gift")
+            giftRows.set(line, e);
         line.title = [
             name(e.platform),
             e.protocol &&
@@ -1157,6 +1160,17 @@ var ExtraRooms;
     }
     ExtraRooms.history = history;
     function push(e) {
+        if (e.updated) {
+            const prior = updateGift(buffer.get(e.platform) ?? [], e);
+            const card = cards.get(e.platform);
+            if (!prior || !card || !belongsTo(card, prior))
+                return;
+            for (const row of Array.from(card.list.children)) {
+                if (giftRows.get(row) === prior)
+                    row.replaceWith(message(prior));
+            }
+            return;
+        }
         if (!remember(e))
             return;
         const c = cards.get(e.platform);

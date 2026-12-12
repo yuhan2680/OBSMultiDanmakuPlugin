@@ -529,8 +529,10 @@ func (d *desktop) update() {
 			p.flights = nil
 			p.trackFree = nil
 			p.flightSeq = 0
-		} else if p.scroll > 0 {
-			p.scroll = min(max(0, len(rows)-1), p.scroll+int(min(uint64(historyLimit), rev-p.revision)))
+		} else if p.scroll > 0 && len(rows) != 0 && len(p.rows) != 0 {
+			// A streak update changes revision without inserting a line.
+			inserted := rows[len(rows)-1].seq - p.rows[len(p.rows)-1].seq
+			p.scroll = min(len(rows)-1, p.scroll+int(min(uint64(historyLimit), inserted)))
 		}
 		limit := 320
 		if p.opts.Style != nil {

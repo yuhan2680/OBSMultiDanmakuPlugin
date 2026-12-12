@@ -67,25 +67,29 @@ const (
 )
 
 type Event struct {
-	// Only a protocol adapter can request a bulk removal. Never accept a
+	// Only a protocol adapter can request a silent removal. Never accept a
 	// command from a browser or a serialized third-party chat event.
-	Clear       ClearScope `json:"-"`
-	Platform    string     `json:"platform"`
-	Protocol    string     `json:"protocol,omitempty"`
-	RoomID      string     `json:"roomID"`
-	EventID     string     `json:"eventID,omitempty"`
-	Kind        string     `json:"kind"`
-	AuthorID    string     `json:"authorID,omitempty"`
-	AuthorName  string     `json:"authorName"`
-	Text        string     `json:"text"`
-	PublishedAt time.Time  `json:"publishedAt,omitzero"`
-	ReceivedAt  time.Time  `json:"receivedAt"`
-	Amount      *Money     `json:"amount,omitempty"`
-	SourceUnits string     `json:"sourceUnits,omitempty"`
-	RelatedID   string     `json:"relatedID,omitempty"`
-	Badges      string     `json:"badges,omitempty"`
-	Emotes      string     `json:"emotes,omitempty"`
-	MixSession  string     `json:"mixSession,omitempty"`
+	Clear ClearScope `json:"-"`
+	// Only adapters with an explicit cumulative counter may update the
+	// units of an existing gift. Updated is an outgoing live hint only.
+	GiftCombo   int64     `json:"-"`
+	Updated     bool      `json:"updated,omitempty"`
+	Platform    string    `json:"platform"`
+	Protocol    string    `json:"protocol,omitempty"`
+	RoomID      string    `json:"roomID"`
+	EventID     string    `json:"eventID,omitempty"`
+	Kind        string    `json:"kind"`
+	AuthorID    string    `json:"authorID,omitempty"`
+	AuthorName  string    `json:"authorName"`
+	Text        string    `json:"text"`
+	PublishedAt time.Time `json:"publishedAt,omitzero"`
+	ReceivedAt  time.Time `json:"receivedAt"`
+	Amount      *Money    `json:"amount,omitempty"`
+	SourceUnits string    `json:"sourceUnits,omitempty"`
+	RelatedID   string    `json:"relatedID,omitempty"`
+	Badges      string    `json:"badges,omitempty"`
+	Emotes      string    `json:"emotes,omitempty"`
+	MixSession  string    `json:"mixSession,omitempty"`
 }
 
 type ClearScope uint8
@@ -96,6 +100,9 @@ const (
 	// Clear only previously published comments. A moderation change must
 	// not remove gifts or unrelated events from the same contributor.
 	ClearUserComments
+	// Clear the exact RelatedID without displaying a synthetic notice.
+	// Upstream can supply a tombstone before the corresponding message.
+	ClearItem
 )
 
 // Decimal is the exact source-denominated amount, never a binary float.
@@ -140,10 +147,17 @@ func clip(s string, limit int) string {
 }
 
 func (b *Buffer) Publish(e Event) {
+	e.Updated = false
 	if len(e.EventID) > 512 || len(e.RoomID) > 512 || len(e.AuthorID) > 512 || len(e.RelatedID) > 512 {
 		return
 	}
-	if e.Clear != 0 {
+	silent := e.Clear == ClearItem
+	if silent {
+		if e.Platform == "" || e.RoomID == "" || e.RelatedID == "" {
+			return
+		}
+		e = Event{Platform: e.Platform, RoomID: e.RoomID, Kind: "deletion", RelatedID: e.RelatedID}
+	} else if e.Clear != 0 {
 		b.moderate(e)
 		return
 	}
@@ -168,6 +182,12 @@ func (b *Buffer) Publish(e Event) {
 		e.MixSession = b.mixSession
 	}
 	if _, ok := b.seen[e.key()]; e.EventID != "" && (ok || b.retracted[e.key()] > 0) {
+		if ok && e.Kind == "gift" && e.GiftCombo > 1 && e.SourceUnits != "" && e.Amount == nil && b.retracted[e.key()] == 0 {
+			b.updateGiftLocked(e)
+		}
+		return
+	}
+	if silent && b.retracted[identity{e.Platform, e.RoomID, e.RelatedID}] > 0 {
 		return
 	}
 	if b.size == Limit {
@@ -190,11 +210,42 @@ func (b *Buffer) Publish(e Event) {
 			}
 		}
 	}
+	if silent {
+		// A paused reader can still hold an item older than the ring.
+		// Redraw even when this is the first time we've seen its ID.
+		e.redact()
+		redraw = true
+	}
 	b.ring[(b.first+b.size)%Limit] = e
 	b.size++
 	if e.EventID != "" {
 		b.seen[e.key()] = struct{}{}
 	}
+	b.deliverLocked(e, redraw)
+}
+
+// A streak can have the same message ID throughout. Replace only the
+// public units in its original slot, without resetting age or mix consent.
+func (b *Buffer) updateGiftLocked(e Event) {
+	for i := b.size - 1; i >= 0; i-- {
+		old := &b.ring[(b.first+i)%Limit]
+		if old.key() != e.key() {
+			continue
+		}
+		if old.Kind != "gift" || old.Amount != nil || old.GiftCombo >= e.GiftCombo ||
+			old.Protocol != e.Protocol || old.MixSession != e.MixSession ||
+			old.AuthorID != e.AuthorID || old.AuthorName != e.AuthorName || old.Text != e.Text {
+			return
+		}
+		old.SourceUnits, old.GiftCombo = e.SourceUnits, e.GiftCombo
+		update := *old
+		update.Updated = true
+		b.deliverLocked(update, false)
+		return
+	}
+}
+
+func (b *Buffer) deliverLocked(e Event, redraw bool) {
 	for ch := range b.readers {
 		if redraw {
 			drain(ch)
@@ -242,7 +293,9 @@ func drain(ch chan Event) {
 }
 
 func (e *Event) redact() {
-	hidden := Event{Platform: e.Platform, RoomID: e.RoomID, EventID: e.EventID, Kind: "redacted"}
+	// Preserve the local receipt time for retention and replay protection.
+	// The platform timestamp, identity of the sender and content are erased.
+	hidden := Event{Platform: e.Platform, RoomID: e.RoomID, EventID: e.EventID, Kind: "redacted", ReceivedAt: e.ReceivedAt}
 	if e.Kind == "deletion" {
 		hidden.RelatedID = e.RelatedID
 	}
