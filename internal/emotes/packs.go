@@ -117,6 +117,7 @@ func (c *Cache) list() []Item {
 	out = append(out, c.packs[channelKey("altstream", "altstream")].items...)
 	out = append(out, c.packs[channelKey("owncast", "owncast")].items...)
 	out = append(out, c.packs[channelKey("kick", "kick")].items...)
+	out = append(out, c.packs[channelKey("bilibili", "bilibili")].items...)
 	for _, src := range []string{"twitch", "7tv", "bttv", "ffz"} {
 		for _, dest := range []string{"twitch", "kick", "youtube"} {
 			out = append(out, c.packs[channelKey(src, dest)].items...)
@@ -469,7 +470,7 @@ func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool
 	pack := collection{images: map[string]Asset{}, targets: previous.targets}
 	if src == "twitch" {
 		pack.expires = start.Add(23 * time.Hour)
-	} else if src == "kick" {
+	} else if src == "kick" || src == "bilibili" {
 		pack.expires = start.Add(time.Hour)
 	}
 	if len(pack.targets) == 0 {
@@ -506,11 +507,14 @@ func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool
 			if src == "altstream" && altStickerPath.MatchString(item.stickerPath) {
 				address = altOrigin + item.stickerPath
 			}
+			if src == "bilibili" && biliIconFile.MatchString(item.stickerPath) {
+				address = biliIconOrigin + item.stickerPath
+			}
 			if address == "" {
 				continue
 			}
 			limit := maxImage
-			if (src == "altstream" || src == "owncast") && strings.HasSuffix(item.stickerPath, ".png") {
+			if (src == "altstream" || src == "owncast" || src == "bilibili") && strings.HasSuffix(item.stickerPath, ".png") {
 				limit = maxStickerInput
 			}
 			b, err := fetch(ctx, client, address, limit)

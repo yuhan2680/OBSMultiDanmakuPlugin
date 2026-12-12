@@ -34,7 +34,8 @@ type webViewer struct {
 }
 
 type webEmote struct {
-	Unique string `json:"emoticon_unique"`
+	Unique string          `json:"emoticon_unique"`
+	Image  json.RawMessage `json:"url"`
 }
 
 var webCode = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
@@ -60,6 +61,7 @@ func webDanmaku(e *chat.Event, meta []json.RawMessage, hasMedal bool) {
 		var emote webEmote
 		if webObject(meta[13], &emote) && webCode.MatchString(emote.Unique) {
 			e.Emotes = emote.Unique
+			noteIcon(e, e.Text, emote.Image)
 		}
 	}
 	if len(meta) <= 15 || len(meta[15]) == 0 || (meta[15][0] != '{' && meta[15][0] != '"') {
@@ -108,6 +110,7 @@ func webDanmaku(e *chat.Event, meta []json.RawMessage, hasMedal bool) {
 		}
 		slices.Sort(codes)
 		for i, k := range codes {
+			noteIcon(e, k, extra.Emots[k].Image)
 			codes[i] = k + "(" + extra.Emots[k].Unique + ")"
 		}
 		if len(codes) > 0 {

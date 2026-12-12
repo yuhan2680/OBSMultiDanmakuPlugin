@@ -154,6 +154,11 @@ const englishCatalog: Record<string, string> = {
   "Altstream 公开频道链接或名称": "Public Altstream channel URL or name",
   "当前 Owncast 房间": "Current Owncast site",
   "当前 Kick 频道": "Current Kick channel",
+  当前哔哩哔哩房间: "Current Bilibili room",
+  请先接收当前哔哩哔哩房间的表情弹幕:
+    "Wait for a native emote in this Bilibili room first.",
+  "加载哔哩哔哩房间「{0}」最近出现的原生表情？最多向哔哩哔哩图片服务发送 24 个图片编号，不会发送房间号、弹幕或凭据。":
+    "Load recent native emotes in Bilibili room “{0}”? Only up to 24 image IDs go to Bilibili’s image service. The room number, chat and credentials stay private.",
   "请先添加对应的 Kick 频道": "Add the matching Kick channel first.",
   "请先通过 Kick 官方事件或只读直连接收带原生表情的聊天":
     "Wait for a native emote in Kick's official events or public chat before loading.",

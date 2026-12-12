@@ -77,24 +77,25 @@ type Event struct {
 	Clear ClearScope `json:"-"`
 	// Only adapters with an explicit cumulative counter may update the
 	// units of an existing gift. Updated is an outgoing live hint only.
-	GiftCombo   int64     `json:"-"`
-	Updated     bool      `json:"updated,omitempty"`
-	Platform    string    `json:"platform"`
-	Protocol    string    `json:"protocol,omitempty"`
-	RoomID      string    `json:"roomID"`
-	EventID     string    `json:"eventID,omitempty"`
-	Kind        string    `json:"kind"`
-	AuthorID    string    `json:"authorID,omitempty"`
-	AuthorName  string    `json:"authorName"`
-	Text        string    `json:"text"`
-	PublishedAt time.Time `json:"publishedAt,omitzero"`
-	ReceivedAt  time.Time `json:"receivedAt"`
-	Amount      *Money    `json:"amount,omitempty"`
-	SourceUnits string    `json:"sourceUnits,omitempty"`
-	RelatedID   string    `json:"relatedID,omitempty"`
-	Badges      string    `json:"badges,omitempty"`
-	Emotes      string    `json:"emotes,omitempty"`
-	MixSession  string    `json:"mixSession,omitempty"`
+	GiftCombo   int64        `json:"-"`
+	Updated     bool         `json:"updated,omitempty"`
+	Platform    string       `json:"platform"`
+	Protocol    string       `json:"protocol,omitempty"`
+	RoomID      string       `json:"roomID"`
+	EventID     string       `json:"eventID,omitempty"`
+	Kind        string       `json:"kind"`
+	AuthorID    string       `json:"authorID,omitempty"`
+	AuthorName  string       `json:"authorName"`
+	Text        string       `json:"text"`
+	PublishedAt time.Time    `json:"publishedAt,omitzero"`
+	ReceivedAt  time.Time    `json:"receivedAt"`
+	Amount      *Money       `json:"amount,omitempty"`
+	SourceUnits string       `json:"sourceUnits,omitempty"`
+	RelatedID   string       `json:"relatedID,omitempty"`
+	Badges      string       `json:"badges,omitempty"`
+	Emotes      string       `json:"emotes,omitempty"`
+	Icons       *NativeIcons `json:"icons,omitempty"`
+	MixSession  string       `json:"mixSession,omitempty"`
 }
 
 type ClearScope uint8
@@ -172,6 +173,14 @@ func (b *Buffer) Publish(e Event) {
 	e.SourceUnits = clip(e.SourceUnits, 256)
 	e.Badges = clip(e.Badges, 512)
 	e.Emotes = clip(e.Emotes, 512)
+	if e.Icons != nil {
+		if e.Platform != "bilibili" || e.Kind != "text" || (e.Protocol != "official" && e.Protocol != "web") || len(*e.Icons) > 8 {
+			e.Icons = nil
+		} else {
+			icons := append(NativeIcons(nil), (*e.Icons)...)
+			e.Icons = &icons
+		}
+	}
 	if e.Amount != nil {
 		m := *e.Amount
 		if len(m.Currency) > 16 || len(m.Decimal) > 64 {

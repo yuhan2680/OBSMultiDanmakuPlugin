@@ -20,6 +20,7 @@ func (b *Buffer) Snapshot(platform string) []Event {
 		e := b.ring[(b.first+i)%Limit]
 		if e.Platform == platform && e.Kind != "redacted" {
 			e.MixSession = "" // Session-only display capability does not belong in exports.
+			e.Icons = nil
 			out = append(out, e)
 		}
 	}

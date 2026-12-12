@@ -282,16 +282,17 @@ func handleEvent(body []byte, gameID, room string, emit func(chat.Event)) error 
 		MessageID  int64   `json:"message_id"`
 		MessageIDs []int64 `json:"message_ids"`
 		RMB        int64
-		Guard      int    `json:"guard_level"`
-		Count      int64  `json:"guard_num"`
-		Unit       string `json:"guard_unit"`
-		LikeText   string `json:"like_text"`
-		Likes      int64  `json:"like_count"`
-		MedalName  string `json:"fans_medal_name"`
-		MedalLevel int    `json:"fans_medal_level"`
-		WearsMedal bool   `json:"fans_medal_wearing_status"`
-		DMType     int    `json:"dm_type"`
-		Admin      int    `json:"is_admin"`
+		Guard      int             `json:"guard_level"`
+		Count      int64           `json:"guard_num"`
+		Unit       string          `json:"guard_unit"`
+		LikeText   string          `json:"like_text"`
+		Likes      int64           `json:"like_count"`
+		MedalName  string          `json:"fans_medal_name"`
+		MedalLevel int             `json:"fans_medal_level"`
+		WearsMedal bool            `json:"fans_medal_wearing_status"`
+		DMType     int             `json:"dm_type"`
+		EmojiImage json.RawMessage `json:"emoji_img_url"`
+		Admin      int             `json:"is_admin"`
 		UserInfo   struct {
 			Name   string `json:"uname"`
 			OpenID string `json:"open_id"`
@@ -331,6 +332,7 @@ func handleEvent(body []byte, gameID, room string, emit func(chat.Event)) error 
 		}
 		if d.DMType == 1 {
 			e.Emotes = d.Text
+			noteIcon(&e, d.Text, d.EmojiImage)
 		}
 	case "LIVE_OPEN_PLATFORM_LIKE":
 		e.Kind = "like"

@@ -9,6 +9,7 @@ var EmotePacks;
         altstream: "Altstream",
         owncast: "Owncast",
         kick: "Kick",
+        bilibili: I18n.t("哔哩哔哩"),
     };
     const packs = new Map();
     const destinations = {
@@ -19,8 +20,12 @@ var EmotePacks;
         altstream: ["altstream"],
         owncast: ["owncast"],
         kick: ["kick"],
+        bilibili: ["bilibili"],
     };
-    const channelOnlySource = (id) => id === "altstream" || id === "owncast" || id === "kick";
+    const channelOnlySource = (id) => id === "altstream" ||
+        id === "owncast" ||
+        id === "kick" ||
+        id === "bilibili";
     function applicable(provider, channel) {
         if (channelOnlySource(provider) && !channel)
             return [];
@@ -89,7 +94,7 @@ var EmotePacks;
             return document.createTextNode(text);
         const fragment = document.createDocumentFragment();
         // Source metadata distinguishes native Twitch emotes from identical
-        // third-party codes. Only self-delimiting local codes can occur inline.
+        // third-party codes. Bilibili's image key also binds the code to its file.
         const native = new Set((e.emotes ?? "").split(/[,/]/).map((s) => {
             const match = /\(([A-Za-z0-9_-]+)\)$/.exec(s.trim()) ??
                 /^([A-Za-z0-9_-]+):/.exec(s.trim());
@@ -104,10 +109,12 @@ var EmotePacks;
                 : (!inline || channelOnlySource(v.provider)) &&
                     e.platform === (v.platform || "twitch") &&
                     (v.provider !== "twitch" || native.has(v.id)) &&
-                    (v.provider !== "kick" ||
+                    ((v.provider !== "kick" && v.provider !== "bilibili") ||
                         (!!v.roomID &&
                             v.roomID === e.roomID &&
-                            native.has(v.id) &&
+                            (v.provider === "kick"
+                                ? native.has(v.id)
+                                : e.icons?.some((icon) => icon.id === v.id)) &&
                             (e.protocol === "official" || e.protocol === "web"))));
             if (!item)
                 return false;
@@ -190,8 +197,15 @@ var EmotePacks;
             if (refBox.hidden)
                 return;
             reference.readOnly =
-                source.value === "owncast" || source.value === "kick";
-            if (source.value === "kick") {
+                source.value === "owncast" ||
+                    source.value === "kick" ||
+                    source.value === "bilibili";
+            if (source.value === "bilibili") {
+                refLabel.textContent = I18n.t("当前哔哩哔哩房间");
+                reference.value = ChatViews.biliIconRoom();
+                reference.placeholder = I18n.t("请先接收当前哔哩哔哩房间的表情弹幕");
+            }
+            else if (source.value === "kick") {
                 refLabel.textContent = I18n.t("当前 Kick 频道");
                 reference.value = statusData?.extraRooms?.kick || "";
                 reference.placeholder = I18n.t("请先添加对应的 Kick 频道");
@@ -283,6 +297,11 @@ var EmotePacks;
         sync.onclick = () => void run(async () => {
             const provider = source.value, platform = target.value;
             const channel = scope.value === "channel", shareReference = channel && provider !== "twitch";
+            if (provider === "bilibili") {
+                reference.value = ChatViews.biliIconRoom();
+                if (!reference.value)
+                    throw new Error(I18n.t("请先接收当前哔哩哔哩房间的表情弹幕"));
+            }
             const value = shareReference ? reference.value.trim() : "";
             if (provider === "owncast" &&
                 (!value || statusData?.extraRooms?.owncast !== value))
@@ -292,13 +311,15 @@ var EmotePacks;
                 throw new Error(I18n.t("请先添加对应的 Kick 频道"));
             if (shareReference && (!value || /[?#%\\\s]/.test(value)))
                 throw Error(I18n.t("表情集链接或公开编号不正确"));
-            const notice = provider === "kick"
-                ? I18n.f("从 Kick 加载频道「{0}」最近出现的原生表情？最多向 Kick 图片服务发送 24 个表情编号，不会发送频道名、评论或凭据。", value)
-                : shareReference
-                    ? I18n.f("允许向 {0} 查询「{1}」，仅用于 {2} 的本机显示？只填写你有权提供的公开资料。不会发送聊天或登录凭据。", providers[provider], value, ExtraRooms.name(platform))
-                    : channel
-                        ? I18n.t("使用当前 Twitch 授权核对本人频道并加载频道表情？")
-                        : I18n.f("为 {1} 加载 {0} 公共表情包？有缓存时会复用本机图片。", providers[provider], ExtraRooms.name(platform));
+            const notice = provider === "bilibili"
+                ? I18n.f("加载哔哩哔哩房间「{0}」最近出现的原生表情？最多向哔哩哔哩图片服务发送 24 个图片编号，不会发送房间号、弹幕或凭据。", value)
+                : provider === "kick"
+                    ? I18n.f("从 Kick 加载频道「{0}」最近出现的原生表情？最多向 Kick 图片服务发送 24 个表情编号，不会发送频道名、评论或凭据。", value)
+                    : shareReference
+                        ? I18n.f("允许向 {0} 查询「{1}」，仅用于 {2} 的本机显示？只填写你有权提供的公开资料。不会发送聊天或登录凭据。", providers[provider], value, ExtraRooms.name(platform))
+                        : channel
+                            ? I18n.t("使用当前 Twitch 授权核对本人频道并加载频道表情？")
+                            : I18n.f("为 {1} 加载 {0} 公共表情包？有缓存时会复用本机图片。", providers[provider], ExtraRooms.name(platform));
             if (!confirm(notice) || expected !== EmotePacks.session)
                 return;
             status.textContent = I18n.t("正在加载表情，请稍候…");
@@ -313,7 +334,7 @@ var EmotePacks;
             if (EmotePacks.session !== expected)
                 return;
             await init(repaint);
-            if (provider !== "owncast" && provider !== "kick")
+            if (!reference.readOnly)
                 reference.value = "";
             update(pack.skipped);
         });

@@ -40,6 +40,26 @@ func (a *App) KickEmotes(ctx context.Context, cache *emotes.Cache, expected stri
 	return cache.SyncKick(ctx, expected, cfg.ExtraMode("kick"), events)
 }
 
+// Match the resolved room from the latest event too. A web link may be
+// a short alias, while an approved project can omit its room altogether.
+func (a *App) BiliEmotes(ctx context.Context, cache *emotes.Cache, room string) (emotes.Result, error) {
+	a.op.Lock()
+	t := a.store.Settings().Get("bilibili")
+	mode := t.Mode
+	if mode == "" {
+		mode = "official"
+	}
+	match := (mode == "official" && t.Approved && (t.Room == "" || t.Room == room)) ||
+		(mode == "web" && t.DirectReadApproved && t.Room != "")
+	if !match || room == "" || a.emoteCache.Load() != cache {
+		a.op.Unlock()
+		return emotes.Result{}, emotes.ErrBiliIcons
+	}
+	icons := a.Events.RecentIcons("bilibili", room, mode, emotes.BiliIconLimit)
+	a.op.Unlock()
+	return cache.SyncBilibili(ctx, room, icons)
+}
+
 func (a *App) TwitchEmotes(ctx context.Context, cache *emotes.Cache, channel bool) ([]emotes.Item, error) {
 	a.op.Lock()
 	defer a.op.Unlock()

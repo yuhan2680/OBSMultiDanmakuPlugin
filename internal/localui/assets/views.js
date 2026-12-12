@@ -113,6 +113,24 @@ var ChatViews;
     let command, reload, onError;
     let states = {};
     let history = [];
+    // The configured link may be a short alias or an identity code. Only
+    // display a resolved number already present in the local chat history.
+    function biliIconRoom() {
+        let room = "";
+        for (let i = history.length - 1; i >= 0; i--) {
+            const e = history[i];
+            if (e.platform !== "bilibili" || e.kind === "redacted")
+                continue;
+            if (!e.roomID || (room && room !== e.roomID))
+                return "";
+            room = e.roomID;
+            if (e.icons?.length &&
+                (e.protocol === "official" || e.protocol === "web"))
+                return room;
+        }
+        return "";
+    }
+    ChatViews.biliIconRoom = biliIconRoom;
     const gifts = new WeakMap();
     let search = "", block = "", highlight = "", sound = false, speak = false, fold = false;
     let quickSource = "all";

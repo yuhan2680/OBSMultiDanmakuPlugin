@@ -122,6 +122,23 @@ namespace ChatViews {
     onError: (err: unknown) => void;
   let states: Status["chats"] = {};
   let history: ChatEvent[] = [];
+  // The configured link may be a short alias or an identity code. Only
+  // display a resolved number already present in the local chat history.
+  export function biliIconRoom(): string {
+    let room = "";
+    for (let i = history.length - 1; i >= 0; i--) {
+      const e = history[i];
+      if (e.platform !== "bilibili" || e.kind === "redacted") continue;
+      if (!e.roomID || (room && room !== e.roomID)) return "";
+      room = e.roomID;
+      if (
+        e.icons?.length &&
+        (e.protocol === "official" || e.protocol === "web")
+      )
+        return room;
+    }
+    return "";
+  }
   const gifts = new WeakMap<Element, ChatEvent>();
   let search = "",
     block = "",

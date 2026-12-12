@@ -136,6 +136,8 @@ Twitch 通过五轮本机事件竞态测试，核对两个协议的匿名赠订�
 
 Chrome 和 Edge 各两轮检查本机表情在连续中文、未知代码、图片加载失败、网址、跨平台同码和单条 32 张上限时保留应有的文字。
 
+2026 年 12 月 12 日，本机通过合成[互动弹幕](https://github.com/m42vin/bilibili-live-bridge/blob/363e4ca5a8008b18f196c8648414be519c424fe1/docs/open-live/websocket-commands.md)与网页大、小表情验证实际房间号、协议、正文和图片编号匹配，覆盖未授权、重定向、清屏及过期。只有明确确认加载时才请求固定 HTTPS 图片服务。设置 `MULTISTREAM_TEST_BILI_ICONS=1` 后，`go test ./internal/emotes -count=1 -v -run TestBiliIconPublicExamples` 验证[两个公开样例](https://hejunjie.life/blog/e1ccd148)均为 PNG，分别为 12,194 和 2,595 字节。两种浏览器、两种屏宽和三种语言各两轮通过。未连接实际获批互动场次。
+
 ### 频道表情和公共目录
 
 使用 [Kick 官方消息示例](https://github.com/KickEngineering/KickDevDocs/blob/main/events/event-types.md#chat-message)的两个公开编号测试图片服务，分别读取 GIF 136,632 字节和 PNG 10,789 字节。可设置 `MULTISTREAM_TEST_KICK_ICONS=1` 后运行 `go test -count=1 -v ./internal/emotes -run TestKickPublicImageExamples` 重测。仅使用内存，不加入聊天室。其他测试使用本机模拟服务，验证错频道和协议、重复编号、受限地址、限流、换房取消与过期。Chrome 和 Edge 在三种语言和两种宽度下验证了确认、取消、嵌入文字与错房不替换。

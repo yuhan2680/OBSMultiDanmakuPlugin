@@ -96,7 +96,13 @@ func (s *Server) emoteCommand(w http.ResponseWriter, r *http.Request, path strin
 			}
 			var pack emotes.Result
 			var err error
-			if data.Provider == "kick" {
+			if data.Provider == "bilibili" {
+				if !data.Channel || data.Platform != "bilibili" || data.Reference == "" {
+					fail(w, 400, "请先接收当前哔哩哔哩房间的表情弹幕")
+					return true
+				}
+				pack, err = s.app.BiliEmotes(r.Context(), cache, data.Reference)
+			} else if data.Provider == "kick" {
 				if !data.Channel || data.Platform != "kick" || data.Reference == "" {
 					fail(w, 400, "请先添加对应的 Kick 频道")
 					return true
