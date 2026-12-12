@@ -48,6 +48,7 @@ type Output = {
 };
 type ChatStatus = { state: string; detail?: string };
 type Status = {
+  statusSerial?: number;
   twitcasting?: CreatorTools.State;
   chzzk?: CreatorTools.State;
   cime?: CreatorTools.State;
@@ -424,6 +425,14 @@ function traceInput(rate: number) {
   }
 }
 function render(s: Status) {
+  // Ignore delayed snapshots, especially a pre-pairing DISCONNECTED
+  // status that would otherwise clear the current browser session.
+  if (
+    s.statusSerial !== undefined &&
+    statusData?.statusSerial !== undefined &&
+    s.statusSerial < statusData.statusSerial
+  )
+    return;
   if (cfg && cfg.profileID !== s.profileID) {
     EmotePacks.session = "";
     EmotePacks.setItems([]);

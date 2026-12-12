@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/app"
@@ -75,6 +76,7 @@ type Server struct {
 	ticket        string
 	expires       time.Time
 	streams       chan struct{}
+	statusSerial  atomic.Uint64
 }
 
 func New(a *app.App, host string, exit func()) *Server {
@@ -327,7 +329,11 @@ func reply(w http.ResponseWriter, err error) {
 	jsonOut(w, 200, struct{}{})
 }
 func (s *Server) status() map[string]any {
+	// HTTP refreshes and SSE snapshots can arrive in the opposite order.
+	// Sequence before collecting so a slow older read cannot win.
+	serial := s.statusSerial.Add(1)
 	st := s.app.Status()
+	st["statusSerial"] = serial
 	if s.app.Check != nil {
 		st["liveCheck"] = s.app.Check.Snapshot()
 	}

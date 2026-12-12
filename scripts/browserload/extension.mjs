@@ -138,10 +138,65 @@ async function attach(targetId) {
 const tab = async () =>
   attach((await call("Target.createTarget", { url: "about:blank" })).targetId);
 
+// Headless window sizes can be clamped by the desktop window manager.
+// Exercise the actual CSS viewport, including a narrow OBS dock.
+async function narrowPicker(ui) {
+  await ui.send("Emulation.setDeviceMetricsOverride", {
+    width: 390,
+    height: 812,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  try {
+    await ui.wait(
+      "innerWidth===390 && !!document.querySelector('#more-platforms')",
+      "390px console",
+    );
+    const dimensions = await ui.evaluate(`(async()=>{
+      document.getElementById("nav-open").click();
+      document.getElementById("more-platforms").click();
+      await document.fonts.ready;
+      await new Promise(requestAnimationFrame);
+      const d=document.querySelector("dialog.extra-picker[open]");
+      const tiles=Array.from(d.querySelectorAll(".site-tile"));
+      const within=(node)=>{
+        const box=node.getBoundingClientRect();
+        return box.left>=0 && box.right<=innerWidth && node.scrollWidth<=node.clientWidth+1;
+      };
+      return {count:tiles.length,fit:[d,...tiles,d.querySelector(".site-filters"),d.querySelector(".site-options")].every(within)};
+    })()`);
+    assert.equal(await ui.evaluate("document.documentElement.lang"), "en");
+    assert.equal(
+      await ui.evaluate("document.documentElement.dataset.theme"),
+      "dark",
+    );
+    assert.equal(dimensions.count, 15);
+    assert(dimensions.fit, "platform picker clipped horizontally at 390px");
+    if (process.env.CHAT_TEST_PICKER_SHOT === "1") {
+      const { writeFile } = await import("node:fs/promises");
+      const { data } = await ui.send("Page.captureScreenshot", {
+        format: "png",
+      });
+      await writeFile(
+        new URL("../../dist/preview-picker-narrow.png", import.meta.url),
+        Buffer.from(data, "base64"),
+      );
+    }
+    await ui.evaluate('document.querySelector(".extra-picker").close()');
+  } finally {
+    await ui.send("Emulation.clearDeviceMetricsOverride");
+  }
+}
+
 async function exercise() {
   const version = await call("Browser.getVersion");
   const { id } = await call("Extensions.loadUnpacked", { path: extensionPath });
   const ui = await tab();
+  await ui.send("Page.enable");
+  await ui.send("Page.addScriptToEvaluateOnNewDocument", {
+    source:
+      'localStorage.setItem("multistream.language","en"); localStorage.setItem("multistream.theme","dark");',
+  });
   await ui.send("Page.navigate", { url: consoleURL.href });
   const card = 'document.querySelector("#extra-showlive")';
   await ui.wait(
@@ -150,6 +205,7 @@ async function exercise() {
       '?.querySelector(".extra-head button") && document.querySelector("#ui-connection")?.classList.contains("online")',
     "live console",
   );
+  await narrowPicker(ui);
   await ui.evaluate(
     "window.confirm=()=>true;" +
       card +

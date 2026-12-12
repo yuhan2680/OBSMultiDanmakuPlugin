@@ -296,6 +296,12 @@ function traceInput(rate) {
     }
 }
 function render(s) {
+    // Ignore delayed snapshots, especially a pre-pairing DISCONNECTED
+    // status that would otherwise clear the current browser session.
+    if (s.statusSerial !== undefined &&
+        statusData?.statusSerial !== undefined &&
+        s.statusSerial < statusData.statusSerial)
+        return;
     if (cfg && cfg.profileID !== s.profileID) {
         EmotePacks.session = "";
         EmotePacks.setItems([]);

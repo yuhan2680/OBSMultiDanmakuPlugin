@@ -54,8 +54,31 @@ func TestBrowserShowLiveImport(t *testing.T) {
     await wait(() => confirmations === 1 && !toggle.disabled, "missing start confirmation");
     check(state() === "DISCONNECTED", "declined permission opened the receiver");
     window.confirm = () => true;
+    // Reproduce an SSE status racing ahead of the receiver's HTTP response.
+    // Hold back that response and deliver the new status on purpose.
+    const fetchNow = window.fetch;
+    const beforePairing = statusData;
+    let release,delayed=false;
+    const gate = new Promise(resolve=>release=resolve);
+    window.fetch = async (...args)=>{
+      const res=await fetchNow(...args);
+      if (String(args[0]).endsWith("/api/rooms/browser") && args[1]?.method==="POST" && !delayed) {
+        delayed=true;
+        await gate;
+      }
+      return res;
+    };
     toggle.click();
+    await wait(()=>delayed, "receiver was not requested");
+    await refresh();
+    const premature = state() === "CONNECTING";
+    window.fetch=fetchNow;
+    release();
+    check(!premature,"receiver advertised before pairing data arrived");
     await wait(() => state() === "CONNECTING", "browser receiver did not start");
+    check(statusData.statusSerial > beforePairing.statusSerial,"status ordering missing");
+    render(beforePairing);
+    check(state() === "CONNECTING", "delayed disconnect cleared the receiver");
 
     const first = {author:"MiXeD Author", text:"公开评论 <i>原样文字</i>"};
     const second = {author:"主播", text:"换个话题"};

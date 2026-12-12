@@ -6,6 +6,7 @@ namespace ExtraRooms {
     example: string;
     browser?: boolean;
     defaultMode: string;
+    canFetchIngest?: boolean;
     accountKind?: "partner" | "app" | "token";
     protocols: { id: string; label: string }[];
   };
@@ -19,6 +20,7 @@ namespace ExtraRooms {
     toggle: HTMLButtonElement;
     nav: HTMLElement;
     session: string;
+    openingBrowser?: boolean;
     // Public binding for the extension. Never pass the HTTP session to a content script.
     binding?: string;
     browserRoom?: string;
@@ -113,71 +115,217 @@ namespace ExtraRooms {
     const picker = node("dialog", "extra-picker");
     picker.setAttribute("aria-label", title);
     const head = node("div", "extra-head");
+    const count = node("span", "site-count");
+    count.setAttribute("role", "status");
+    const heading = node("h2", "", title);
+    heading.append(count);
     head.append(
-      node("h2", "", title),
+      heading,
       button(I18n.t("关闭"), async () => picker.close()),
     );
-    picker.append(
-      head,
-      node(
-        "p",
-        "help",
-        text(
-          "选择平台后，把示例中的房间号换成你的。也可以直接粘贴完整链接。",
-          "Replace the sample ID with yours, or paste a full room link.",
-          "選擇平台後，將範例中的房間號換成你的。也可直接貼上完整連結。",
-        ),
+    const search = node("input", "site-search");
+    search.type = "search";
+    search.autocomplete = "off";
+    search.maxLength = 120;
+    search.placeholder = text(
+      "搜索平台名称或域名",
+      "Search by platform or domain",
+      "搜尋平台名稱或網域",
+    );
+    search.setAttribute("aria-label", search.placeholder);
+    const filters = node("div", "site-filters");
+    filters.setAttribute("role", "group");
+    filters.setAttribute(
+      "aria-label",
+      text("按功能筛选", "Filter by feature", "依功能篩選"),
+    );
+    const grid = node("div", "site-list");
+    const empty = node(
+      "p",
+      "site-empty",
+      text(
+        "没有匹配的平台。试试其他名称或取消筛选。",
+        "No match. Try another name or clear the filter.",
+        "沒有符合的平台。請嘗試其他名稱或取消篩選。",
       ),
     );
-    for (const browser of [false, true]) {
-      const row = node("div", "site-list");
-      const label = node(
-        "h3",
-        "",
-        browser
-          ? text(
-              "浏览器扩展 · 公开评论",
-              "Browser extension · public comments",
-              "瀏覽器擴充功能 · 公開留言",
-            )
-          : text("只读直连", "Read-only chat", "唯讀直連"),
-      );
-      picker.append(label, row);
-      for (const site of sites.values()) {
-        if (!!site.browser !== browser) continue;
-        const sample = url(site, site.example);
-        const b = button(name(site.id), async () => {
-          picker.close();
-          showWorkspace("chat");
-          const field = el<HTMLInputElement>("room-link");
-          field.value = sample;
-          field.dispatchEvent(new Event("input"));
-          field.focus();
-          field.setSelectionRange(
-            site.prefix.length,
-            site.prefix.length + site.example.length,
-          );
-        });
-        b.title = sample;
-        b.append(node("small", "", sample.slice(8)));
-        row.append(b);
-      }
-    }
+    const list = node("div", "site-options");
+    list.append(grid, empty);
+    const note = node("p", "help site-note");
     const hint = node(
       "p",
-      "help",
+      "help site-foot",
       text(
-        "仅在有权读取时使用。网页协议可能随平台变更而中断。",
-        "Read only with permission. Site changes may interrupt web chat.",
-        "僅在有權讀取時使用。網頁協定可能因平台變更而中斷。",
+        "仅在有权读取时使用。选好平台后，将示例中的房间号换成你的。",
+        "Only read authorized chat. Select a platform, then replace the sample room ID.",
+        "僅在有權讀取時使用。選好平台後，將範例中的房間號換成你的。",
       ),
     );
     hint.append(" ", guide());
-    picker.append(hint);
+    const tools = node("div", "site-tools");
+    const searchBox = node("label");
+    searchBox.append(icon("search"), search);
+    tools.append(searchBox, filters);
+    picker.append(head, tools, note, list, hint);
+    const aliases: Record<string, string> = {
+      acfun: "A站",
+      niconico: "ニコ生 nico生放送 n站",
+      showlive: "showlive",
+      live17: "17直播 17live",
+      soop: "afreecatv",
+      tiktok: "抖音国际版",
+      twitcasting: "ツイキャス",
+    };
+    const normalized = (s: string) =>
+      s
+        .normalize("NFKC")
+        .toLowerCase()
+        .replace(/[\s.·-]/g, "");
+    const has = (s: Site, mode: string) =>
+      s.protocols.some((p) => p.id === mode);
+    const supportsAPI = (s: Site) => has(s, "official");
+    const direct = (s: Site) => has(s, "web");
+    const ingest = (s: Site) => !!s.canFetchIngest;
+    const categories = [
+      {
+        id: "all",
+        label: text("全部", "All", "全部"),
+        match: (_s: Site) => true,
+        hint: text(
+          "下方展示可用方式。选择平台不会更改已保存的协议。",
+          "Options shown below. Picking a platform keeps your saved protocol.",
+          "下方顯示可用方式。選擇平台不會變更已儲存的協定。",
+        ),
+      },
+      {
+        id: "web",
+        label: text("可直连", "Direct", "可直連"),
+        match: direct,
+        hint: text(
+          "通过公开网页协议读取，可能受站点改版或地区限制影响。",
+          "Public web access may change or be restricted by region.",
+          "透過公開網頁協定讀取，可能受網站改版或地區限制影響。",
+        ),
+      },
+      {
+        id: "official",
+        label: text("官方接入", "Official", "官方接入"),
+        match: supportsAPI,
+        hint: text(
+          "需申请对应权限。抖音和快手只接收获批玩法的互动。",
+          "Requires approval. Douyin and Kuaishou support approved game events only.",
+          "需申請對應權限。抖音和快手只接收獲准玩法的互動。",
+        ),
+      },
+      {
+        id: "ingest",
+        label: text("授权取码", "Stream keys", "授權取碼"),
+        match: ingest,
+        hint: text(
+          "需主播授权并具备取码权限。取码后仍需手动启用推流。",
+          "Channel owners need stream key access. Enable the output separately.",
+          "需實況主授權並具備取碼權限。取碼後仍需手動啟用推流。",
+        ),
+      },
+    ];
+    const choose = (site: Site) => {
+      picker.close();
+      showWorkspace("chat");
+      const field = el<HTMLInputElement>("room-link");
+      field.value = url(site, site.example);
+      field.dispatchEvent(new Event("input"));
+      field.focus();
+      field.setSelectionRange(
+        site.prefix.length,
+        site.prefix.length + site.example.length,
+      );
+    };
+    const tiles = Array.from(sites.values(), (site) => {
+      const sample = url(site, site.example);
+      const item = node("button", "site-tile");
+      item.type = "button";
+      item.dataset.site = site.id;
+      item.title = sample;
+      item.addEventListener("click", () => choose(site));
+      const tags = node("span", "site-features");
+      const tag = (s: string, kind = "") => tags.append(node("span", kind, s));
+      tag(
+        direct(site)
+          ? text("直连", "Direct", "直連")
+          : text("扩展", "Extension", "擴充"),
+      );
+      if (supportsAPI(site)) {
+        tag(
+          ["douyin", "kuaishou"].includes(site.id)
+            ? text("官方玩法", "Game API", "官方玩法")
+            : site.id === "huya"
+              ? text("小程序", "Mini app", "小程式")
+              : text("官方", "Official", "官方"),
+        );
+      }
+      if (has(site, "nair")) tag("N Air");
+      if (has(site, "tikfinity")) tag("TikFinity");
+      if (has(site, "poll")) tag(text("轮询", "Polling", "輪詢"));
+      if (ingest(site)) tag(text("可取码", "Key", "可取碼"), "has-ingest");
+      item.append(
+        node("strong", "", name(site.id)),
+        node("small", "", new URL(sample).hostname.replace(/^www\./, "")),
+        tags,
+      );
+      grid.append(item);
+      const key = [
+        site.id,
+        site.name,
+        name(site.id),
+        aliases[site.id] || "",
+        new URL(sample).hostname,
+      ].map(normalized);
+      return { site, item, key };
+    });
+    let active = categories[0];
+    const updateResults = () => {
+      const q = normalized(search.value);
+      let matches = 0;
+      for (const t of tiles) {
+        t.item.hidden =
+          !active.match(t.site) || !t.key.some((k) => k.includes(q));
+        if (!t.item.hidden) matches++;
+      }
+      for (const b of filters.querySelectorAll("button"))
+        b.setAttribute("aria-pressed", String(b.dataset.filter === active.id));
+      count.textContent = matches + " / " + tiles.length;
+      empty.hidden = matches !== 0;
+      note.textContent = active.hint;
+      list.scrollTop = 0;
+    };
+    for (const category of categories) {
+      const b = node("button", "", category.label);
+      b.type = "button";
+      b.dataset.filter = category.id;
+      b.addEventListener("click", () => {
+        active = category;
+        updateResults();
+      });
+      filters.append(b);
+    }
+    search.addEventListener("input", updateResults);
+    search.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.isComposing) return;
+      event.preventDefault();
+      const visible = tiles.filter((t) => !t.item.hidden);
+      if (visible.length === 1) choose(visible[0].site);
+    });
     document.body.append(picker);
     const more = nav(title, () => {
       closeNavigation();
+      active = categories[0];
+      search.value = "";
+      updateResults();
       picker.showModal();
+      search.focus();
+    });
+    picker.addEventListener("close", () => {
+      if (!picker.open) search.value = "";
     });
     more.id = "more-platforms";
     more.firstElementChild?.replaceWith(icon("grid"));
@@ -231,6 +379,7 @@ namespace ExtraRooms {
       /^[1-9][0-9]{0,17}$/.test(room.slice(card.room.length + 1));
     if (
       card?.mode !== "browser" ||
+      card.openingBrowser ||
       !card.session ||
       (!pinBroadcast && room !== (card.browserRoom || card.room)) ||
       !card.binding
@@ -858,14 +1007,27 @@ namespace ExtraRooms {
         )
       )
         return;
-      const r = await http<{ session: string }>("/api/rooms/browser", "POST", {
-        platform: id,
-        room,
-      });
-      card.session = r.session;
-      card.browserRoom = undefined;
-      card.binding = crypto.randomUUID();
-      await refresh();
+      // The server can send CONNECTING on SSE before this tab has received
+      // its HTTP grant. Keep pairing disabled until both are ready.
+      card.openingBrowser = true;
+      try {
+        const r = await http<{ session: string }>(
+          "/api/rooms/browser",
+          "POST",
+          {
+            platform: id,
+            room,
+          },
+        );
+        if (cards.get(id) !== card) return;
+        card.session = r.session;
+        card.browserRoom = undefined;
+        card.binding = crypto.randomUUID();
+        await refresh();
+      } finally {
+        card.openingBrowser = false;
+        if (latest && cards.get(id) === card) update(latest);
+      }
     });
     const card: Card = {
       site,
@@ -1158,6 +1320,15 @@ namespace ExtraRooms {
       const c =
         cards.get(id) ??
         create(site, room, s.extraModes?.[id] || site.defaultMode);
+      if (c.openingBrowser) {
+        c.state.dataset.state = "PREPARING";
+        c.state.textContent = text(
+          "正在准备浏览器接收…",
+          "Preparing the browser receiver…",
+          "正在準備瀏覽器接收…",
+        );
+        continue;
+      }
       const chat = (s.chats as Record<string, ChatStatus>)[id],
         code = chat?.state ?? "DISCONNECTED";
       c.active = [

@@ -25,7 +25,7 @@
 
 Windows 双击运行，浏览器会自动打开控制台。macOS 和 Linux 请先为文件添加执行权限，再从终端运行。程序无需放入 OBS 的插件目录。预览包未签名，可用同一版本的 `SHA256SUMS` 核对下载文件。
 
-> 本页介绍 `main` 分支。早期预览版 v0.0.1 缺少新版界面和扩展平台。Windows 用户可在 [构建记录](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/workflows/check.yml) 打开最近成功的主分支构建，登录 GitHub 后下载 **windows-standalone**，解压并运行对应架构的程序。其他系统可[从源码构建](docs/build.md)。
+> 本页介绍 `main` 分支。早期预览版 v0.0.1 缺少新版界面和扩展平台。Windows 用户想体验最新版，可登录 GitHub，在[构建记录](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/workflows/check.yml)打开最近成功的主分支构建。选择 **windows-standalone** 下载单文件，或选 **windows-portable** 下载含说明和扩展的便携包。其他系统可[从源码构建](docs/build.md)。
 
 ## 我想看弹幕
 
@@ -33,7 +33,9 @@ Windows 双击运行，浏览器会自动打开控制台。macOS 和 Linux 请�
 2. 核对识别出的平台和房间，点击 **连接聊天**。首次使用时按提示选择连接方式或授权。
 3. 继续粘贴其他平台的链接。用搜索框查用户名或消息，点击左侧房间名可以回到对应聊天栏。
 
-**更多平台** 里可以查看示例链接。每个平台可同时保留一个房间，换房会清除这个平台上一间房的本机消息。连接聊天不会开播。
+**更多平台** 支持按名称或域名搜索。用 **可直连**、**官方接入** 或 **授权取码** 筛选，再把示例中的房间号换成你的。[查看 18 个平台的接入条件](docs/platform-support.md)。
+
+每个平台可同时保留一个房间，换房会清除这个平台上一间房的本机消息。连接聊天不会开播。
 
 | 平台 | 如何接收聊天 |
 | --- | --- |

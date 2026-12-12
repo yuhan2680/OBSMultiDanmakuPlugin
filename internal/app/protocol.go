@@ -12,15 +12,19 @@ import (
 
 type ExtraSite struct {
 	rooms.Site
-	Protocols   []Protocol `json:"protocols"`
-	Default     string     `json:"defaultMode"`
-	AccountKind string     `json:"accountKind,omitempty"`
+	Protocols      []Protocol `json:"protocols"`
+	Default        string     `json:"defaultMode"`
+	AccountKind    string     `json:"accountKind,omitempty"`
+	CanFetchIngest bool       `json:"canFetchIngest,omitempty"`
 }
 
 func ExtraSites() []ExtraSite {
 	available := make([]ExtraSite, 0, len(rooms.Sites))
 	for _, site := range rooms.Sites {
-		available = append(available, ExtraSite{site, protocolsFor(site.ID), site.DefaultMode(), site.AccountKind()})
+		available = append(available, ExtraSite{
+			Site: site, Protocols: protocolsFor(site.ID), Default: site.DefaultMode(),
+			AccountKind: site.AccountKind(), CanFetchIngest: site.ID == kickID || creatorPlatform(site.ID),
+		})
 	}
 	return available
 }

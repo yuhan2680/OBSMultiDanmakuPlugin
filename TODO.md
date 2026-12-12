@@ -91,6 +91,7 @@
 - [x] **粘贴观看链接连接聊天**。直播台识别 YouTube 直播视频、Twitch 频道与哔哩哔哩直播间，复用已保存的设置。缺少凭据时会打开对应设置，YouTube 与 Twitch 可在系统浏览器完成首次授权后继续连接。[快速接入](docs/quick-connect.md)
 - [ ] **全平台双协议统一架构**：　*YouTube、哔哩哔哩与 Twitch 可选择两种协议。扩展平台已共用协议注册和分方案设置，[CHZZK](docs/chzzk.md)、[CiMe](docs/cime.md) 与 [SOOP](docs/soop.md) 支持官方主播接口与只读直连，Kick 可选官方事件回调，[TwitCasting](docs/twitcasting.md) 可选官方公开评论和主播授权礼物，[抖音和快手](docs/interactive.md)可在获准的直播玩法内接收签名互动。[虎牙](extras/huya/README.md)支持已获准的主播小程序。NicoNico 可用 [N Air HTTP 联动](docs/local-input.md)，TikTok 可选 [TikFinity 桌面事件](docs/tikfinity.md)。全部扩展平台都能接收自有授权应用的本机事件，该功能单独标注来源。识别链接后可先选协议再连线，直连平台均可手动切到扩展。部分站点没有可用的独立官方接口。[可用协议](docs/rooms.md)*
   - [x] 为所有扩展平台统一实现本机授权应用接收、浏览器模式和按平台手动选择。按房间与场次配对，脱离上游时不自动改协议。
+  - [x] 选择扩展平台时按名称、别名、域名和接入能力筛选，按实际注册的平台协议显示可用方式。浏览器接收等待配对就绪再显示连接状态，并丢弃过期状态。[逐平台对照](docs/platform-support.md)
   - [ ] 所有已接入及后续扩展的平台均提供「官方协议模式」与「非官方直连模式」两套独立适配器，通过统一抽象接口输出标准 `chat.Event`，支持按平台单独选择协议版本（并可评估配额耗尽/未配置开发者凭据时的提示切换能力，同时在非官方模式明确标注风控、协议变更与平台条款提示）。
 - [x] **YouTube 直播聊天源（官方 + 非官方双协议与自动发现）**：
   - [x] **官方协议版（YouTube Data API v3 + gRPC）**：授权后通过 `liveBroadcasts.list` 自动检测当前频道正在直播或即将开始的场次，自动获取对应视频 ID 与 `activeLiveChatId`（多场预约支持下拉一键切换）；补充官方 REST 接口 `liveChatMessages.list` 轮询降级路径（严格遵守 `pollingIntervalMillis`）及允许场景下的公共聊天 API Key 模式。
