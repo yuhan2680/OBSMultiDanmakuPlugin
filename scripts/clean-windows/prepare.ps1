@@ -19,7 +19,7 @@ $configuration = @"
     <MappedFolder><HostFolder>$inputXml</HostFolder><SandboxFolder>C:\Fixture</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
     <MappedFolder><HostFolder>$outputXml</HostFolder><SandboxFolder>C:\Results</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>
   </MappedFolders>
-  <LogonCommand><Command>powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File C:\Fixture\verify.ps1 -ReportFile C:\Results\acceptance.json</Command></LogonCommand>
+  <LogonCommand><Command>powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File C:\Fixture\verify.ps1 -ReportFile C:\Results\acceptance.json -EnvironmentType WindowsSandbox</Command></LogonCommand>
 </Configuration>
 "@
 $wsb = Join-Path $root 'clean-windows.wsb'

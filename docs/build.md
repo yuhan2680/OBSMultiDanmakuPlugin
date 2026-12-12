@@ -20,7 +20,9 @@ go run ./scripts/releasebuild windows/amd64
 
 发布构建、Windows 脚本与组件清单共用 [release-versions.json](../scripts/release-versions.json) 中的 Go 版本。运行 `go run ./scripts/releasebuild` 会为各目标关闭 CGO，使用只读依赖和裁剪路径，回读实际编译器、架构、提交与工作区状态，检查 Linux 静态链接，并为每个文件生成 SHA-256 与 `.release.json`。描述文件使用 `multistream.release/v1`。直接执行 `hoshi build` 会使用工具自带的编译器版本策略，可能与仓库清单不同。
 
-开发依赖只在下列步骤中使用。
+Windows 便携包由 `python scripts/package_portable.py` 生成。先从无本地改动的提交运行 `go run ./scripts/releasebuild windows/amd64 windows/arm64`。脚本比对版本、Go 编译器、架构、PE 文件头、字节数和 SHA-256，附上该提交的 `source.zip`、说明、可选扩展、运行时声明和 Windows 测试入口。每个 ZIP 旁有同名 `.sha256` 文件。摘要用于检查完整性，正式发行时仍应检查来源和发布者签名。
+
+按改动范围选择以下检查。
 
 - 修改控制台后运行 `npx --yes --package=typescript@5.9.3 tsc -p internal/localui/assets`，同时提交 TypeScript 和生成的 JavaScript。
 - 修改可选扩展后按[扩展测试说明](../extras/browser-chat/README.md)运行 Node 和浏览器样本测试。

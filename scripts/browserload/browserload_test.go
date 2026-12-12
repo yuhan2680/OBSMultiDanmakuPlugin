@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -134,17 +135,41 @@ func startBrowserAtSize(t *testing.T, script, size string) browserFixture {
 	t.Cleanup(func() { server.Close() })
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	t.Cleanup(cancel)
-	args := []string{"--headless", "--disable-gpu", "--disable-background-networking", "--no-first-run", "--disable-component-update", "--window-size=" + size, "--user-data-dir=" + t.TempDir()}
+	profile := t.TempDir()
+	args := []string{"--headless", "--disable-gpu", "--disable-background-networking", "--no-first-run", "--disable-component-update", "--window-size=" + size, "--user-data-dir=" + profile}
 	if runtime.GOOS == "windows" && strings.EqualFold(filepath.Base(chrome), "msedge.exe") {
 		// Keep ownership of this isolated test process through cancel/Wait.
 		// https://github.com/microsoft/playwright/blob/main/packages/playwright-core/src/server/chromium/chromiumSwitches.ts
 		args = append(args, "--edge-skip-compat-layer-relaunch")
 	}
 	cmd := exec.CommandContext(ctx, chrome, append(args, "http://"+host+"/test-start")...)
+	if runtime.GOOS != "windows" {
+		// Let Chromium flush the profile and wait for renderer processes.
+		// CommandContext otherwise sends SIGKILL immediately.
+		cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
+		cmd.WaitDelay = 3 * time.Second
+	}
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { cancel(); cmd.Wait() })
+	t.Cleanup(func() {
+		cancel()
+		_ = cmd.Wait()
+		// Some builds still release per-profile files asynchronously. Only
+		// retry our own newly created profile and fail on persistent errors.
+		deadline := time.Now().Add(4 * time.Second)
+		for {
+			err := os.RemoveAll(profile)
+			if err == nil {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Errorf("clean up test browser profile: %v", err)
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	})
 	return browserFixture{controller, store, subscribed, result, ctx}
 }
 

@@ -12,6 +12,10 @@
 | 账号与协议 | YouTube 网页轮询、B 站 WBI 节点查询、账号匹配、NicoNico 评论和 AcFun 礼物均有本机样本。没有使用真实 OAuth、B 站 Cookie 或推流账号，本轮未向公网开播。 |
 | Windows | 隐藏原生窗口验证显示环境变化后的置顶和采集保护，以及扩展窗口分组。两台 Windows 虚拟机已验证六种 D3D11 显示组合中新弹幕的实时出现和清除。[全屏回归](overlay.md#全屏显示回归)Windows x64 单文件通过 FFmpeg 本机输入与正常退出测试。开发机上在独立目录启动，核对 Windows 模块及两个仅监听 IPv4 回环的服务，检查通过。 |
 
+### Windows 单文件与端口检查
+
+在开发机运行提交 [a4a3d95](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/commit/a4a3d95) 的 x64 发行构建，FFmpeg 发布 H.264 与 AAC-LC 测试输入成功。使用独立的临时配置，在界面和 RTMP 同时监听时显式退出。Windows PowerShell 5.1 与 PowerShell 7 分别测得 12 ms 和 10 ms，包含发出请求及确认两个监听释放的时间。双系统报告检查对 19 种异常样本逐一报错。两种 PowerShell 都验证了离线配置文件、只读输入目录和程序摘要。开发机未启用 Sandbox，以上结果没有计为纯净系统实测。[操作与证据范围](clean-windows.md)
+
 ## 前次 TODO 验收（2026-12-07）
 
 | 项目 | 本轮直接观测 |

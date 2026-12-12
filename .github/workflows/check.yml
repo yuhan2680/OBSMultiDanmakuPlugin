@@ -70,6 +70,30 @@ jobs:
       - name: Build the application for desktop acceptance
         shell: bash
         run: go build -trimpath -o "$RUNNER_TEMP/multistream.exe" ./cmd/multistream
+      - name: Cross-compile standalone Windows executables
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          go run ./scripts/releasebuild windows/amd64 windows/arm64
+          python3 scripts/package_portable.py
+          (cd dist && sha256sum -c MultiDanmaku-*.zip.sha256)
+          mkdir -p "$RUNNER_TEMP/windows"
+          cp dist/multistream-windows-amd64.exe "$RUNNER_TEMP/windows/multistream-amd64.exe"
+          cp dist/multistream-windows-arm64.exe "$RUNNER_TEMP/windows/multistream-arm64.exe"
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Linux'
+        with:
+          name: windows-standalone
+          path: ${{ runner.temp }}/windows/*.exe
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Linux'
+        with:
+          name: windows-portable
+          path: dist/MultiDanmaku-*.zip*
+          if-no-files-found: error
+          retention-days: 14
       - name: Test the console and browser extension in Chrome
         if: runner.os == 'Linux'
         run: |
@@ -90,21 +114,6 @@ jobs:
           node --test extras/browser-chat/chromium.test.mjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           go test -count=1 -v ./scripts/browserload
-      - name: Cross-compile standalone Windows executables
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          set -euo pipefail
-          go run ./scripts/releasebuild windows/amd64 windows/arm64
-          mkdir -p "$RUNNER_TEMP/windows"
-          cp dist/multistream-windows-amd64.exe "$RUNNER_TEMP/windows/multistream-amd64.exe"
-          cp dist/multistream-windows-arm64.exe "$RUNNER_TEMP/windows/multistream-arm64.exe"
-      - uses: actions/upload-artifact@v7
-        if: runner.os == 'Linux'
-        with:
-          name: windows-standalone
-          path: ${{ runner.temp }}/windows/*.exe
-          retention-days: 14
       - name: Exercise Windows executable with a test encoder
         if: runner.os == 'Windows'
         shell: pwsh
@@ -114,6 +123,13 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           python scripts/smoke.py "$env:RUNNER_TEMP/multistream.exe"
+      - name: Check client report validation in PowerShell 5.1 and 7
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ./scripts/clean-windows/compare.test.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./scripts/clean-windows/compare.test.ps1
       - name: Check OBS capture coverage on a dedicated Windows VM
         if: runner.os == 'Windows'
         shell: pwsh
@@ -171,7 +187,7 @@ jobs:
           foreach ($arch in 'arm64','amd64') {
             python scripts/smoke.py --startup-only "$env:RUNNER_TEMP/windows/multistream-$arch.exe"
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
-            & ./scripts/clean-windows/verify.ps1 -Executable "$env:RUNNER_TEMP/windows/multistream-$arch.exe" -ReportFile "$env:RUNNER_TEMP/windows-runtime-$arch.json"
+            & ./scripts/clean-windows/verify.ps1 -Executable "$env:RUNNER_TEMP/windows/multistream-$arch.exe" -ReportFile "$env:RUNNER_TEMP/windows-runtime-$arch.json" -EnvironmentType Hosted
           }
       - name: Save Windows client runtime evidence
         if: always()

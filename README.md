@@ -21,6 +21,8 @@
 | Mac | Apple 芯片选 `multistream-darwin-arm64`，Intel 选 `multistream-darwin-amd64` |
 | Linux | 按架构选 `multistream-linux-amd64` 或 `multistream-linux-arm64` |
 
+想同时拿到使用说明和浏览器扩展，可以选择名称以 `windows-x64.zip` 或 `windows-arm64.zip` 结尾的便携包（如有）。先解压，再双击里面的主程序。只用直播台时，下载上表中的单个文件即可。
+
 Windows 双击运行，浏览器会自动打开控制台。macOS 和 Linux 请先为文件添加执行权限，再从终端运行。程序无需放入 OBS 的插件目录。预览包未签名，可用同一版本的 `SHA256SUMS` 核对下载文件。
 
 > 本页介绍 `main` 分支。早期预览版 v0.0.1 缺少新版界面和扩展平台。Windows 用户可在 [构建记录](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/workflows/check.yml) 打开最近成功的主分支构建，登录 GitHub 后下载 **windows-standalone**，解压并运行对应架构的程序。其他系统可[从源码构建](docs/build.md)。

@@ -1,0 +1,145 @@
+"""Build both Windows portable bundles using only the matching Git tree and release artifacts."""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+from pathlib import Path, PurePosixPath
+import struct
+import subprocess
+import tempfile
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+DIST = ROOT / "dist"
+TARGETS = {"amd64": ("x64", 0x8664), "arm64": ("ARM64", 0xAA64)}
+STATIC = {
+    "README.md", "LICENSE", "TODO.md", "internal/localui/notices.txt",
+    "internal/localui/sbom.json", "internal/localui/privacy.md",
+    "scripts/clean-windows/prepare.ps1", "scripts/clean-windows/verify.ps1",
+    "scripts/clean-windows/compare.ps1", "scripts/clean-windows/run.ps1",
+}
+COMMANDS = {
+    "测试纯净系统": "CleanInstall",
+    "准备沙盒": "Sandbox",
+    "比对两份报告": "Compare",
+}
+
+
+def digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def require(ok: bool, reason: str) -> None:
+    if not ok:
+        raise ValueError(reason)
+
+
+def windows_text(text: str) -> bytes:
+    return text.replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-8-sig")
+
+
+def git(*args: str) -> bytes:
+    return subprocess.check_output(["git", *args], cwd=ROOT)
+
+
+def common_files(source: bytes, commit: str) -> dict[str, bytes]:
+    # Never include working files such as private settings or browser profiles.
+    result = {"source.zip": source}
+    with zipfile.ZipFile(io.BytesIO(source)) as repo:
+        require(repo.comment == commit.encode("ascii"), "wrong Git archive revision")
+        for name in repo.namelist():
+            path = PurePosixPath(name)
+            if name.endswith("/"):
+                continue
+            docs = path.parts[0] == "docs" and path.suffix in {".md", ".png", ".zip"}
+            extra = path.parts[0] == "extras" and path.suffix in {".js", ".mjs", ".md", ".css", ".html", ".json"}
+            if name in STATIC or docs or (extra and not name.endswith(".test.mjs")):
+                data = repo.read(name)
+                if name.endswith(".ps1"):
+                    data = windows_text(data.decode("utf-8-sig"))
+                result[name] = data
+    require(STATIC.issubset(result), "missing documentation or Windows checks")
+    require("extras/browser-chat/manifest.json" in result, "browser extension missing")
+    for title, mode in COMMANDS.items():
+        cmd = (
+            '@echo off\r\nsetlocal DisableDelayedExpansion\r\n'
+            '"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile '
+            f'-ExecutionPolicy RemoteSigned -File "%~dp0run.ps1" -Mode {mode}\r\n'
+            'set "rc=%ERRORLEVEL%"\r\npause\r\nexit /b %rc%\r\n'
+        )
+        result[f"scripts/clean-windows/{title}.cmd"] = cmd.encode("ascii")
+    return result
+
+
+def verify_program(data: bytes, metadata: bytes, name: str, arch: str, commit: str, compiler: str) -> None:
+    manifest = json.loads(metadata)
+    require(manifest.get("schema") == "multistream.release/v1", "invalid release metadata")
+    require(manifest.get("service") == "multistream" and manifest.get("dirty") is False, "not a clean build")
+    require(manifest.get("commit") == commit, "program and source revisions differ")
+    require(manifest.get("target") == {"os": "windows", "arch": arch}, "wrong target")
+    require(manifest["builder"]["go_version"] == compiler, "wrong Go compiler")
+    artifact = manifest["artifact"]
+    require(artifact["name"] == name and artifact["bytes"] == len(data) and
+            artifact["sha256"] == digest(data), "program digest mismatch")
+    require(len(data) >= 64 and data[:2] == b"MZ", "not a Windows program")
+    start = struct.unpack_from("<I", data, 0x3c)[0]
+    require(data[start:start + 6] == b"PE\0\0" + struct.pack("<H", TARGETS[arch][1]), "wrong PE machine")
+
+
+def write_bundle(files: dict[str, bytes], dest: Path) -> None:
+    require(len(set(n.casefold() for n in files)) == len(files), "duplicate Windows file names")
+    checks = "".join(f"{digest(files[k])}  {k}\n" for k in sorted(files)).encode("utf-8")
+    with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
+        work = Path(temp) / dest.name
+        with zipfile.ZipFile(work, "w", zipfile.ZIP_DEFLATED, compresslevel=7) as archive:
+            for name in sorted(files):
+                path = PurePosixPath(name)
+                require(not path.is_absolute() and ".." not in path.parts and not set(name) & set("\\:\r\n"),
+                        "unsafe file name")
+                archive.writestr(name, files[name])
+            archive.writestr("SHA256SUMS", checks)
+        with zipfile.ZipFile(work) as archive:
+            require(archive.read("SHA256SUMS") == checks, "corrupt checksum manifest")
+            for name, data in files.items():
+                require(archive.read(name) == data, f"bundle verification failed for {name}")
+        work.replace(dest)
+    checksum = digest(dest.read_bytes())
+    Path(str(dest) + ".sha256").write_bytes(f"{checksum}  {dest.name}\n".encode("ascii"))
+    print(f"{checksum}  {dest.name}")
+
+
+def main() -> None:
+    commit = git("rev-parse", "HEAD").decode("ascii").strip()
+    source = git("archive", "--format=zip", commit)
+    files = common_files(source, commit)
+    with zipfile.ZipFile(io.BytesIO(source)) as repo:
+        compiler = json.loads(repo.read("scripts/release-versions.json"))["go"]
+    for arch, (label, _) in TARGETS.items():
+        name = f"multistream-windows-{arch}.exe"
+        meta = name + ".release.json"
+        program = (DIST / name).read_bytes()
+        metadata = (DIST / meta).read_bytes()
+        verify_program(program, metadata, name, arch, commit, compiler)
+        help_text = f"""OBS 多平台直播台 · Windows {label}
+版本 {commit}
+
+1. 先解压全部文件，双击 {name}。
+2. 在打开的控制台粘贴直播间网址，点击「连接聊天」。只看评论不用开 OBS。
+3. 需要推流时，先确认平台授权、频道和直播可见范围，再按 docs\\obs.md 配置。
+4. 关闭网页后程序会继续运行。结束时请在控制台或系统托盘选择「退出」。
+
+使用说明见 README.md，更多平台的接入方法见 docs\\rooms.md。
+可选浏览器扩展在 extras\\browser-chat。普通使用无需执行 scripts 内的测试脚本。
+本地测试只需在程序里填写凭据。请勿在 Issues 中发送 Cookie、密钥或带有登录信息的截图。
+
+许可证见 LICENSE。source.zip 是对应提交的源码，含依赖版本和构建说明。
+第三方清单、许可证和隐私说明见 internal\\localui。文件校验值见 SHA256SUMS。
+https://github.com/yuhan2680/OBSMultiDanmakuPlugin/tree/{commit}
+"""
+        bundle = {**files, name: program, meta: metadata, "使用说明.txt": windows_text(help_text)}
+        write_bundle(bundle, DIST / f"MultiDanmaku-{commit[:7]}-windows-{label.lower()}.zip")
+
+
+if __name__ == "__main__":
+    main()

@@ -71,6 +71,8 @@ jobs:
           git diff --exit-code -- internal/localui/notices.txt internal/localui/sbom.json
           go run ./scripts/releasebuild
           (cd dist && sha256sum -c SHA256SUMS)
+          python3 scripts/package_portable.py
+          (cd dist && sha256sum -c MultiDanmaku-*.zip.sha256)
 
       - name: Upload release assets
         shell: bash
