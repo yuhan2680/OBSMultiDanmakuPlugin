@@ -36,6 +36,7 @@ type Item struct {
 	Provider string `json:"provider,omitempty"`
 	Platform string `json:"platform,omitempty"`
 	Channel  bool   `json:"channel,omitempty"`
+	RoomID   string `json:"roomID,omitempty"`
 	// A validated, fixed-origin sticker path. Cleared before caching.
 	stickerPath string
 }
@@ -115,6 +116,7 @@ func (c *Cache) list() []Item {
 	// selected set takes precedence over the global dictionary.
 	out = append(out, c.packs[channelKey("altstream", "altstream")].items...)
 	out = append(out, c.packs[channelKey("owncast", "owncast")].items...)
+	out = append(out, c.packs[channelKey("kick", "kick")].items...)
 	for _, src := range []string{"twitch", "7tv", "bttv", "ffz"} {
 		for _, dest := range []string{"twitch", "kick", "youtube"} {
 			out = append(out, c.packs[channelKey(src, dest)].items...)
@@ -327,6 +329,9 @@ func (c *Cache) manifest(ctx context.Context, src string, twitch func(context.Co
 	return out, nil
 }
 func imageURL(src, id string) string {
+	if src == "kick" && kickNumber.MatchString(id) {
+		return "https://files.kick.com/emotes/" + id + "/fullsize"
+	}
 	// No URLs or hosts from returned manifests are used.
 	switch src {
 	case "7tv":
@@ -464,6 +469,8 @@ func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool
 	pack := collection{images: map[string]Asset{}, targets: previous.targets}
 	if src == "twitch" {
 		pack.expires = start.Add(23 * time.Hour)
+	} else if src == "kick" {
+		pack.expires = start.Add(time.Hour)
 	}
 	if len(pack.targets) == 0 {
 		pack.targets = []string{platform}

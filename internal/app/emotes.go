@@ -26,6 +26,20 @@ func (a *App) OwncastRoomMatches(cache *emotes.Cache, domain string) bool {
 	return domain != "" && a.emoteCache.Load() == cache && a.store.Settings().Extra["owncast"] == domain
 }
 
+// The room and events come from the same profile snapshot. Do not hold
+// the application lock while requesting the individual public images.
+func (a *App) KickEmotes(ctx context.Context, cache *emotes.Cache, expected string) (emotes.Result, error) {
+	a.op.Lock()
+	cfg := a.store.Settings()
+	if expected == "" || a.emoteCache.Load() != cache || cfg.Extra["kick"] != expected {
+		a.op.Unlock()
+		return emotes.Result{}, errors.New("请先添加对应的 Kick 频道")
+	}
+	events := a.Events.Snapshot("kick")
+	a.op.Unlock()
+	return cache.SyncKick(ctx, expected, cfg.ExtraMode("kick"), events)
+}
+
 func (a *App) TwitchEmotes(ctx context.Context, cache *emotes.Cache, channel bool) ([]emotes.Item, error) {
 	a.op.Lock()
 	defer a.op.Unlock()

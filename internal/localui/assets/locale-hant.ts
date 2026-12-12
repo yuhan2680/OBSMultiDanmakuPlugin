@@ -146,6 +146,12 @@ const traditionalCatalog: Record<string, string> = {
   "Altstream · 官方实时事件": "Altstream · 官方即時事件",
   "Altstream 公开频道链接或名称": "Altstream 公開頻道網址或名稱",
   "当前 Owncast 房间": "目前 Owncast 房間",
+  "当前 Kick 频道": "目前的 Kick 頻道",
+  "请先添加对应的 Kick 频道": "請先新增對應的 Kick 頻道",
+  "请先通过 Kick 官方事件或只读直连接收带原生表情的聊天":
+    "請先透過 Kick 官方事件或唯讀直連接收含原生表情的聊天",
+  "从 Kick 加载频道「{0}」最近出现的原生表情？最多向 Kick 图片服务发送 24 个表情编号，不会发送频道名、评论或凭据。":
+    "從 Kick 載入頻道「{0}」最近出現的原生表情？最多向 Kick 圖片服務傳送 24 個表情編號，不會傳送頻道名、留言或憑證。",
   "请先添加对应的 Owncast 房间": "請先新增對應的 Owncast 房間",
   "Altstream · 官方轮询": "Altstream · 官方輪詢",
   "Altstream 仅能接收允许访问且无年龄限制的公开直播，请在原站核对频道":

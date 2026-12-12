@@ -49,6 +49,31 @@ func startTestLookup(a *App, run func(context.Context, *oauth.CallbackReceiver) 
 	defer a.op.Unlock()
 	a.beginKick("default", "example", run)
 }
+func TestKickIconsCheckRoomAndCache(t *testing.T) {
+	a := newLocalFixture(t)
+	cfg := a.store.Settings()
+	cfg.Extra = map[string]string{"kick": "studio"}
+	cfg.ExtraModes = map[string]string{"kick": "web"}
+	if err := a.store.Update(&cfg, nil, true); err != nil {
+		t.Fatal(err)
+	}
+	cache := a.EmoteCache()
+	check := func(room, want string) {
+		t.Helper()
+		result, err := a.KickEmotes(t.Context(), cache, room)
+		if err == nil || len(result.Items) != 0 || !strings.Contains(err.Error(), want) {
+			t.Fatal(room, err)
+		}
+	}
+	check("other", "对应的 Kick 频道")
+	for _, mode := range []string{"local", "browser", "official"} {
+		a.Events.Publish(chat.Event{Platform: "kick", RoomID: "studio", Protocol: mode, Text: "[emote:123:Wave]", Kind: "text", Emotes: "Wave(123)"})
+	}
+	check("studio", "原生表情")
+	a.resetEmotes()
+	check("studio", "对应的 Kick 频道")
+}
+
 func TestKickOutputIndependentOfChat(t *testing.T) {
 	a := kickTestApp(t)
 	rev := a.store.Revision()

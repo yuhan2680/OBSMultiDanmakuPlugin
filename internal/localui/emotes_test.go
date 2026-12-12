@@ -94,6 +94,9 @@ func TestEmotesArePrivateToTheCurrentProfileAndSource(t *testing.T) {
 	for _, payload := range []string{
 		`{"confirm":true,"channel":true,"provider":"7tv","platform":"kick","reference":"01JH0VF0VXCK1WM83GC8WFMCDR"}`,
 		`{"confirm":true,"channel":true,"provider":"twitch","platform":"twitch","reference":"other"}`,
+		`{"confirm":true,"channel":true,"provider":"kick","platform":"kick","reference":"fixture"}`,
+		`{"confirm":true,"provider":"kick","platform":"kick"}`,
+		`{"confirm":true,"channel":true,"provider":"kick","platform":"youtube","reference":"fixture","shareReference":true}`,
 		`{"confirm":true,"provider":"bttv","platform":"youtube","shareReference":true}`,
 		`{"confirm":true,"provider":"ffz","platform":"twitch","reference":"other"}`,
 	} {

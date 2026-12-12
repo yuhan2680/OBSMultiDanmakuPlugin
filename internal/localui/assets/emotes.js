@@ -8,6 +8,7 @@ var EmotePacks;
         ffz: "FrankerFaceZ",
         altstream: "Altstream",
         owncast: "Owncast",
+        kick: "Kick",
     };
     const packs = new Map();
     const destinations = {
@@ -17,8 +18,9 @@ var EmotePacks;
         ffz: ["twitch"],
         altstream: ["altstream"],
         owncast: ["owncast"],
+        kick: ["kick"],
     };
-    const channelOnlySource = (id) => id === "altstream" || id === "owncast";
+    const channelOnlySource = (id) => id === "altstream" || id === "owncast" || id === "kick";
     function applicable(provider, channel) {
         if (channelOnlySource(provider) && !channel)
             return [];
@@ -101,7 +103,12 @@ var EmotePacks;
                 ? v.provider === e.platform + "-local"
                 : (!inline || channelOnlySource(v.provider)) &&
                     e.platform === (v.platform || "twitch") &&
-                    (v.provider !== "twitch" || native.has(v.id)));
+                    (v.provider !== "twitch" || native.has(v.id)) &&
+                    (v.provider !== "kick" ||
+                        (!!v.roomID &&
+                            v.roomID === e.roomID &&
+                            native.has(v.id) &&
+                            (e.protocol === "official" || e.protocol === "web"))));
             if (!item)
                 return false;
             fragment.append(text.slice(last, index));
@@ -182,8 +189,14 @@ var EmotePacks;
             sync.textContent = I18n.t(channel ? "加载指定表情" : "加载公共表情包");
             if (refBox.hidden)
                 return;
-            reference.readOnly = source.value === "owncast";
-            if (reference.readOnly) {
+            reference.readOnly =
+                source.value === "owncast" || source.value === "kick";
+            if (source.value === "kick") {
+                refLabel.textContent = I18n.t("当前 Kick 频道");
+                reference.value = statusData?.extraRooms?.kick || "";
+                reference.placeholder = I18n.t("请先添加对应的 Kick 频道");
+            }
+            else if (reference.readOnly) {
                 refLabel.textContent = I18n.t("当前 Owncast 房间");
                 reference.value = statusData?.extraRooms?.owncast || "";
                 reference.placeholder = I18n.t("请先添加对应的 Owncast 房间");
@@ -274,13 +287,18 @@ var EmotePacks;
             if (provider === "owncast" &&
                 (!value || statusData?.extraRooms?.owncast !== value))
                 throw new Error(I18n.t("请先添加对应的 Owncast 房间"));
+            if (provider === "kick" &&
+                (!value || statusData?.extraRooms?.kick !== value))
+                throw new Error(I18n.t("请先添加对应的 Kick 频道"));
             if (shareReference && (!value || /[?#%\\\s]/.test(value)))
                 throw Error(I18n.t("表情集链接或公开编号不正确"));
-            const notice = shareReference
-                ? I18n.f("允许向 {0} 查询「{1}」，仅用于 {2} 的本机显示？只填写你有权提供的公开资料。不会发送聊天或登录凭据。", providers[provider], value, ExtraRooms.name(platform))
-                : channel
-                    ? I18n.t("使用当前 Twitch 授权核对本人频道并加载频道表情？")
-                    : I18n.f("为 {1} 加载 {0} 公共表情包？有缓存时会复用本机图片。", providers[provider], ExtraRooms.name(platform));
+            const notice = provider === "kick"
+                ? I18n.f("从 Kick 加载频道「{0}」最近出现的原生表情？最多向 Kick 图片服务发送 24 个表情编号，不会发送频道名、评论或凭据。", value)
+                : shareReference
+                    ? I18n.f("允许向 {0} 查询「{1}」，仅用于 {2} 的本机显示？只填写你有权提供的公开资料。不会发送聊天或登录凭据。", providers[provider], value, ExtraRooms.name(platform))
+                    : channel
+                        ? I18n.t("使用当前 Twitch 授权核对本人频道并加载频道表情？")
+                        : I18n.f("为 {1} 加载 {0} 公共表情包？有缓存时会复用本机图片。", providers[provider], ExtraRooms.name(platform));
             if (!confirm(notice) || expected !== EmotePacks.session)
                 return;
             status.textContent = I18n.t("正在加载表情，请稍候…");
@@ -295,7 +313,7 @@ var EmotePacks;
             if (EmotePacks.session !== expected)
                 return;
             await init(repaint);
-            if (provider !== "owncast")
+            if (provider !== "owncast" && provider !== "kick")
                 reference.value = "";
             update(pack.skipped);
         });

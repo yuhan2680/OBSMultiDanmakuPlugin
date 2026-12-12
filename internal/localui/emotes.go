@@ -96,7 +96,13 @@ func (s *Server) emoteCommand(w http.ResponseWriter, r *http.Request, path strin
 			}
 			var pack emotes.Result
 			var err error
-			if data.Channel {
+			if data.Provider == "kick" {
+				if !data.Channel || data.Platform != "kick" || data.Reference == "" {
+					fail(w, 400, "请先添加对应的 Kick 频道")
+					return true
+				}
+				pack, err = s.app.KickEmotes(r.Context(), cache, data.Reference)
+			} else if data.Channel {
 				pack, err = cache.SyncChannel(r.Context(), data.Provider, data.Platform, data.Reference, lookup)
 			} else {
 				pack, err = cache.SyncFor(r.Context(), data.Provider, data.Platform, lookup)

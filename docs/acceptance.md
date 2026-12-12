@@ -138,6 +138,8 @@ Chrome 和 Edge 各两轮检查本机表情在连续中文、未知代码、图�
 
 ### 频道表情和公共目录
 
+使用 [Kick 官方消息示例](https://github.com/KickEngineering/KickDevDocs/blob/main/events/event-types.md#chat-message)的两个公开编号测试图片服务，分别读取 GIF 136,632 字节和 PNG 10,789 字节。可设置 `MULTISTREAM_TEST_KICK_ICONS=1` 后运行 `go test -count=1 -v ./internal/emotes -run TestKickPublicImageExamples` 重测。仅使用内存，不加入聊天室。其他测试使用本机模拟服务，验证错频道和协议、重复编号、受限地址、限流、换房取消与过期。Chrome 和 Edge 在三种语言和两种宽度下验证了确认、取消、嵌入文字与错房不替换。
+
 2026 年 12 月 12 日通过程序的只读客户端核对 7TV 公开集合和 FrankerFaceZ 公开频道，分别识别 45 和 49 项，各取一张图片验证 WebP 与 PNG。用 7TV 现行公共目录的编号交叉验证时条数一致。旧示例集合和示例 YouTube 频道返回 404。BetterTTV 个人页面接口本次返回 403，未继续请求。下面的频道功能使用其开发者文档提供的公开缓存格式，尚未验证实站频道。
 
 五轮竞态测试覆盖 Twitch 本人核对、第三方不接触账号授权、7TV 公开条目、FFZ 房间匹配、BetterTTV 频道和共享表情、指定集合优先级、429 等待和缓存隔离。Chrome 与 Edge 各两轮测试 1280 和 390 像素宽度，切换简中、繁中和英文，检查取消、确认、来源切换及同名表情。浏览器测试拦截所有目录同步请求。Twitch 真实频道需用自有授权，FFZ 的 YouTube 对应关系仅用本机样例验证。

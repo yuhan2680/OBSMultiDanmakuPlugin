@@ -75,11 +75,22 @@ func TestBrowserChannelEmotes(t *testing.T) {
   change(source,"owncast");
   await sync();
   check(requests.length===5&&question.includes("stream.example.org")&&requests[4][0].reference==="stream.example.org"&&input.value==="stream.example.org","owncast domain not confirmed");
+  change(source,"kick");
+  question="";await sync();
+  check(!question&&requests.length===5&&scope.disabled&&platform.disabled&&input.readOnly&&platform.value==="kick","unconfirmed Kick channel");
+  statusData.extraRooms={...statusData.extraRooms,kick:"fixture"};
+  change(source,"kick");
+  allow=false;await sync();
+  check(question.includes("fixture")&&question.includes("24")&&requests.length===5,"no image confirmation");
+  statusData.extraRooms={...statusData.extraRooms,kick:"fixture"};
+  allow=true;await sync();
+  check(requests.length===6&&requests[5][0].provider==="kick"&&requests[5][0].channel&&requests[5][0].reference==="fixture"&&requests[5][0].shareReference&&input.value==="fixture","wrong Kick selection");
   change(source,"7tv");
   check(!scope.disabled&&!input.value&&!input.readOnly,"locked following provider");
   EmotePacks.setItems([
     {provider:"altstream",channel:true,id:"alt123",name:":Wave:",platform:"altstream"},
     {provider:"owncast",channel:true,id:"own123",name:":Wave:",platform:"owncast"},
+    {provider:"kick",id:"123",name:"[emote:123:Wave]",platform:"kick",roomID:"fixture",channel:true},
     {provider:"7tv",channel:true,id:"custom",name:"Cat",platform:"kick"},
     {provider:"7tv",id:"default",name:"Cat",platform:"kick"},
     {provider:"twitch",channel:true,id:"emotesv2_12",name:"Same",platform:"twitch"},
@@ -87,6 +98,9 @@ func TestBrowserChannelEmotes(t *testing.T) {
   ]);
   const render=(p,text,emotes)=>EmotePacks.render({platform:p,text,emotes}).querySelector("img")?.src;
   check(render("kick","Cat").endsWith("/7tv-channel-kick/custom")&&!render("youtube","Cat"),"crossed target");
+  const icon=(roomID,protocol,emotes,text="Hi[emote:123:Wave]!")=>EmotePacks.render({platform:"kick",roomID,protocol,text,emotes}).querySelector("img")?.src;
+  for(const mode of ["web","official"])check(icon("fixture",mode,"Wave(123)")?.endsWith("/kick-channel-kick/123"),"missing native Kick emoji");
+  check(!icon("other","web","Wave(123)")&&!icon("fixture","local","Wave(123)")&&!icon("fixture","browser","Wave(123)")&&!icon("fixture","web","Wave(1)")&&!icon("fixture","web","Wave(123)","https://example.org/[emote:123:Wave]"),"Kick image crossed a source or identifier");
   check(render("twitch","Same","Same(emotesv2_12)").endsWith("/twitch-channel-twitch/emotesv2_12")&&!render("twitch","Same"),"native emote id mismatch");
   check(render("youtube","Third").endsWith("/ffz-channel-youtube/125"),"missing FFZ");
   check(render("altstream","你好:Wave:!").endsWith("/altstream-channel-altstream/alt123")&&!render("kick",":Wave:")&&!render("altstream","https://example.invalid/:Wave:"),"wrong inline sticker scope");
