@@ -130,6 +130,23 @@ func TestBrowserLanguageAndTheme(t *testing.T) {
     for(let i=0;i<100&&!document.querySelector("#ui-connection.online");i++) await new Promise(r=>setTimeout(r,25));
     const locale=document.getElementById("console-language"), theme=document.getElementById("console-theme");
     const change=(el,v)=>{el.value=v;el.dispatchEvent(new Event("change"))};
+    const labels={
+      "zh-CN":["公益捐款","赠订 7 份","高亮消息","里程碑"],
+      "zh-TW":["公益捐款","贈訂 7 份","醒目訊息","里程碑"],
+      "en":["Charity","Gift subs ×7","Highlighted message","Milestone"]
+    }[locale.value];
+    const rich=(kind,sourceUnits,amount)=>{
+      ChatViews.append({platform:"twitch",kind,sourceUnits,amount,text:"高亮消息",authorName:"设置",receivedAt:new Date().toISOString()});
+      return document.querySelector("#twitch-messages").lastElementChild;
+    };
+    const charity=rich("charity","设置",{decimal:"10.00",currency:"USD"});
+    expect(charity.querySelector(".cv-kind").textContent===labels[0]&&charity.querySelector(".cv-value").textContent==="10.00 USD · 设置","beneficiary or value changed");
+    expect(rich("subscription","Tier 1 · 赠订 7 份").querySelector(".cv-value").textContent==="Tier 1 · "+labels[1],"gift count language");
+    const reward=rich("reward","频道积分 · 高亮消息");
+    expect(reward.classList.contains("cv-highlight")&&reward.querySelector(".cv-value").textContent.endsWith(labels[2])&&reward.querySelector(".cv-body").textContent==="设置高亮消息","reward or chat content changed");
+    const milestone=rich("milestone","徽章等级 100 Bits");
+    expect(!milestone.classList.contains("cv-highlight")&&milestone.querySelector(".cv-kind").textContent===labels[3],"badge classified as cheer");
+    ChatViews.snapshot([]);
     if(locale.value==="zh-CN"){change(theme,"dark");change(locale,"en");return}
     expect(document.documentElement.dataset.theme==="dark","theme persistence");
     expect(document.documentElement.lang===locale.value,"document language");

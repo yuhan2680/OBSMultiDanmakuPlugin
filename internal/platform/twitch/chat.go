@@ -15,6 +15,41 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/oauth"
 )
 
+type channelEvent struct {
+	ID          string `json:"message_id"`
+	Broadcaster string `json:"broadcaster_user_id"`
+	Chatter     string `json:"chatter_user_id"`
+	Name        string `json:"chatter_user_name"`
+	TargetName  string `json:"target_user_name"`
+	TargetID    string `json:"target_user_id"`
+	Notice      string `json:"notice_type"`
+	System      string `json:"system_message"`
+	Cheer       *struct {
+		Bits int64 `json:"bits"`
+	} `json:"cheer"`
+	Reply *struct {
+		Parent string `json:"parent_message_id"`
+	} `json:"reply"`
+	Badges []struct {
+		Set string `json:"set_id"`
+		ID  string `json:"id"`
+	} `json:"badges"`
+	Message struct {
+		Text      string `json:"text"`
+		Fragments []struct {
+			Text  string `json:"text"`
+			Emote *struct {
+				ID string `json:"id"`
+			} `json:"emote"`
+		} `json:"fragments"`
+	} `json:"message"`
+	Anonymous    bool   `json:"chatter_is_anonymous"`
+	MessageKind  string `json:"message_type"`
+	CustomReward string `json:"channel_points_custom_reward_id"`
+	SourceRoom   string `json:"source_broadcaster_user_id"`
+	details      noticeInfo
+}
+
 type message struct {
 	Metadata struct {
 		ID               string    `json:"message_id"`
@@ -28,35 +63,7 @@ type message struct {
 			Keepalive int    `json:"keepalive_timeout_seconds"`
 			Reconnect string `json:"reconnect_url"`
 		} `json:"session"`
-		Event struct {
-			ID          string `json:"message_id"`
-			Broadcaster string `json:"broadcaster_user_id"`
-			Chatter     string `json:"chatter_user_id"`
-			Name        string `json:"chatter_user_name"`
-			TargetName  string `json:"target_user_name"`
-			TargetID    string `json:"target_user_id"`
-			Notice      string `json:"notice_type"`
-			System      string `json:"system_message"`
-			Cheer       *struct {
-				Bits int64 `json:"bits"`
-			} `json:"cheer"`
-			Reply *struct {
-				Parent string `json:"parent_message_id"`
-			} `json:"reply"`
-			Badges []struct {
-				Set string `json:"set_id"`
-				ID  string `json:"id"`
-			} `json:"badges"`
-			Message struct {
-				Text      string `json:"text"`
-				Fragments []struct {
-					Text  string `json:"text"`
-					Emote *struct {
-						ID string `json:"id"`
-					} `json:"emote"`
-				} `json:"fragments"`
-			} `json:"message"`
-		} `json:"event"`
+		Event channelEvent `json:"event"`
 	} `json:"payload"`
 }
 
@@ -82,24 +89,21 @@ func (m message) event(owner user) (chat.Event, bool) {
 		if ev.Cheer != nil && ev.Cheer.Bits > 0 {
 			e.Kind, e.SourceUnits = "cheer", strconv.FormatInt(ev.Cheer.Bits, 10)+" Bits"
 		}
+		chatReward(&e, ev.MessageKind, ev.CustomReward != "")
 		if ev.Reply != nil {
 			e.RelatedID = ev.Reply.Parent
 		}
 	case "channel.chat.notification":
-		switch strings.TrimPrefix(ev.Notice, "shared_chat_") {
-		case "sub", "resub", "sub_gift", "community_sub_gift", "gift_paid_upgrade", "prime_paid_upgrade", "pay_it_forward":
-			e.Kind = "subscription"
-		case "raid", "unraid":
-			e.Kind = "raid"
-		default:
-			e.Kind = "notice"
-		}
-		e.Text = strings.TrimSpace(ev.System + " " + ev.Message.Text)
+		ev.details.apply(&e, strings.TrimPrefix(ev.Notice, "shared_chat_"), ev.System, ev.Message.Text, ev.Anonymous)
 	case "channel.chat.message_delete":
 		e.EventID, e.Kind, e.RelatedID = "delete:"+m.Metadata.ID, "deletion", ev.ID
 		e.AuthorID, e.AuthorName, e.Text = ev.TargetID, ev.TargetName, "消息已撤回"
 	default:
 		return chat.Event{}, false
+	}
+	if ev.Anonymous {
+		e.AuthorID, e.AuthorName = "", "匿名"
+		return e, e.Text != ""
 	}
 	var badges, emotes []string
 	for _, b := range ev.Badges {
@@ -113,6 +117,9 @@ func (m message) event(owner user) (chat.Event, bool) {
 		}
 	}
 	e.Badges, e.Emotes = strings.Join(badges, ", "), strings.Join(emotes, ", ")
+	if ev.SourceRoom != "" && ev.SourceRoom != ev.Broadcaster || strings.HasPrefix(ev.Notice, "shared_chat_") {
+		e.Badges = sharedBadge(e.Badges)
+	}
 	return e, e.Text != ""
 }
 

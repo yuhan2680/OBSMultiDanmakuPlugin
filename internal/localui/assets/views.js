@@ -496,11 +496,29 @@ var ChatViews;
             updateStatus();
         }
     }
+    // Only these Twitch units are assembled by this client. The name of a
+    // charity, an upstream price label or a user's message must pass through.
+    const localUnits = new Set([
+        "subscription",
+        "raid",
+        "milestone",
+        "power_up",
+        "reward",
+    ]);
     function valueLabel(e) {
-        return [
-            e.amount && `${e.amount.decimal} ${e.amount.currency}`,
-            e.sourceUnits,
-        ]
+        let units = e.sourceUnits;
+        if (units && e.platform === "twitch" && localUnits.has(e.kind)) {
+            units = units
+                .split(" · ")
+                .map((part) => {
+                const number = part.match(/[0-9]+/);
+                return number
+                    ? I18n.f(part.replace(number[0], "{0}"), number[0])
+                    : I18n.t(part);
+            })
+                .join(" · ");
+        }
+        return [e.amount && `${e.amount.decimal} ${e.amount.currency}`, units]
             .filter(Boolean)
             .join(" · ");
     }
@@ -512,6 +530,10 @@ var ChatViews;
         membership: "会员",
         subscription: "订阅",
         cheer: "Cheer",
+        charity: "公益捐款",
+        reward: "频道奖励",
+        power_up: "互动特效",
+        milestone: "里程碑",
         super_sticker: "超级贴纸",
     };
     function contentRow(e) {
@@ -556,16 +578,23 @@ var ChatViews;
                 (statusData?.rooms?.[e.platform] ??
                     cfg?.targets.find((t) => t.id === e.platform)?.room))
             room.classList.add("current-room");
-        if (emphasis.has(e.platform) || important(e))
+        if (highlighted(e))
             row.classList.add("cv-highlight");
         row.append(meta, body);
         return { row, count };
+    }
+    function highlighted(e) {
+        return (emphasis.has(e.platform) ||
+            important(e) ||
+            e.kind === "power_up" ||
+            e.kind === "reward");
     }
     function important(e) {
         return (!!(highlight && (e.text || "").toLocaleLowerCase().includes(highlight)) ||
             [
                 "gift",
                 "cheer",
+                "charity",
                 "paid",
                 "paid_message",
                 "super_chat",
@@ -657,8 +686,11 @@ var ChatViews;
                 break;
             const item = node("div", "cv-fly-item " + e.platform);
             const mark = node("span", "cv-source", e.platform === "youtube" ? "YouTube" : marks[e.platform]);
-            item.append(mark, node("span", "author", e.authorName || I18n.t("匿名")), valueLabel(e) ? valueLabel(e) + " · " : "", EmotePacks.render(e));
-            if (important(e) || emphasis.has(e.platform))
+            const detail = [e.kind === "charity" && I18n.t("公益捐款"), valueLabel(e)]
+                .filter(Boolean)
+                .join(" · ");
+            item.append(mark, node("span", "author", e.authorName || I18n.t("匿名")), detail ? detail + " · " : "", EmotePacks.render(e));
+            if (highlighted(e))
                 item.classList.add("cv-highlight");
             item.style.top = i * rowHeight + "px";
             l.stage.append(item);

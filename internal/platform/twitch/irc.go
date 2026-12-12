@@ -96,8 +96,11 @@ func parseIRC(line string) (ircMessage, bool) {
 		}
 		line = rest
 		for field := range strings.SplitSeq(tags, ";") {
+			if field == "" {
+				continue
+			}
 			k, v, _ := strings.Cut(field, "=")
-			if len(m.tags) >= 128 {
+			if _, exists := m.tags[k]; exists || k == "" || len(m.tags) >= 128 {
 				return m, false
 			}
 			m.tags[k] = decodeTag.Replace(v)
@@ -141,17 +144,13 @@ func (m ircMessage) event(room string) (chat.Event, bool) {
 			e.Kind = "cheer"
 			e.SourceUnits = strconv.FormatUint(bits, 10) + " Bits"
 		}
+		chatReward(&e, t["msg-id"], t["custom-reward-id"] != "")
+		if t["source-room-id"] != "" && t["source-room-id"] != t["room-id"] {
+			e.Badges = sharedBadge(e.Badges)
+		}
 		e.RelatedID = t["reply-parent-msg-id"]
 	case "USERNOTICE":
-		switch t["msg-id"] {
-		case "sub", "resub", "subgift", "anonsubgift", "submysterygift", "giftpaidupgrade", "primepaidupgrade":
-			e.Kind = "subscription"
-		case "raid":
-			e.Kind = "raid"
-		default:
-			e.Kind = "notice"
-		}
-		e.Text = strings.TrimSpace(t["system-msg"] + " " + m.body)
+		ircNotice(t, &e, m.body)
 	case "CLEARMSG":
 		e.Kind = "deletion"
 		e.RelatedID = t["target-msg-id"]

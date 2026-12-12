@@ -98,6 +98,9 @@ func format(e chat.Event) line {
 	}
 	author, body := cleanText(e.AuthorName), cleanText(e.Text)
 	var details []string
+	if e.Kind == "charity" {
+		details = append(details, "公益捐款")
+	}
 	if e.Amount != nil && e.Amount.Decimal != "" && e.Amount.Currency != "" {
 		details = append(details, cleanText(e.Amount.Decimal+" "+e.Amount.Currency))
 	}

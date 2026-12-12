@@ -6,11 +6,15 @@
 
 | 模式 | 配置 | 接收内容 |
 | --- | --- | --- |
-| 官方 EventSub | Public 应用 Client ID，主播本人 OAuth 授予 `user:read:chat`。房间留空可绑定授权账户，也可填自己的登录名或用户 ID 核对身份。 | 聊天、Bits、订阅与其他房间通知、单条消息删除，附带平台返回的徽章、表情和回复引用。 |
+| 官方 EventSub | Public 应用 Client ID，主播本人 OAuth 授予 `user:read:chat`。房间留空可绑定授权账户，也可填自己的登录名或用户 ID 核对身份。 | 聊天、Bits、订阅与其他房间通知、公益捐款、撤回与清屏，附带平台返回的徽章、表情和回复引用。 |
 | IRC 只读，访客 | 选择 IRC，填写频道登录名，确认已取得 Twitch 允许该客户端匿名读取的事先书面许可。该目标须无 Client ID 或历史登录凭据。 | 以访客身份尝试加入频道。可接收的标签与通知由服务器决定。拒绝登录或加入后，控制台会显示需要处理。 |
-| IRC 只读，登录 | Public 应用 Client ID，主播本人 OAuth 授予 `chat:read`。 | 通过同一 WSS 连接读取自己频道的消息、徽章、表情、Bits、订阅及单条撤回。 |
+| IRC 只读，登录 | Public 应用 Client ID，主播本人 OAuth 授予 `chat:read`。 | 通过同一 WSS 连接读取自己频道的消息、徽章、表情、Bits、订阅、公益捐款、撤回与清屏。 |
 
-官方模式使用 `channel.chat.message`、`channel.chat.notification` 和 `channel.chat.message_delete` 三个订阅。附带的消息 ID 可用于同频道回复或撤回匹配。服务端迁移时沿用原订阅。IRC 通过 `twitch.tv/tags` 和 `twitch.tv/commands` 获取标签。正文保留 Twitch 表情文字，鼠标悬停可查看随消息提供的表情 ID 或 IRC 位置标签。[EventSub 聊天事件](https://dev.twitch.tv/docs/eventsub/reference/chat/) · [Twitch IRC](https://dev.twitch.tv/docs/chat/irc/)
+官方模式使用 `channel.chat.message`、`channel.chat.notification`、`channel.chat.message_delete`、`channel.chat.clear` 和 `channel.chat.clear_user_messages` 五个订阅。附带的消息 ID 可用于同频道回复或撤回匹配。服务端迁移时沿用原订阅。IRC 通过 `twitch.tv/tags` 和 `twitch.tv/commands` 获取标签。正文保留 Twitch 表情文字，鼠标悬停可查看随消息提供的表情 ID 或 IRC 位置标签。[EventSub 聊天事件](https://dev.twitch.tv/docs/eventsub/reference/chat/) · [Twitch IRC](https://dev.twitch.tv/docs/chat/irc/)
+
+两种模式都能按平台实际下发的字段显示订阅等级、赠订份数、Raid 人数、频道积分奖励和观看里程碑。Shared Chat 消息会标注来源类型。匿名赠礼隐藏赠礼人，获赠者升级时仍可正常发言。续订连续月数只显示公开值。Bits 徽章表示累计等级，不会额外触发一次 Cheer。
+
+公益捐款按平台给出的整数、小数位和币种显示，缺少任一项时不推算金额。官方连接还可识别消息特效和放大表情。两种方式都可处理整房或指定用户清屏。IRC 的部分字段可能变动，可参考[匿名与赠订](https://github.com/twurple/twurple/blob/c487a28ae1e9e76c59dc085a52fbe6242e16d45b/packages/chat/src/ChatClient.ts)、[批量赠订](https://github.com/Chatterino/chatterino2/blob/26653b802a514ead7380e98f86e9f85b79f64d4b/tests/snapshots/IrcMessageHandler/sub-mysterygift.json)、[公益捐款](https://github.com/MahdiBM/TwitchIRC/blob/4596899d8c88b3516e2526ec4f24983b6f9ee5f9/Tests/TwitchIRCTests/IncomingMessageTests/UserNoticeTests.swift)及[频道奖励](https://github.com/twurple/twurple/blob/c487a28ae1e9e76c59dc085a52fbe6242e16d45b/packages/chat/src/commands/ChatMessage.ts)的公开实现或样例。
 
 自动检测开播需要主播本人授权，程序通过 Helix 查询已核对的频道。匿名 IRC 可手动连接。勾选发送后重新授权 `user:write:chat`，再从本机手动发送或回复。Twitch Shared Chat 正在运行时，使用用户令牌发送的消息会按 Twitch 的共享聊天规则分发。[Get Streams](https://dev.twitch.tv/docs/api/reference/streams/#get-streams) · [Send Chat Message](https://dev.twitch.tv/docs/api/reference/chat/#send-chat-message)
 
