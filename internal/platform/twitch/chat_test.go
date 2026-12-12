@@ -50,7 +50,7 @@ func TestHelixValidationOwnChannelAndSubscription(t *testing.T) {
 	if err = a.subscribe(t.Context(), u.ID, "ws1"); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(subscriptions, []string{"channel.chat.message", "channel.chat.message_delete", "channel.chat.notification"}) {
+	if !slices.Equal(subscriptions, []string{"channel.chat.message", "channel.chat.message_delete", "channel.chat.notification", "channel.chat.clear", "channel.chat.clear_user_messages"}) {
 		t.Fatalf("subscriptions %v", subscriptions)
 	}
 	if _, err := a.owner(t.Context(), "other"); !errors.Is(err, chat.ErrAction) {

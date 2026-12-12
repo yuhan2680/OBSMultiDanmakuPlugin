@@ -1,5 +1,6 @@
 "use strict";
 const englishCatalog = {
+    "Kick 部分礼物频道不可用，仍可接收聊天。": "Some Kick gift feeds are unavailable. Chat is still connected.",
     "请先停用 TwitCasting 转推，再更换频道、协议或推流信息。": "Disable the TwitCasting output before changing the channel, protocol or ingest details.",
     "TwitCasting 频道或授权已更改，请刷新后重试。": "TwitCasting channel or access changed. Refresh and try again.",
     "请先读取 TwitCasting 推流信息并确认传输方式。": "Fetch the TwitCasting ingest details and confirm the transport first.",

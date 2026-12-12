@@ -1,5 +1,7 @@
 // Traditional Chinese interface strings. Placeholders are filled with original values.
 const traditionalCatalog: Record<string, string> = {
+  "Kick 部分礼物频道不可用，仍可接收聊天。":
+    "Kick 部分禮物頻道無法使用，仍可接收聊天。",
   "请先停用 TwitCasting 转推，再更换频道、协议或推流信息。":
     "請先停用 TwitCasting 轉推，再變更頻道、協定或串流資訊。",
   "TwitCasting 频道或授权已更改，请刷新后重试。":

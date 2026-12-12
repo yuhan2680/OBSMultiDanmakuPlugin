@@ -92,7 +92,7 @@ func TestKickSubscription(t *testing.T) {
 	defer srv.Close()
 	var events []chat.Event
 	var connected bool
-	err := kickSession(ctx, "ws"+strings.TrimPrefix(srv.URL, "http"), "example", "chatrooms.12.v2", func(e chat.Event) {
+	err := kickSession(ctx, "ws"+strings.TrimPrefix(srv.URL, "http"), "example", kickRoom{ID: 12}, func(e chat.Event) {
 		events = append(events, e)
 		if e.Kind == "deletion" {
 			cancel()

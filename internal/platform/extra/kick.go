@@ -8,20 +8,22 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/coder/websocket"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
-	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/kickchat"
 )
 
 var clusterRE = regexp.MustCompile("^[a-z0-9-]{2,20}$")
 var keyRE = regexp.MustCompile("^[a-zA-Z0-9]{8,64}$")
 
+type kickRoom struct {
+	ID        int64
+	ChannelID int64 `json:"channel_id"`
+}
+
 func Kick(ctx context.Context, c chat.Config, emit Emit, report Report) error {
-	var room struct{ ID int64 }
+	var room kickRoom
 	if err := request(ctx, "https://kick.com/api/v2/channels/"+url.PathEscape(c.Room)+"/chatroom", nil, &room); err != nil {
 		return err
 	}
@@ -49,13 +51,13 @@ func Kick(ctx context.Context, c chat.Config, emit Emit, report Report) error {
 		auth := link.Credentials
 		if link.Provider == "pusher" && clusterRE.MatchString(auth.Cluster) && keyRE.MatchString(auth.Key) {
 			address := "wss://ws-" + auth.Cluster + ".pusher.com/app/" + auth.Key + "?protocol=7&client=js&version=8.4.0&flash=false"
-			return kickSession(ctx, address, c.Room, fmt.Sprintf("chatrooms.%d.v2", room.ID), emit, report)
+			return kickSession(ctx, address, c.Room, room, emit, report)
 		}
 	}
 	return protocolError
 }
 
-func kickSession(ctx context.Context, endpoint, room, channel string, emit Emit, report Report) error {
+func kickSession(ctx context.Context, endpoint, room string, ids kickRoom, emit Emit, report Report) error {
 	ws, err := dial(ctx, endpoint, "https://kick.com")
 	if err != nil {
 		return err
@@ -65,10 +67,32 @@ func kickSession(ctx context.Context, endpoint, room, channel string, emit Emit,
 		msg, _ := json.Marshal(map[string]any{"event": event, "data": data})
 		return write(ctx, ws, websocket.MessageText, msg)
 	}
-	ready := false
+	// The channel and chatroom identifiers are distinct. Only the main
+	// subscription establishes chat readiness. Gift streams are optional.
+	primary := fmt.Sprintf("chatrooms.%d.v2", ids.ID)
+	subs := fmt.Sprintf("chatroom_%d", ids.ID)
+	feeds := []string{primary, subs}
+	gifts := ""
+	if ids.ChannelID > 0 {
+		gifts = fmt.Sprintf("channel_%d", ids.ChannelID)
+		feeds = append(feeds, gifts)
+	}
+	established := false
+	active := map[string]bool{}
+	unavailable := map[string]bool{}
+	status := func() {
+		if !active[primary] {
+			return
+		}
+		if gifts == "" || len(unavailable) > 0 {
+			report("CONNECTED", "Kick 部分礼物频道不可用，仍可接收聊天。")
+		} else {
+			report("CONNECTED", "")
+		}
+	}
 	for {
 		timeout := 20 * time.Second
-		if ready {
+		if active[primary] {
 			timeout = 160 * time.Second
 		}
 		raw, err := read(ctx, ws, timeout)
@@ -84,83 +108,60 @@ func kickSession(ctx context.Context, endpoint, room, channel string, emit Emit,
 		}
 		switch m.Event {
 		case "pusher:connection_established":
-			if err = send("pusher:subscribe", map[string]string{"channel": channel}); err != nil {
-				return err
+			if established {
+				return protocolError
+			}
+			established = true
+			for _, channel := range feeds {
+				if err = send("pusher:subscribe", map[string]string{"channel": channel}); err != nil {
+					return err
+				}
 			}
 		case "pusher:ping":
 			if err = send("pusher:pong", struct{}{}); err != nil {
 				return err
 			}
-		case "pusher:error", "pusher:subscription_error":
+		case "pusher:error":
 			return protocolError
-		case "pusher_internal:subscription_succeeded", "pusher:subscription_succeeded":
-			if m.Channel == channel {
-				ready = true
-				report("CONNECTED", "")
+		case "pusher:subscription_error", "pusher_internal:subscription_error":
+			if m.Channel == "" || m.Channel == primary {
+				return protocolError
 			}
-		default:
-			if ready && m.Channel == channel {
-				if e, ok := kickEvent(room, m.Event, m.Data); ok {
-					emit(e)
+			if m.Channel == gifts || m.Channel == subs {
+				delete(active, m.Channel)
+				unavailable[m.Channel] = true
+				status()
+			}
+		case "pusher_internal:subscription_succeeded", "pusher:subscription_succeeded":
+			if established && m.Channel != "" && (m.Channel == primary || m.Channel == subs || m.Channel == gifts) {
+				active[m.Channel] = true
+				if m.Channel == primary || unavailable[m.Channel] {
+					delete(unavailable, m.Channel)
+					status()
 				}
 			}
+		default:
+			if !active[primary] || !active[m.Channel] {
+				continue
+			}
+			name := kickName(m.Event)
+			switch m.Channel {
+			case subs:
+				if name != "GiftedSubscriptionsEvent" && name != "RewardRedeemedEvent" {
+					continue
+				}
+			case gifts:
+				if name != "KicksGifted" {
+					continue
+				}
+			case primary:
+				if name == "KicksGifted" || name == "RewardRedeemedEvent" {
+					continue
+				}
+			}
+			if e, ok := kickEvent(room, ids, name, m.Data); ok {
+				emit(e)
+			}
 		}
 	}
-}
-
-func kickEvent(room, name string, raw []byte) (chat.Event, bool) {
-	var quoted string
-	if json.Unmarshal(raw, &quoted) == nil {
-		raw = []byte(quoted)
-	}
-	var data struct {
-		ID      string
-		Content string
-		Created string `json:"created_at"`
-		Sender  struct {
-			ID       int64
-			Username string
-			Identity struct{ Badges []kickchat.Badge }
-		}
-		Message         struct{ ID string }
-		Username        string
-		Months          int
-		GiftedUsernames []string `json:"gifted_usernames"`
-	}
-	if json.Unmarshal(raw, &data) != nil {
-		return chat.Event{}, false
-	}
-	e := chat.Event{RoomID: room, EventID: data.ID, AuthorName: data.Sender.Username, Kind: "text", Text: data.Content}
-	if data.Sender.ID > 0 {
-		e.AuthorID = strconv.FormatInt(data.Sender.ID, 10)
-	}
-	e.PublishedAt, _ = time.Parse(time.RFC3339Nano, data.Created)
-	switch strings.TrimPrefix(name, "App\\Events\\") {
-	case "ChatMessageEvent":
-		kickchat.Decorate(&e, data.Sender.Identity.Badges)
-		if data.ID == "" || data.Content == "" {
-			return chat.Event{}, false
-		}
-	case "MessageDeletedEvent":
-		e.Kind, e.Text, e.RelatedID, e.EventID = "deletion", "消息已撤回", data.Message.ID, ""
-		if e.RelatedID == "" {
-			e.RelatedID = data.ID
-		}
-		if e.RelatedID == "" {
-			return chat.Event{}, false
-		}
-	case "SubscriptionEvent", "ChannelSubscriptionEvent":
-		e.Kind, e.Text, e.AuthorName = "subscription", "订阅了频道", data.Username
-		if data.Months > 0 {
-			e.SourceUnits = fmt.Sprintf("%d 个月", data.Months)
-		}
-	case "GiftedSubscriptionsEvent":
-		e.Kind, e.Text, e.AuthorName = "gift", "赠送订阅", data.Username
-		if len(data.GiftedUsernames) > 0 {
-			e.SourceUnits = fmt.Sprintf("%d 份", len(data.GiftedUsernames))
-		}
-	default:
-		return chat.Event{}, false
-	}
-	return e, true
 }

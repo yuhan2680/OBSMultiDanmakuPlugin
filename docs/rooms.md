@@ -27,10 +27,10 @@
 | AcFun | `live.acfun.cn/live/123456` | 使用主播 UID。文字、礼物、守护团、关注和富文本。连接时会临时启动一个同名子进程，断开后结束。 |
 | NicoNico 生放送 | `live.nicovideo.jp/watch/lv123456789` 或 `nico.ms/lv123456789` | 需要允许访客进入的直播节目。可读实时评论、徽章、礼物、应援、表情文字、会员和关注通知。应援的「合計」指整场累计，只有旧版消息可单列当次点数。 |
 | SHOWROOM | `www.showroom-live.com/r/room_name` 或 `www.showroom-live.com/room/profile?room_id=123` | 显示最近评论，再用 WebSocket 接收新评论和礼物。点数是目录里每件礼物的标称值，未知礼物保留编号。另可选择每 5 秒轮询评论，高峰时可能遗漏。 |
-| Kick | `kick.com/channel` 或 `kick.com/popout/channel/chat` | 公开聊天、徽章、原生表情、撤回、订阅和赠送订阅。 |
+| Kick | `kick.com/channel` 或 `kick.com/popout/channel/chat` | 公开聊天、徽章、原生表情、撤回、清屏、订阅、赠订、频道奖励及 KICKs 礼物。礼物依赖平台提供对应的附加频道。 |
 | 斗鱼 | `www.douyu.com/123456` | 文字、徽章、礼物、酬勤、进房和开关播事件。请用数字房间号。 |
 
-这些站点使用各自的公开网页协议，随站点变更可能失效。协议线索与依赖包括 [AcFun danmu](https://github.com/orzogc/acfundanmu)、[NicoNico 消息定义](https://github.com/n-air-app/nicolive-comment-protobuf)、[NDGRClient](https://github.com/tsukumijima/NDGRClient)、[SHOWROOM 评论](https://github.com/wlerin/showroom/blob/master/showroom/api/endpoints/live.py)、[实时订阅格式](https://qiita.com/TYoichiro/items/535137094d6ca413b10f)、[Kick 消息](https://github.com/malithedeveloper/streamer-bot-kick-socket/blob/main/docs/WEBSOCKET-EVENTS.md) 和 [斗鱼弹幕](https://github.com/Kexiii/pydouyu)。
+这些站点使用各自的公开网页协议，随站点变更可能失效。协议线索与依赖包括 [AcFun danmu](https://github.com/orzogc/acfundanmu)、[NicoNico 消息定义](https://github.com/n-air-app/nicolive-comment-protobuf)、[NDGRClient](https://github.com/tsukumijima/NDGRClient)、[SHOWROOM 评论](https://github.com/wlerin/showroom/blob/master/showroom/api/endpoints/live.py)、[实时订阅格式](https://qiita.com/TYoichiro/items/535137094d6ca413b10f)、[Kick 消息](https://github.com/malithedeveloper/streamer-bot-kick-socket/blob/main/docs/WEBSOCKET-EVENTS.md)、[Kick 的分频道事件记录](https://github.com/AnisAbdellatif/kicksdk/blob/main/docs/KICK.md) 和 [斗鱼弹幕](https://github.com/Kexiii/pydouyu)。
 
 ## 从浏览器接收公开评论
 

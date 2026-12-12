@@ -1,4 +1,6 @@
 const englishCatalog: Record<string, string> = {
+  "Kick 部分礼物频道不可用，仍可接收聊天。":
+    "Some Kick gift feeds are unavailable. Chat is still connected.",
   "请先停用 TwitCasting 转推，再更换频道、协议或推流信息。":
     "Disable the TwitCasting output before changing the channel, protocol or ingest details.",
   "TwitCasting 频道或授权已更改，请刷新后重试。":

@@ -159,6 +159,16 @@ func (m ircMessage) event(room string) (chat.Event, bool) {
 		if e.RelatedID == "" {
 			return chat.Event{}, false
 		}
+	case "CLEARCHAT":
+		if len(m.params) != 1 || m.prefix != "tmi.twitch.tv" {
+			return chat.Event{}, false
+		}
+		if id, targeted := t["target-user-id"]; targeted {
+			return chat.Event{Platform: "twitch", RoomID: room, AuthorID: id, Clear: chat.ClearUser}, id != ""
+		}
+		// A timeout without a reliable user ID must never clear the room.
+		_, timeout := t["ban-duration"]
+		return chat.Event{Platform: "twitch", RoomID: room, Clear: chat.ClearRoom}, !timeout && m.body == ""
 	default:
 		return chat.Event{}, false
 	}

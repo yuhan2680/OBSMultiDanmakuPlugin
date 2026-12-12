@@ -141,7 +141,10 @@ func (a *api) subscribe(ctx context.Context, userID, session string) error {
 	s.Condition.User = userID
 	s.Transport.Method = "websocket"
 	s.Transport.SessionID = session
-	for _, kind := range []string{"channel.chat.message", "channel.chat.message_delete", "channel.chat.notification"} {
+	for _, kind := range []string{
+		"channel.chat.message", "channel.chat.message_delete", "channel.chat.notification",
+		"channel.chat.clear", "channel.chat.clear_user_messages",
+	} {
 		s.Type = kind
 		b, err := json.Marshal(s)
 		if err != nil {

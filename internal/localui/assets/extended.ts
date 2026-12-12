@@ -892,11 +892,14 @@ namespace ExtraRooms {
     while (list.childElementCount > cap) list.firstElementChild!.remove();
     if (follow) list.scrollTop = list.scrollHeight;
   }
+  function belongsTo(card: Card, e: ChatEvent) {
+    return e.roomID === card.room && (!e.protocol || e.protocol === card.mode);
+  }
   function redraw(card: Card) {
     card.queue = [];
     card.list.replaceChildren();
     for (const e of buffer.get(card.site.id) ?? [])
-      if (e.roomID === card.room && matches(e)) card.list.append(message(e));
+      if (belongsTo(card, e) && matches(e)) card.list.append(message(e));
     card.list.scrollTop = card.list.scrollHeight;
   }
   function remember(e: ChatEvent) {
@@ -904,7 +907,10 @@ namespace ExtraRooms {
     const items = buffer.get(e.platform) ?? [];
     if (e.kind === "deletion" && e.relatedID) {
       const index = items.findIndex(
-        (item) => item.roomID === e.roomID && item.eventID === e.relatedID,
+        (item) =>
+          item.roomID === e.roomID &&
+          item.protocol === e.protocol &&
+          item.eventID === e.relatedID,
       );
       if (index >= 0) items.splice(index, 1);
     }
@@ -921,7 +927,7 @@ namespace ExtraRooms {
   export function push(e: ChatEvent) {
     if (!remember(e)) return;
     const c = cards.get(e.platform);
-    if (!c || c.room !== e.roomID) return;
+    if (!c || !belongsTo(c, e)) return;
     if (e.kind === "deletion" && e.relatedID) {
       redraw(c);
       return;
@@ -941,10 +947,20 @@ namespace ExtraRooms {
         c.mode !== (s.extraModes?.[id] || c.site.defaultMode)
       ) {
         c.session = "";
+        if (c.pending) cancelAnimationFrame(c.pending);
+        c.queue = [];
+        c.list.replaceChildren();
         c.root.remove();
         c.nav.remove();
         cards.delete(id);
-        if (!rooms[id]) buffer.delete(id);
+        // A fresh snapshot may precede its status during reconnection.
+        // Keep only rows explicitly attributed to the new source.
+        const mode = s.extraModes?.[id] || c.site.defaultMode;
+        const fresh = buffer
+          .get(id)
+          ?.filter((e) => e.roomID === rooms[id] && e.protocol === mode);
+        if (rooms[id] && fresh?.length) buffer.set(id, fresh);
+        else buffer.delete(id);
       }
     for (const [id, room] of Object.entries(rooms)) {
       const site = sites.get(id);

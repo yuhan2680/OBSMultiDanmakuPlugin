@@ -62,7 +62,17 @@ type message struct {
 
 func (m message) event(owner user) (chat.Event, bool) {
 	ev := m.Payload.Event
-	if ev.Broadcaster != owner.ID || ev.ID == "" || len(ev.ID) > 512 || m.Metadata.ID == "" || len(m.Metadata.ID) > 512 {
+	if owner.ID == "" || owner.Login == "" || ev.Broadcaster != owner.ID || m.Metadata.ID == "" || len(m.Metadata.ID) > 512 {
+		return chat.Event{}, false
+	}
+	// Bulk removals have a delivery ID, but no individual message ID.
+	switch m.Metadata.SubscriptionType {
+	case "channel.chat.clear":
+		return chat.Event{Platform: "twitch", RoomID: owner.Login, Clear: chat.ClearRoom}, ev.TargetID == ""
+	case "channel.chat.clear_user_messages":
+		return chat.Event{Platform: "twitch", RoomID: owner.Login, Clear: chat.ClearUser, AuthorID: ev.TargetID}, ev.TargetID != ""
+	}
+	if ev.ID == "" || len(ev.ID) > 512 {
 		return chat.Event{}, false
 	}
 	e := chat.Event{Platform: "twitch", RoomID: owner.Login, EventID: ev.ID, AuthorID: ev.Chatter, AuthorName: ev.Name, Text: ev.Message.Text, PublishedAt: m.Metadata.Timestamp}

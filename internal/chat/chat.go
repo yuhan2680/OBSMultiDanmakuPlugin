@@ -46,23 +46,33 @@ const (
 )
 
 type Event struct {
-	Platform    string    `json:"platform"`
-	Protocol    string    `json:"protocol,omitempty"`
-	RoomID      string    `json:"roomID"`
-	EventID     string    `json:"eventID,omitempty"`
-	Kind        string    `json:"kind"`
-	AuthorID    string    `json:"authorID,omitempty"`
-	AuthorName  string    `json:"authorName"`
-	Text        string    `json:"text"`
-	PublishedAt time.Time `json:"publishedAt,omitzero"`
-	ReceivedAt  time.Time `json:"receivedAt"`
-	Amount      *Money    `json:"amount,omitempty"`
-	SourceUnits string    `json:"sourceUnits,omitempty"`
-	RelatedID   string    `json:"relatedID,omitempty"`
-	Badges      string    `json:"badges,omitempty"`
-	Emotes      string    `json:"emotes,omitempty"`
-	MixSession  string    `json:"mixSession,omitempty"`
+	// Only a protocol adapter can request a bulk removal. Never accept a
+	// command from a browser or a serialized third-party chat event.
+	Clear       ClearScope `json:"-"`
+	Platform    string     `json:"platform"`
+	Protocol    string     `json:"protocol,omitempty"`
+	RoomID      string     `json:"roomID"`
+	EventID     string     `json:"eventID,omitempty"`
+	Kind        string     `json:"kind"`
+	AuthorID    string     `json:"authorID,omitempty"`
+	AuthorName  string     `json:"authorName"`
+	Text        string     `json:"text"`
+	PublishedAt time.Time  `json:"publishedAt,omitzero"`
+	ReceivedAt  time.Time  `json:"receivedAt"`
+	Amount      *Money     `json:"amount,omitempty"`
+	SourceUnits string     `json:"sourceUnits,omitempty"`
+	RelatedID   string     `json:"relatedID,omitempty"`
+	Badges      string     `json:"badges,omitempty"`
+	Emotes      string     `json:"emotes,omitempty"`
+	MixSession  string     `json:"mixSession,omitempty"`
 }
+
+type ClearScope uint8
+
+const (
+	ClearRoom ClearScope = iota + 1
+	ClearUser
+)
 
 // Decimal is the exact source-denominated amount, never a binary float.
 type Money struct {
@@ -109,6 +119,10 @@ func (b *Buffer) Publish(e Event) {
 	if len(e.EventID) > 512 || len(e.RoomID) > 512 || len(e.AuthorID) > 512 || len(e.RelatedID) > 512 {
 		return
 	}
+	if e.Clear != 0 {
+		b.moderate(e)
+		return
+	}
 	e.AuthorName = clip(e.AuthorName, 512)
 	e.Text = clip(e.Text, 4096)
 	e.SourceUnits = clip(e.SourceUnits, 256)
@@ -144,8 +158,8 @@ func (b *Buffer) Publish(e Event) {
 		if _, ok := b.seen[target]; ok {
 			for i := 0; i < b.size; i++ {
 				prior := &b.ring[(i+b.first)%Limit]
-				if prior.key() == target {
-					*prior = Event{Platform: e.Platform, RoomID: e.RoomID, EventID: e.RelatedID, Kind: "redacted"}
+				if prior.key() == target && prior.Kind != "redacted" {
+					prior.redact()
 					redraw = true
 					break
 				}
@@ -203,9 +217,39 @@ func drain(ch chan Event) {
 	}
 }
 
+func (e *Event) redact() {
+	hidden := Event{Platform: e.Platform, RoomID: e.RoomID, EventID: e.EventID, Kind: "redacted"}
+	if e.Kind == "deletion" {
+		hidden.RelatedID = e.RelatedID
+	}
+	*e = hidden
+}
+
+// Keep only the identity until its original ring slot expires. This prevents
+// a replay on reconnect from restoring cleared messages. Invalidate all
+// readers, including readers whose local view predates the current ring.
+func (b *Buffer) moderate(e Event) {
+	if e.Platform == "" || e.RoomID == "" ||
+		(e.Clear != ClearRoom && e.Clear != ClearUser) ||
+		(e.Clear == ClearUser && e.AuthorID == "") {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for i := range b.size {
+		old := &b.ring[(b.first+i)%Limit]
+		if old.Platform != e.Platform || old.RoomID != e.RoomID || old.Kind == "redacted" ||
+			(e.Clear == ClearUser && old.AuthorID != e.AuthorID) {
+			continue
+		}
+		old.redact()
+	}
+	b.invalidateLocked()
+}
+
 func (b *Buffer) forget(e Event) {
 	delete(b.seen, e.key())
-	if e.Kind == "deletion" && e.RelatedID != "" {
+	if (e.Kind == "deletion" || e.Kind == "redacted") && e.RelatedID != "" {
 		key := identity{e.Platform, e.RoomID, e.RelatedID}
 		b.retracted[key]--
 		if b.retracted[key] <= 0 {
@@ -250,6 +294,10 @@ func (b *Buffer) removeLocked(remove func(Event) bool, forceSnapshot bool) {
 		return
 	}
 	b.size = n
+	b.invalidateLocked()
+}
+
+func (b *Buffer) invalidateLocked() {
 	for ch := range b.readers {
 		drain(ch)
 		close(ch)

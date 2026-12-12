@@ -600,11 +600,14 @@ var ExtraRooms;
         if (follow)
             list.scrollTop = list.scrollHeight;
     }
+    function belongsTo(card, e) {
+        return e.roomID === card.room && (!e.protocol || e.protocol === card.mode);
+    }
     function redraw(card) {
         card.queue = [];
         card.list.replaceChildren();
         for (const e of buffer.get(card.site.id) ?? [])
-            if (e.roomID === card.room && matches(e))
+            if (belongsTo(card, e) && matches(e))
                 card.list.append(message(e));
         card.list.scrollTop = card.list.scrollHeight;
     }
@@ -613,7 +616,9 @@ var ExtraRooms;
             return false;
         const items = buffer.get(e.platform) ?? [];
         if (e.kind === "deletion" && e.relatedID) {
-            const index = items.findIndex((item) => item.roomID === e.roomID && item.eventID === e.relatedID);
+            const index = items.findIndex((item) => item.roomID === e.roomID &&
+                item.protocol === e.protocol &&
+                item.eventID === e.relatedID);
             if (index >= 0)
                 items.splice(index, 1);
         }
@@ -634,7 +639,7 @@ var ExtraRooms;
         if (!remember(e))
             return;
         const c = cards.get(e.platform);
-        if (!c || c.room !== e.roomID)
+        if (!c || !belongsTo(c, e))
             return;
         if (e.kind === "deletion" && e.relatedID) {
             redraw(c);
@@ -656,10 +661,22 @@ var ExtraRooms;
             if (c.room !== rooms[id] ||
                 c.mode !== (s.extraModes?.[id] || c.site.defaultMode)) {
                 c.session = "";
+                if (c.pending)
+                    cancelAnimationFrame(c.pending);
+                c.queue = [];
+                c.list.replaceChildren();
                 c.root.remove();
                 c.nav.remove();
                 cards.delete(id);
-                if (!rooms[id])
+                // A fresh snapshot may precede its status during reconnection.
+                // Keep only rows explicitly attributed to the new source.
+                const mode = s.extraModes?.[id] || c.site.defaultMode;
+                const fresh = buffer
+                    .get(id)
+                    ?.filter((e) => e.roomID === rooms[id] && e.protocol === mode);
+                if (rooms[id] && fresh?.length)
+                    buffer.set(id, fresh);
+                else
                     buffer.delete(id);
             }
         for (const [id, room] of Object.entries(rooms)) {

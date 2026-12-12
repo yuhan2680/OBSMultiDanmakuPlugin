@@ -1,6 +1,7 @@
 "use strict";
 // Traditional Chinese interface strings. Placeholders are filled with original values.
 const traditionalCatalog = {
+    "Kick 部分礼物频道不可用，仍可接收聊天。": "Kick 部分禮物頻道無法使用，仍可接收聊天。",
     "请先停用 TwitCasting 转推，再更换频道、协议或推流信息。": "請先停用 TwitCasting 轉推，再變更頻道、協定或串流資訊。",
     "TwitCasting 频道或授权已更改，请刷新后重试。": "TwitCasting 頻道或授權已變更，請重新整理後重試。",
     "请先读取 TwitCasting 推流信息并确认传输方式。": "請先讀取 TwitCasting 推流資訊並確認傳輸方式。",

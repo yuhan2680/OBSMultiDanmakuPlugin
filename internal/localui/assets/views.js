@@ -270,6 +270,7 @@ var ChatViews;
     }
     ChatViews.transportLost = transportLost;
     let lastAlert = -Infinity, audio;
+    let spoken;
     let controlsBusy = false;
     const clock = new Intl.DateTimeFormat(undefined, {
         hour: "2-digit",
@@ -741,6 +742,11 @@ var ChatViews;
             if (voice) {
                 const u = new SpeechSynthesisUtterance((e.authorName || "") + " " + (e.text || "").slice(0, 120));
                 u.voice = voice;
+                spoken = e;
+                u.onend = u.onerror = () => {
+                    if (spoken === e)
+                        spoken = undefined;
+                };
                 speechSynthesis.speak(u);
             }
         }
@@ -769,6 +775,16 @@ var ChatViews;
             typeof e.receivedAt === "string" &&
             typeof e.kind === "string")
             .slice(-5000);
+        const wasSpeaking = spoken;
+        if (wasSpeaking &&
+            !history.some((e) => e.platform === wasSpeaking.platform &&
+                e.roomID === wasSpeaking.roomID &&
+                e.eventID === wasSpeaking.eventID &&
+                e.receivedAt === wasSpeaking.receivedAt &&
+                e.text === wasSpeaking.text)) {
+            spoken = undefined;
+            speechSynthesis.cancel();
+        }
         paintHistory();
     }
     ChatViews.snapshot = snapshot;

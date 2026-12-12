@@ -34,6 +34,8 @@
 2. 在本机「Twitch 公开客户端 ID」粘贴 Client ID，「自己的 Twitch 频道」填登录名或数字用户 ID。也可留空，程序会使用授权账户自己的频道。点击「保存并授权」，在浏览器确认 `user:read:chat` 权限。公开客户端使用 PKCE，配置时只需 Client ID。[Twitch OAuth 授权流程](https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/)
 3. 若常规授权无法使用注册的回调地址，可点「设备码授权」。在打开的 Twitch 激活页核对账号和授权请求，完成后回到本机，点击「连接聊天」。看到「已连接」表示本机已用该账户建立 `channel.chat.message` 订阅。程序通过 Helix 核对账号归属，连接期间定期验证令牌，并在 Twitch 通知迁移时切换连接。[令牌验证](https://dev.twitch.tv/docs/authentication/validate-tokens/) · [EventSub WebSocket](https://dev.twitch.tv/docs/eventsub/handling-websocket-events/)
 
+Twitch 的 [EventSub 通知](https://dev.twitch.tv/docs/chat/irc-migration/)与 [IRC 消息](https://dev.twitch.tv/docs/chat/irc/)均支持单条撤回、清空整间聊天和清除指定用户的消息。缺少用户编号的禁言通知不会触发全房清屏。暂停滚动时仍会应用撤回，已导出的文件不受影响。
+
 ## 哔哩哔哩弹幕
 
 1. 在直播开放平台申请开发者入驻。审核通过后，按平台指引取得个人开发者的 Access Key ID 和 Access Key Secret。在创作者服务中心创建项目，并从「我的项目 → 项目详情」复制数字项目 ID，即本机的「开放平台应用 ID」。[个人开发者入驻](https://open-live.bilibili.com/open-register-form/personal) · [接入快速开始](https://open-live.bilibili.com/document/849b924b-b421-8586-3e5e-765a72ec3840)
