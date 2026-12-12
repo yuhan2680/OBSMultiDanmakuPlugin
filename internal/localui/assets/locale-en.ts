@@ -148,6 +148,8 @@ const englishCatalog: Record<string, string> = {
     "Unable to identify Rumble chat. Copy the pop-up chat or embedded player link.",
   "Altstream · 官方实时事件": "Altstream · Official live events",
   "Altstream 公开频道链接或名称": "Public Altstream channel URL or name",
+  "当前 Owncast 房间": "Current Owncast site",
+  "请先添加对应的 Owncast 房间": "Add the matching Owncast room first.",
   "Altstream · 官方轮询": "Altstream · Official polling",
   "Altstream 仅能接收允许访问且无年龄限制的公开直播，请在原站核对频道":
     "Check the channel on Altstream. Only accessible public streams without age restrictions are supported.",

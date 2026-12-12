@@ -17,6 +17,15 @@ func (a *App) EmoteCache() *emotes.Cache {
 	defer a.op.Unlock()
 	return a.emoteCache.Load()
 }
+
+// Only load the selected Owncast site's own images. Replacing a room
+// invalidates this cache and cancels an in-progress directory request.
+func (a *App) OwncastRoomMatches(cache *emotes.Cache, domain string) bool {
+	a.op.Lock()
+	defer a.op.Unlock()
+	return domain != "" && a.emoteCache.Load() == cache && a.store.Settings().Extra["owncast"] == domain
+}
+
 func (a *App) TwitchEmotes(ctx context.Context, cache *emotes.Cache, channel bool) ([]emotes.Item, error) {
 	a.op.Lock()
 	defer a.op.Unlock()

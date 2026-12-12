@@ -100,6 +100,8 @@ const traditionalCatalog = {
     "未能取得 Rumble 聊天室编号，请复制弹出聊天室或嵌入播放器链接": "無法取得 Rumble 聊天室編號，請複製彈出聊天室或嵌入播放器連結",
     "Altstream · 官方实时事件": "Altstream · 官方即時事件",
     "Altstream 公开频道链接或名称": "Altstream 公開頻道網址或名稱",
+    "当前 Owncast 房间": "目前 Owncast 房間",
+    "请先添加对应的 Owncast 房间": "請先新增對應的 Owncast 房間",
     "Altstream · 官方轮询": "Altstream · 官方輪詢",
     "Altstream 仅能接收允许访问且无年龄限制的公开直播，请在原站核对频道": "Altstream 僅能接收允許存取且無年齡限制的公開直播，請在原站核對頻道",
     "Altstream 请求过于频繁，请稍后再试": "Altstream 請求過於頻繁，請稍後再試",

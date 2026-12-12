@@ -66,6 +66,7 @@ Web 模式默认使用访客身份。许可涵盖登录读取时，可在设置�
 | [BetterTTV](https://betterttv.com/developers) | Twitch、YouTube | 填该服务关联的 Twitch 数字编号或以 `UC` 开头的 YouTube 频道 ID。可用频道和共享表情，保留别名。 |
 | [FrankerFaceZ](https://api.frankerfacez.com/docs/) | Twitch、YouTube | 填 FFZ 频道页链接、Twitch 登录名，或为 YouTube 填以 `UC` 开头的频道 ID。只加载对应房间选定的公开集合。 |
 | [Altstream 频道表情](altstream.md) | Altstream | 输入公开频道名或频道链接。仅加载该站认可路径中的前 12 项，聊天中的 `:表情名:` 可直接和文字相连。 |
+| [Owncast 站点表情](owncast.md) | Owncast | 自动填入已添加的房间域名。核对后加载最多 32 张，支持嵌在句中的 `:表情名:`。 |
 
 第三方目录只接收手动指定的公开标识，程序不会从平台授权中提取账号交给第三方。每种来源在每个平台保留一个指定集合，最多 192 项和 4 MiB 图片。本机导入优先，同一来源的指定集合优先于公共包。未找到目录时请核对编号和开放状态，限流后等待服务恢复。可用性见[实测范围](acceptance.md#频道表情和公共目录)。
 

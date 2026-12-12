@@ -58,6 +58,10 @@ func channelReference(src, platform, input string) (string, error) {
 		ref = strings.TrimSuffix(id, "/")
 	}
 	switch {
+	case src == "owncast" && platform == "owncast":
+		if _, err := rooms.Extra("owncast", ref); err == nil {
+			return ref, nil
+		}
 	case src == "altstream" && platform == "altstream":
 		ref = strings.ToLower(ref)
 		if _, err := rooms.Extra("altstream", ref); err == nil {
@@ -102,6 +106,8 @@ func (c *Cache) SyncChannel(ctx context.Context, src, platform, reference string
 func (c *Cache) channelDirectory(ctx context.Context, src, platform, ref string) ([]Item, error) {
 	var address string
 	switch src {
+	case "owncast":
+		return c.owncastDirectory(ctx, ref)
 	case "altstream":
 		return c.altstreamDirectory(ctx, ref)
 	case "7tv":

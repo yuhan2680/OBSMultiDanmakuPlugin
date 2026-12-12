@@ -7,6 +7,7 @@ var EmotePacks;
         bttv: "BetterTTV",
         ffz: "FrankerFaceZ",
         altstream: "Altstream",
+        owncast: "Owncast",
     };
     const packs = new Map();
     const destinations = {
@@ -15,9 +16,11 @@ var EmotePacks;
         bttv: ["twitch", "youtube"],
         ffz: ["twitch"],
         altstream: ["altstream"],
+        owncast: ["owncast"],
     };
+    const channelOnlySource = (id) => id === "altstream" || id === "owncast";
     function applicable(provider, channel) {
-        if (provider === "altstream" && !channel)
+        if (channelOnlySource(provider) && !channel)
             return [];
         if (provider === "ffz" && channel)
             return ["twitch", "youtube"];
@@ -96,7 +99,7 @@ var EmotePacks;
                 .get(code)
                 ?.find((v) => v.provider.endsWith("-local")
                 ? v.provider === e.platform + "-local"
-                : (!inline || v.provider === "altstream") &&
+                : (!inline || channelOnlySource(v.provider)) &&
                     e.platform === (v.platform || "twitch") &&
                     (v.provider !== "twitch" || native.has(v.id)));
             if (!item)
@@ -129,9 +132,9 @@ var EmotePacks;
             const value = word[0];
             if (!place(value, word.index, false) &&
                 (value.includes("[") ||
-                    (e.platform === "altstream" && value.includes(":"))) &&
+                    (channelOnlySource(e.platform) && value.includes(":"))) &&
                 !value.includes("://")) {
-                const tokens = e.platform === "altstream"
+                const tokens = channelOnlySource(e.platform)
                     ? /\[[^\[\]\s]{1,94}\]|:[A-Za-z0-9_+-]{1,54}:/gu
                     : /\[[^\[\]\s]{1,94}\]/gu;
                 for (const code of value.matchAll(tokens)) {
@@ -179,7 +182,13 @@ var EmotePacks;
             sync.textContent = I18n.t(channel ? "加载指定表情" : "加载公共表情包");
             if (refBox.hidden)
                 return;
-            if (source.value === "altstream") {
+            reference.readOnly = source.value === "owncast";
+            if (reference.readOnly) {
+                refLabel.textContent = I18n.t("当前 Owncast 房间");
+                reference.value = statusData?.extraRooms?.owncast || "";
+                reference.placeholder = I18n.t("请先添加对应的 Owncast 房间");
+            }
+            else if (source.value === "altstream") {
                 refLabel.textContent = I18n.t("Altstream 公开频道链接或名称");
                 reference.placeholder = "https://altstream.online/channel";
             }
@@ -202,7 +211,7 @@ var EmotePacks;
         };
         const selectProvider = () => {
             const before = target.value;
-            const channelOnly = source.value === "altstream";
+            const channelOnly = channelOnlySource(source.value);
             if (channelOnly)
                 scope.value = "channel";
             scope.disabled = channelOnly;
@@ -255,13 +264,16 @@ var EmotePacks;
                                     reference.disabled =
                                         false;
                 target.disabled = target.options.length === 1;
-                scope.disabled = source.value === "altstream";
+                scope.disabled = channelOnlySource(source.value);
             }
         };
         sync.onclick = () => void run(async () => {
             const provider = source.value, platform = target.value;
             const channel = scope.value === "channel", shareReference = channel && provider !== "twitch";
             const value = shareReference ? reference.value.trim() : "";
+            if (provider === "owncast" &&
+                (!value || statusData?.extraRooms?.owncast !== value))
+                throw new Error(I18n.t("请先添加对应的 Owncast 房间"));
             if (shareReference && (!value || /[?#%\\\s]/.test(value)))
                 throw Error(I18n.t("表情集链接或公开编号不正确"));
             const notice = shareReference
@@ -283,7 +295,8 @@ var EmotePacks;
             if (EmotePacks.session !== expected)
                 return;
             await init(repaint);
-            reference.value = "";
+            if (provider !== "owncast")
+                reference.value = "";
             update(pack.skipped);
         });
         clear.onclick = () => void run(async () => {

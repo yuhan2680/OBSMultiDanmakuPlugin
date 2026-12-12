@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -13,7 +12,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
-	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/publicnet"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/owncast"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 )
 
@@ -26,66 +25,24 @@ var (
 // The server host is user-supplied. Use only fixed HTTPS routes, without
 // ambient proxies, cookies, server-supplied overrides or redirects.
 func OwncastWeb(ctx context.Context, c chat.Config, emit Emit, report Report) error {
-	tr := &http.Transport{
-		DialContext:            publicnet.DialContext,
-		TLSHandshakeTimeout:    8 * time.Second,
-		MaxResponseHeaderBytes: 32 << 10,
-		IdleConnTimeout:        45 * time.Second,
-	}
+	tr := owncast.Transport()
 	defer tr.CloseIdleConnections()
 	return owncastWeb(ctx, c, emit, report, tr, 30*time.Second)
-}
-
-func owncastJSON(ctx context.Context, client *http.Client, endpoint string, register bool, dst any) bool {
-	method := http.MethodGet
-	var body io.Reader
-	if register {
-		method = http.MethodPost
-		body = strings.NewReader("{}")
-	}
-	req, err := http.NewRequestWithContext(ctx, method, endpoint, body)
-	if err != nil {
-		return false
-	}
-	if register {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	req.Header.Set("Accept", "application/json")
-	resp, err := client.Do(req)
-	if err != nil {
-		return false
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return false
-	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20+1))
-	return err == nil && len(data) <= 1<<20 && viewerDocument(data) && json.Unmarshal(data, dst) == nil
-}
-
-func owncastPublic(ctx context.Context, client *http.Client, base string) bool {
-	var info struct {
-		Version, SocketHostOverride                   string
-		ChatDisabled, ChatRequireAuthentication, NSFW *bool
-	}
-	return owncastJSON(ctx, client, base+"/api/config", false, &info) && info.Version != "" &&
-		info.SocketHostOverride == "" && info.ChatDisabled != nil && !*info.ChatDisabled &&
-		info.ChatRequireAuthentication != nil && !*info.ChatRequireAuthentication && info.NSFW != nil && !*info.NSFW
 }
 
 func owncastWeb(ctx context.Context, c chat.Config, emit Emit, report Report, tr http.RoundTripper, period time.Duration) error {
 	if _, err := rooms.Extra("owncast", c.Room); err != nil || !c.DirectReadApproved || c.Mode != "web" {
 		return errOwncastGuest
 	}
-	client := &http.Client{Transport: tr, Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := owncast.Client(tr)
 	base := "https://" + c.Room
-	if !owncastPublic(ctx, client, base) {
+	if !owncast.Public(ctx, client, base) {
 		return errOwncastPublic
 	}
 	// The user approves one new guest. Do not set a name, look up history,
 	// reuse an existing identity or retry registration on failure.
-	var guest struct{ ID, AccessToken string }
-	if !owncastJSON(ctx, client, base+"/api/chat/register", true, &guest) || !owncastID.MatchString(guest.ID) || guest.AccessToken == "" || len(guest.AccessToken) > 512 {
+	var guest owncast.Guest
+	if !owncast.Register(ctx, client, base, &guest) || !owncastID.MatchString(guest.ID) || guest.AccessToken == "" || len(guest.AccessToken) > 512 {
 		return errOwncastGuest
 	}
 	ws, _, err := websocket.Dial(ctx, "wss://"+c.Room+"/ws?accessToken="+url.QueryEscape(guest.AccessToken), &websocket.DialOptions{HTTPClient: client, HTTPHeader: http.Header{"Origin": {base}}})
@@ -108,7 +65,7 @@ func owncastWeb(ctx context.Context, c chat.Config, emit Emit, report Report, tr
 			case <-live.Done():
 				return
 			case <-tick.C:
-				if !owncastPublic(live, client, base) {
+				if !owncast.Public(live, client, base) {
 					end(errOwncastPublic)
 					return
 				}

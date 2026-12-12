@@ -82,6 +82,10 @@ func (s *Server) emoteCommand(w http.ResponseWriter, r *http.Request, path strin
 			if data.Platform == "" {
 				data.Platform = "twitch"
 			}
+			if data.Provider == "owncast" && !s.app.OwncastRoomMatches(cache, data.Reference) {
+				fail(w, 400, "请先添加对应的 Owncast 房间")
+				return true
+			}
 			thirdParty := data.Channel && data.Provider != "twitch"
 			if data.ShareReference != thirdParty || (!thirdParty && data.Reference != "") {
 				fail(w, 400, "请确认向所选服务提供公开表情编号")

@@ -16,6 +16,9 @@ set -euo pipefail
 cd "$HOME"
 [[ "$(ls /sys/class/net)" == lo ]] || [[ "$(ip -o link | wc -l)" == 1 ]]
 export MULTISTREAM_OWNCAST_FIXTURE="Oc9!$(openssl rand -hex 24)"
+mkdir -p data/emoji
+# A single synthetic PNG keeps this test independent of bundled artwork.
+printf %s 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' | base64 --decode > data/emoji/mdfixture.png
 ./owncast -webserverip 127.0.0.1 -webserverport 19867 \
   -adminpassword "$MULTISTREAM_OWNCAST_FIXTURE" -streamkey "$(openssl rand -hex 24)" \
   >server.log 2>&1 &

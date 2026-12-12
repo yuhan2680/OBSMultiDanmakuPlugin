@@ -78,6 +78,10 @@ func TestOwncastLocalPair(t *testing.T) {
 	const site = "owncast"
 	const room = "stream.example.org"
 	pair := openLocalPair(t, a, site, room, "official")
+	cache := a.EmoteCache()
+	if !a.OwncastRoomMatches(cache, room) || a.OwncastRoomMatches(cache, "other.example.org") {
+		t.Fatal("unconfirmed domain for custom emoji")
+	}
 	if len(pair.Body) < 32 || strings.Contains(pair.URL, pair.Body) {
 		t.Fatal("pairing key")
 	}
@@ -130,6 +134,9 @@ func TestOwncastLocalPair(t *testing.T) {
 		t.Fatal("session reused")
 	}
 	post(next, "", pair.Body, owncastSample, 403)
+	if err := a.ExtraAction("default", site, room, "remove"); err != nil || a.OwncastRoomMatches(cache, room) {
+		t.Fatal("emotes still bound after removal", err)
+	}
 }
 
 func TestOwncastGenericInputRejectsSignature(t *testing.T) {

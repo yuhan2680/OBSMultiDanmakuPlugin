@@ -26,6 +26,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/owncast"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 )
 
@@ -53,15 +54,16 @@ type collection struct {
 	expires time.Time
 }
 type Cache struct {
-	Session  string
-	ctx      context.Context
-	stop     context.CancelFunc
-	mu       sync.Mutex
-	packs    map[string]collection
-	revision uint64
-	next     map[string]time.Time
-	busy     bool
-	client   *http.Client
+	Session    string
+	ctx        context.Context
+	stop       context.CancelFunc
+	mu         sync.Mutex
+	packs      map[string]collection
+	revision   uint64
+	next       map[string]time.Time
+	busy       bool
+	client     *http.Client
+	siteClient *http.Client
 }
 
 var idPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,96}$`)
@@ -81,11 +83,12 @@ const maxImage = 160 << 10
 func New() *Cache {
 	ctx, stop := context.WithCancel(context.Background())
 	return &Cache{
-		Session: rand.Text(),
-		ctx:     ctx,
-		stop:    stop,
-		packs:   map[string]collection{},
-		next:    map[string]time.Time{},
+		Session:    rand.Text(),
+		ctx:        ctx,
+		stop:       stop,
+		packs:      map[string]collection{},
+		next:       map[string]time.Time{},
+		siteClient: owncast.Client(owncast.Transport()),
 		client: &http.Client{
 			Timeout:       8 * time.Second,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -95,6 +98,7 @@ func New() *Cache {
 
 func (c *Cache) Close() {
 	c.stop()
+	c.siteClient.CloseIdleConnections()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	clear(c.packs)
@@ -110,6 +114,7 @@ func (c *Cache) list() []Item {
 	// Local imports come first. Within a provider, a specifically
 	// selected set takes precedence over the global dictionary.
 	out = append(out, c.packs[channelKey("altstream", "altstream")].items...)
+	out = append(out, c.packs[channelKey("owncast", "owncast")].items...)
 	for _, src := range []string{"twitch", "7tv", "bttv", "ffz"} {
 		for _, dest := range []string{"twitch", "kick", "youtube"} {
 			out = append(out, c.packs[channelKey(src, dest)].items...)
@@ -227,11 +232,14 @@ func (c *Cache) Import(platform, name string, data []byte) ([]Item, error) {
 	return c.list(), nil
 }
 func (c *Cache) get(ctx context.Context, dest string, limit int) ([]byte, error) {
+	return fetch(ctx, c.client, dest, limit)
+}
+func fetch(ctx context.Context, client *http.Client, dest string, limit int) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, dest, nil)
 	if err != nil {
 		return nil, unavailable
 	}
-	res, err := c.client.Do(req)
+	res, err := client.Do(req)
 	if err != nil {
 		return nil, unavailable
 	}
@@ -469,6 +477,8 @@ func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool
 	// Leave room in the public API budget for simultaneous chat polling.
 	if src == "altstream" {
 		capacity = 12
+	} else if src == "owncast" {
+		capacity = 32
 	}
 	for _, item := range items[:min(capacity, len(items))] {
 		if ctx.Err() != nil {
@@ -479,6 +489,13 @@ func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool
 		}
 		if _, ok := pack.images[item.ID]; !ok {
 			address := imageURL(src, item.ID)
+			client := c.client
+			if src == "owncast" {
+				// The directory constructs each URL from the confirmed host
+				// and a safe relative path. Never use a URL from chat HTML.
+				client = c.siteClient
+				address = item.stickerPath
+			}
 			if src == "altstream" && altStickerPath.MatchString(item.stickerPath) {
 				address = altOrigin + item.stickerPath
 			}
@@ -486,10 +503,10 @@ func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool
 				continue
 			}
 			limit := maxImage
-			if src == "altstream" && strings.HasSuffix(item.stickerPath, ".png") {
+			if (src == "altstream" || src == "owncast") && strings.HasSuffix(item.stickerPath, ".png") {
 				limit = maxStickerInput
 			}
-			b, err := c.get(ctx, address, limit)
+			b, err := fetch(ctx, client, address, limit)
 			if errors.Is(err, limited) || errors.Is(err, denied) {
 				return Result{}, err
 			}

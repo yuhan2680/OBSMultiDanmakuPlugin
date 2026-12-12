@@ -17,6 +17,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/emotes"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/extra"
 )
 
@@ -82,6 +83,9 @@ func TestOwncastServer(t *testing.T) {
 	a := newLocalFixture(t)
 	pair := openLocalPair(t, a, "owncast", room, "official")
 	post("admin/config/serverurl", map[string]string{"value": "https://" + room}, nil)
+	if err := emotes.OwncastFixture(ctx, owncastLoop{tr}); err != nil {
+		t.Fatal("emoji fixture", err)
+	}
 	var hook struct{ ID int }
 	post("admin/webhooks/create", map[string]any{"url": pair.URL, "secret": pair.Body, "events": []string{"CHAT", "VISIBILITY-UPDATE"}}, &hook)
 	if hook.ID < 1 {
@@ -128,7 +132,7 @@ func TestOwncastServer(t *testing.T) {
 			break
 		}
 	}
-	if socket.Write(ctx, websocket.MessageText, []byte(`{"type":"CHAT","body":"MultiDanmaku **sample** & hello"}`)) != nil {
+	if socket.Write(ctx, websocket.MessageText, []byte(`{"type":"CHAT","body":"MultiDanmaku **sample** & hello :mdfixture:"}`)) != nil {
 		t.Fatal("fixture send failed")
 	}
 	next := func() chat.Event {
@@ -145,7 +149,7 @@ func TestOwncastServer(t *testing.T) {
 	}
 	v := next()
 	official := localHistory(t, a, "owncast", 1)
-	if len(official) != 1 || official[0].Protocol != "official" || official[0].Text != v.Text || v.Text != "MultiDanmaku sample & hello" || v.EventID == "" || v.EventID != official[0].EventID || v.AuthorName != "OwncastFixture" || v.AuthorName != official[0].AuthorName {
+	if len(official) != 1 || official[0].Protocol != "official" || official[0].Text != v.Text || v.Text != "MultiDanmaku sample & hello :mdfixture:" || v.Emotes != ":mdfixture:" || official[0].Emotes != v.Emotes || v.EventID == "" || v.EventID != official[0].EventID || v.AuthorName != "OwncastFixture" || v.AuthorName != official[0].AuthorName {
 		t.Fatal("public text or attribution mismatch")
 	}
 	post("admin/chat/messagevisibility", map[string]any{"idArray": []string{v.EventID}, "visible": false}, nil)
@@ -171,5 +175,5 @@ func TestOwncastServer(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("guest failed to stop")
 	}
-	t.Log("Owncast 0.3.0 verified signed webhook and anonymous viewer, matching message and withdrawal, clean disconnect")
+	t.Log("Owncast 0.3.0 verified signed webhook and anonymous viewer, matching emoji, message and withdrawal, clean disconnect")
 }

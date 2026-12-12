@@ -67,10 +67,19 @@ func TestBrowserChannelEmotes(t *testing.T) {
   check(scope.value==="channel"&&scope.disabled&&platform.value==="altstream"&&platform.disabled&&input.placeholder.includes("altstream.online"),"unsupported global or cross-platform catalogue");
   input.value="Artist";await sync();
   check(requests.length===4&&requests[3][0].reference==="Artist"&&requests[3][0].shareReference&&requests[3][0].channel&&scope.disabled,"missing channel consent");
+  change(source,"owncast");
+  check(scope.disabled&&platform.disabled&&input.readOnly&&platform.value==="owncast","owncast must follow selected site");
+  question="";await sync();
+  check(!question&&requests.length===4,"missing room sent a request");
+  statusData.extraRooms={...statusData.extraRooms,owncast:"stream.example.org"};
+  change(source,"owncast");
+  await sync();
+  check(requests.length===5&&question.includes("stream.example.org")&&requests[4][0].reference==="stream.example.org"&&input.value==="stream.example.org","owncast domain not confirmed");
   change(source,"7tv");
-  check(!scope.disabled&&!input.value,"locked following provider");
+  check(!scope.disabled&&!input.value&&!input.readOnly,"locked following provider");
   EmotePacks.setItems([
     {provider:"altstream",channel:true,id:"alt123",name:":Wave:",platform:"altstream"},
+    {provider:"owncast",channel:true,id:"own123",name:":Wave:",platform:"owncast"},
     {provider:"7tv",channel:true,id:"custom",name:"Cat",platform:"kick"},
     {provider:"7tv",id:"default",name:"Cat",platform:"kick"},
     {provider:"twitch",channel:true,id:"emotesv2_12",name:"Same",platform:"twitch"},
@@ -81,6 +90,7 @@ func TestBrowserChannelEmotes(t *testing.T) {
   check(render("twitch","Same","Same(emotesv2_12)").endsWith("/twitch-channel-twitch/emotesv2_12")&&!render("twitch","Same"),"native emote id mismatch");
   check(render("youtube","Third").endsWith("/ffz-channel-youtube/125"),"missing FFZ");
   check(render("altstream","你好:Wave:!").endsWith("/altstream-channel-altstream/alt123")&&!render("kick",":Wave:")&&!render("altstream","https://example.invalid/:Wave:"),"wrong inline sticker scope");
+  check(render("owncast","a:Wave::Wave:!").endsWith("/owncast-channel-owncast/own123")&&!render("owncast","https://example.org/:Wave:"),"wrong owncast inline scope");
   if(lang==="zh-CN"){change(language,"en");return}
   if(lang==="en"){change(language,"zh-TW");return}
   await report("ok")
