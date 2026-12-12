@@ -46,6 +46,16 @@ class Files(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.write({"../other": b""})
 
+    def test_archive_ignores_desktop_timezone_and_local_crlf(self):
+        commit = portable.git("rev-parse", "HEAD").decode("ascii").strip()
+        archives = []
+        for tz, crlf in (("JST-9", "true"), ("PST8", "false")):
+            env = {"TZ": tz, "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.autocrlf",
+                   "GIT_CONFIG_VALUE_0": crlf}
+            with mock.patch.dict(os.environ, env):
+                archives.append(portable.source_archive(commit))
+        self.assertEqual(portable.digest(archives[0]), portable.digest(archives[1]))
+
     def test_allowlist_and_staging(self):
         data = self.write(self.files)
         (self.folder / "personal.txt").write_bytes(b"user")

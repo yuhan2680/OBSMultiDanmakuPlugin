@@ -18,6 +18,8 @@
 
 只有 [Release 发布事件](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#release)触发上传。以事件提交构建，读写权限分配给独立的上传任务。上传前重新检查全部文件，核对标签仍指向该提交，按 Release 编号读取[附件列表](https://docs.github.com/en/rest/releases/assets#list-release-assets)。保留其他附件，已上传且大小、摘要一致的文件直接跳过。若有同名冲突、缺少摘要或存在上传残件，先由发布者核实。补齐缺少的文件后，重新核对远端的大小和摘要。流程不删除已有附件。
 
+本机 Windows 对同一提交连续打包两次，18 个文件逐一校验一致。再与 [Ubuntu 上提交 1a28b76 的构建](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/48968878239/job/150614904993)比对，六个程序原已一致。改用 UTC 和 LF 重新打包相同提交后，两个 ZIP 与全部附件清单也一致，`RELEASE.json` 的 SHA-256 为 `723e5416702fc8c104e23817948707824209247c8f036a90a1fb88cbb9682f56`。另用临时副本验证了替换架构、删除许可证并重新计算摘要、残缺摘要与混入额外文件均会拒绝。未向真实 Release 写入附件。
+
 `RELEASE.json` 供复核使用，不能证明签名或平台审批已经完成。普通提交仅生成测试用下载文件。
 ### 许可证与例外
 

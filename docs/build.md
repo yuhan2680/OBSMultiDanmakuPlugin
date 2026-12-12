@@ -34,7 +34,7 @@ python -B scripts/release_assets.py --stage dist/verified
 python -B scripts/release_assets.py --check-stage dist/verified
 ```
 
-生成的 `dist/verified/RELEASE.json` 记录提交、编译器、17 个附件的大小与 SHA-256，以及同一提交的源码、许可、依赖和隐私声明摘要。`.release.json` 中的 `source_date` 取自 Git 提交时间。便携包使用固定的 ZIP 时间戳和文件模式。重试时请使用同一构建环境，不同平台的 Git 和压缩工具仍可能产生差异。更多细节见[发布前检查](release-audit.md#下载文件核对)。
+生成的 `dist/verified/RELEASE.json` 记录提交、编译器、17 个附件的大小与 SHA-256，以及同一提交的源码、许可、依赖和隐私声明摘要。`.release.json` 中的 `source_date` 取自 Git 提交时间。源码归档使用 UTC 和 LF。便携包使用固定的 ZIP 时间戳和文件模式，随附 PowerShell 脚本单独转换成适用于 Windows 的换行及编码。重试时请使用同一构建环境，不同平台的 Git 和压缩工具仍可能产生差异。更多细节见[发布前检查](release-audit.md#下载文件核对)。
 
 按改动范围选择以下检查。
 

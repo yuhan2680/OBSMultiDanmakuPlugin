@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 from pathlib import Path, PurePosixPath
 import struct
 import subprocess
@@ -42,6 +43,15 @@ def windows_text(text: str) -> bytes:
 
 def git(*args: str) -> bytes:
     return subprocess.check_output(["git", *args], cwd=ROOT)
+
+
+def source_archive(commit: str) -> bytes:
+    # Keep the commit's UTC timestamp. A developer's Git settings must not
+    # turn the source into CRLF on a Windows packaging machine.
+    return subprocess.check_output(
+        ["git", "-c", "core.autocrlf=false", "-c", "core.eol=lf",
+         "archive", "--format=zip", commit],
+        cwd=ROOT, env={**os.environ, "TZ": "UTC0"})
 
 
 def common_files(source: bytes, commit: str) -> dict[str, bytes]:
@@ -172,7 +182,7 @@ https://github.com/yuhan2680/OBSMultiDanmakuPlugin/tree/{commit}
 
 def main() -> None:
     commit = git("rev-parse", "HEAD").decode("ascii").strip()
-    source = git("archive", "--format=zip", commit)
+    source = source_archive(commit)
     files = common_files(source, commit)
     with zipfile.ZipFile(io.BytesIO(source)) as repo:
         compiler = json.loads(repo.read("scripts/release-versions.json"))["go"]

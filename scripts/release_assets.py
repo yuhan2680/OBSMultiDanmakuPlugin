@@ -10,7 +10,7 @@ import subprocess
 import zipfile
 
 from package_portable import (DIST, TARGETS, bundle_contents, common_files, digest, git, require,
-                              verify_bundle, verify_program)
+                              source_archive, verify_bundle, verify_program)
 
 AUDIT = ("LICENSE", "go.mod", "go.sum", "scripts/release-versions.json", "scripts/license-review.json",
          "internal/localui/notices.txt", "internal/localui/sbom.json", "internal/localui/privacy.md")
@@ -39,7 +39,7 @@ def check_binary(path: Path, system: str, arch: str, commit: str, compiler: str,
 
 def inventory(folder: Path, commit: str) -> dict:
     require(re.fullmatch(r"[0-9a-f]{40}", commit), "expected the full Git SHA")
-    source = git("archive", "--format=zip", commit)
+    source = source_archive(commit)
     files = common_files(source, commit)
     with zipfile.ZipFile(io.BytesIO(source)) as repo:
         compiler = json.loads(repo.read("scripts/release-versions.json"))["go"]
