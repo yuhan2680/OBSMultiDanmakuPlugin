@@ -47,17 +47,19 @@ go test -count=1 -v -tags obscheck -run '^TestInstalledStudio$' -timeout 4m ./sc
 
 测试会在约三分之一时断开一路，检查其他两路是否持续播放、重连是否从关键帧开始、音视频时间戳是否递增。接收端在开始、重连后、每半小时及末段保留六秒样本，按原始时间戳解码，比较中央白块和提示音的出现时间。单个样本至少四对有效信号，每对时间差上限 125 毫秒。这是本项目的本地回归标准，真实平台的转码延迟及播放效果仍需在原生播放器检查。
 
+可选设置 `$env:MULTISTREAM_OBS_SYNC_CARD = '1'`，改用[便携包测试片](media/sync.mp4)。接收端将同一批样本无重编码转为 MP4，再调用[录屏检查](live-acceptance.md#检查播放器录屏的音画同步)。需要 Windows 媒体组件和 PATH 中的 FFmpeg。没有系统媒体组件时可将值改为 `'ffmpeg'`，只运行 FFmpeg 检查。完成后执行 `Remove-Item Env:MULTISTREAM_OBS_SYNC_CARD`。
+
 ### 同时检查授权和聊天
 
 在 Windows 上可单独运行 `go test -tags obscheck -count=1 -v -run '^TestLocalPlatformSessions$' ./scripts/obscheck`。这一项不需要安装 OBS。它使用真实回调处理器、签名、令牌交换、聊天适配器和撤销流程，平台接口都在本机模拟。不会打开登录网页或连接真实账号。
 
-要让 OBS 同时推流，在上面一分钟测试的 `go test` 前设置 `$env:MULTISTREAM_OBS_CHAT_FIXTURE = '1'`。测试会核对 Google 临时端口和 Twitch 登记端口能否隔离两个回调，拒绝错误和重放的授权，使用取得的模拟密钥向本机推流。同时接收 YouTube gRPC、B 站开放平台与 Twitch EventSub 消息，持续检查项目心跳和聊天翻页，退出时检查场次清理与连接释放。完成后执行 `Remove-Item Env:MULTISTREAM_OBS_CHAT_FIXTURE`。四小时长测只测媒体，要求授权聊天计时为零。
+要让 OBS 同时推流，在上面短测或长测的 `go test` 前设置 `$env:MULTISTREAM_OBS_CHAT_FIXTURE = '1'`。测试会核对 Google 临时端口和 Twitch 登记端口能否隔离两个回调，拒绝错误和重放的授权，使用取得的模拟密钥向本机推流。同时接收 YouTube gRPC、B 站开放平台与 Twitch EventSub 消息，让模拟令牌过期，分别核对复用刷新令牌与每次轮换两种情况。持续检查项目心跳和聊天翻页，退出时检查场次清理与连接释放。完成后执行 `Remove-Item Env:MULTISTREAM_OBS_CHAT_FIXTURE`。只测媒体时请不设置这一项，并检查授权聊天计时为零。
 
 ### 独立 Windows 长测
 
 [Windows OBS relay soak](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/workflows/windows-obs-soak.yml) 在单独的 Windows x64 虚拟机上执行同一套三路测试。可以选择 `1m` 冒烟测试或 `4h` 长测。主分支只在改动该工作流文件时自动运行长测。无需账号，不会向真实直播间推流。
 
-每五分钟输出音视频时间戳、最长收包停顿、队列重置和延迟。失败时按平台列出每段连接的起止、读端错误类型和音视频最大间隔。缺少任一路结果、测试跳过、额外重连及同步超出阈值都会判失败。
+计时从三路全部收到画面和声音时开始。会使用随包测试片，分别核对收到的 FLV 和无重编码转换的 MP4。每五分钟输出音视频时间戳、最长收包停顿、队列重置和延迟。失败时按平台列出每段连接的起止、读端错误类型和音视频最大间隔。缺少任一路结果、测试跳过、额外重连及同步超出阈值都会判失败。
 
 [四小时实测](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/48903613293/job/150400707502)使用 OBS Studio 33.0.3，单路在 1.243 秒内恢复，另两路全程未重连。共解码 140 对闪光和提示音，最大偏差 110.5 毫秒。[逐路数据和测试范围](acceptance.md#2026-12-12-真实-obs-连续转推四小时)
 

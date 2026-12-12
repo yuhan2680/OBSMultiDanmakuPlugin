@@ -11,3 +11,4 @@ internal/localui/assets/*.css text eol=lf
 *.exe binary
 *.png binary
 *.flv binary
+*.mp4 binary

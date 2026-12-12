@@ -142,6 +142,10 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python scripts/sync_clip.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$env:RUNNER_TEMP/multistream.exe" -sync-check -ffmpeg -json docs/media/sync.mp4
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go test -v -count=1 ./internal/synccheck
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python scripts/smoke.py --live-check "$env:RUNNER_TEMP/multistream.exe"
       - name: Check client report validation in PowerShell 5.1 and 7
         if: runner.os == 'Windows'

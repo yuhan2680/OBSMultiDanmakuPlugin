@@ -1,6 +1,6 @@
 """Create or verify the small, fully synthetic OBS A/V alignment clip.
 
-Only the maintainer needs FFmpeg. The bundled MP4 contains no external media,
+Regeneration needs FFmpeg. The bundled MP4 contains no external media,
 typefaces, microphone or desktop capture. Run with --make to regenerate.
 """
 import argparse
@@ -13,6 +13,11 @@ import tempfile
 
 DEST = Path(__file__).resolve().parents[1] / "docs/media/sync.mp4"
 FPS, SECONDS, RATE = 30, 10, 48000
+# Vary onsets so an exact one-second offset cannot look like perfect sync.
+# Every pair of consecutive gaps is unique across the ten-second loop.
+# Keep in step with internal/synccheck. The decoder test uses the shipped clip.
+START = (12, 18, 6, 18, 6, 6, 18, 12, 6, 12)
+LENGTH = 5
 
 
 def pattern():
@@ -35,11 +40,11 @@ def pattern():
             if name in segments[value]:
                 rect(x + dx * size, y + dy * size, w * size, h * size, "F0F4FA", gate)
 
-    pulse = "between(mod(n,30),12,16)"
+    pulse = "+".join(f"between(n,{n*FPS+at},{n*FPS+at+LENGTH-1})" for n, at in enumerate(START))
     rect(72, 72, 1136, 576, "1A2338")
     for n, colour in enumerate(["E0E5EA", "F3C657", "55D3DB", "6ACC87", "9878E2", "F67273", "5074E7"]):
         rect(108 + n*152, 108, 148, 32, colour)
-    # The double-ring flash is at the frame centre. 400 ms of lead in/out
+    # The double-ring flash is at the frame centre. 400 ms of lead-in
     # keeps the pulse away from the seek boundary of a looping OBS source.
     rect(484, 204, 312, 312, "30405D")
     rect(484, 204, 312, 312, "4EDCC4", pulse)
@@ -56,7 +61,11 @@ def pattern():
     for n in range(FPS):
         x = 892 + (n % 10) * 28
         y = 264 + (n // 10) * 72
-        rect(x, y, 20, 48, "247966" if 12 <= n <= 16 else "354360")
+        rect(x, y, 20, 48, "354360")
+        active = "+".join(f"between(n,{sec*FPS},{(sec+1)*FPS-1})"
+                          for sec, at in enumerate(START) if at <= n < at+LENGTH)
+        if active:
+            rect(x, y, 20, 48, "247966", active)
         rect(x, y, 20, 48, "FFFFFF", f"eq(mod(n,30),{n})")
     return ",".join(filters)
 
@@ -65,10 +74,14 @@ def create(output):
     # Use a filter script rather than exceeding the Windows command line limit.
     with tempfile.TemporaryDirectory() as temp:
         f = Path(temp) / "test.ffgraph"
+        ramps = []
+        for sec, at in enumerate(START):
+            start = sec + at / FPS
+            end = sec + (at + LENGTH) / FPS
+            ramps.append(f"if(between(t,{start},{end}),min(1,(t-{start})*200)*min(1,({end}-t)*200),0)")
         f.write_text(pattern() + "[v];\n" +
-                     "aevalsrc='if(between(mod(t,1),0.4,0.566666667),"
-                     "0.18*sin(2*PI*880*t)*min(1,(mod(t,1)-0.4)*200)*"
-                     "min(1,(0.566666667-mod(t,1))*200),0)':s=48000[a]\n", encoding="ascii")
+                     "aevalsrc='0.18*sin(2*PI*880*t)*(" + "+".join(ramps) + ")':s=48000[a]\n",
+                     encoding="ascii")
         output.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-/filter_complex", str(f),
                         "-map", "[v]", "-map", "[a]", "-t", "10", "-pix_fmt", "yuv420p",
@@ -101,10 +114,10 @@ def verify(file):
     offsets = []
     for sec in range(SECONDS):
         flashes = [i for i in range(FPS) if pixels[(sec * FPS + i)*64] > 200]
-        assert flashes == [12, 13, 14, 15, 16], (sec, flashes)
+        assert flashes == list(range(START[sec], START[sec]+LENGTH)), (sec, flashes)
         start = sec * RATE
         sound = [i for i, x in enumerate(samples[start:start+RATE]) if abs(x) > 1024]
-        assert sound and abs(sound[-1] / RATE - 17 / FPS) < 0.005
+        assert sound and abs(sound[-1] / RATE - (START[sec]+LENGTH) / FPS) < 0.005
         offsets.append(abs(sound[0] / RATE - flashes[0] / FPS))
     assert max(offsets) < 0.005
     print(f"Verified {len(offsets)} A/V pulses, peak onset difference {1000*max(offsets):.2f} ms")

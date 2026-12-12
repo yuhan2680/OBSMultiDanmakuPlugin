@@ -129,10 +129,10 @@ func TestInstalledStudio(t *testing.T) {
 	defer l.Close()
 	var peers *platformPeers
 	if os.Getenv("MULTISTREAM_OBS_CHAT_FIXTURE") == "1" {
-		if os.Getenv("MULTISTREAM_OBS_FANOUT") != "1m" {
-			t.Fatal("the combined offline test requires the one-minute A/V fixture")
+		if os.Getenv("MULTISTREAM_OBS_FANOUT") == "" {
+			t.Fatal("the combined offline test requires the A/V fixture")
 		}
-		peers = newPlatformPeers(t)
+		peers = newPlatformPeers(t, true)
 	}
 	controller := app.NewAtPort(settings, peers.launch, l.Addr().(*net.TCPAddr).Port)
 	closeController := sync.OnceFunc(controller.Close)
@@ -344,6 +344,9 @@ func TestInstalledStudio(t *testing.T) {
 	shutdown := time.Since(stopTime)
 	if peers != nil {
 		peers.verifyClosed(t, controller.Check.Snapshot(), true)
+		if outputs.duration >= 4*time.Hour && (peers.ytRenewals.Load() < 4 || peers.twRenewals.Load() < 4 || peers.streams.Load() < 720) {
+			t.Fatal("long session did not sustain token refresh and gRPC continuation")
+		}
 	}
 	t.Logf("OBS %s: two H.264/AAC-LC streams at %d and %d bps, 160x90 preview, authenticated Dock SSE, standby ownership, shutdown %s", info.Version, first.Input.Bitrate, second.Input.Bitrate, shutdown.Round(time.Millisecond))
 }

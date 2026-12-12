@@ -192,6 +192,13 @@ func (p *platformPeers) verifyClosed(t *testing.T, r livecheck.Report, media boo
 	if media && (r.Project.Heartbeats < 1 || p.streams.Load() < 2) {
 		t.Fatal("no project heartbeat or gRPC continuation")
 	}
+	if media {
+		yt, tw := p.ytRenewals.Load(), p.twRenewals.Load()
+		t.Logf("local token refresh: YouTube=%d Twitch=%d", yt, tw)
+		if yt < 1 || tw < 1 {
+			t.Fatal("short-lived grant was not renewed")
+		}
+	}
 	for _, id := range []string{"twitch", "youtube"} {
 		ch := r.Channels[id]
 		if ch.Grants != 1 || ch.IngestReads != 1 {
@@ -216,7 +223,7 @@ func (p *platformPeers) verifyClosed(t *testing.T, r livecheck.Report, media boo
 // Fast regression for the callback and session lifecycle without requiring
 // OBS, an account, a real stream, or access to the public network.
 func TestLocalPlatformSessions(t *testing.T) {
-	peers := newPlatformPeers(t)
+	peers := newPlatformPeers(t, false)
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

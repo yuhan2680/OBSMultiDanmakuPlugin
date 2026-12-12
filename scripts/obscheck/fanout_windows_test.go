@@ -278,6 +278,8 @@ func (f *fanout) monitor(t *testing.T, ctx context.Context, controller *app.App)
 		return
 	}
 	start := time.Now()
+	launched := start
+	started := false
 	var interrupted time.Time
 	resumed := false
 	nextLog := time.Duration(0)
@@ -318,7 +320,7 @@ func (f *fanout) monitor(t *testing.T, ctx context.Context, controller *app.App)
 				}
 				if count == 0 || part.video == 0 || part.audio == 0 || now.Sub(part.last) > 2*time.Second {
 					ready = false
-					if elapsed > 18*time.Second && (i != 1 || interrupted.IsZero() || now.Sub(interrupted) > 18*time.Second) {
+					if now.Sub(launched) > 18*time.Second && (i != 1 || interrupted.IsZero() || now.Sub(interrupted) > 18*time.Second) {
 						t.Fatalf("%s stopped: %#v", s.id, part.fault)
 					}
 				}
@@ -326,11 +328,20 @@ func (f *fanout) monitor(t *testing.T, ctx context.Context, controller *app.App)
 					resumed = true
 					t.Logf("RTMP two-track reconnect in %s", part.last.Sub(interrupted).Round(time.Millisecond))
 				}
-				if elapsed > f.duration-18*time.Second {
+				if started && elapsed > f.duration-18*time.Second {
 					s.mu.Lock()
 					s.lastWindow = true
 					s.mu.Unlock()
 				}
+			}
+			if !started {
+				if !ready {
+					continue
+				}
+				// Don't spend any of the requested delivery window on OBS
+				// encoder startup, RTMP handshakes or the first keyframe.
+				t.Logf("all sinks have audio and video after %v, starting %v measurement", elapsed.Round(time.Millisecond), f.duration)
+				started, start, elapsed = true, now, 0
 			}
 			if elapsed >= nextLog && ready {
 				t.Logf("all three output tracks active at %s", elapsed.Round(time.Second))
@@ -358,7 +369,9 @@ func (f *fanout) monitor(t *testing.T, ctx context.Context, controller *app.App)
 				outputs := controller.Status()["outputs"].(map[string]media.TargetStatus)
 				record := controller.Check.Snapshot()
 				t.Logf("local three-output samples=%d total=%dms longest=%dms gaps=%d", record.Samples, record.Media.TotalMS, record.Media.LongestMS, record.Gaps)
-				minimum := (f.duration / 2).Milliseconds()
+				// Leave time for the single intentional reconnect and status
+				// sampling. A long run must remain healthy beyond its midpoint.
+				minimum := (f.duration - 30*time.Second).Milliseconds()
 				if record.Media.TotalMS < minimum {
 					t.Fatal("local media was not timed")
 				}

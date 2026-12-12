@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       duration:
-        description: Time to send the synthetic A/V feed to three loopback endpoints
+        description: Measurement time after all three OBS sinks have audio and video
         required: true
         type: choice
         default: 4h
@@ -32,8 +32,9 @@ jobs:
             choco install ffmpeg --yes --no-progress
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
-      - name: Verify actual OBS publishing, independent reconnection and A/V sync
+      - name: Verify OBS, three simulated chats, token refresh, reconnect and the packaged A/V card
         shell: pwsh
         env:
+          MULTISTREAM_OBS_SYNC_CARD: ffmpeg
           SOAK_DURATION: ${{ inputs.duration || '4h' }}
         run: ./scripts/obscheck/hosted.ps1 -FanoutOnly -Duration $env:SOAK_DURATION

@@ -17,6 +17,7 @@ import (
 
 	"github.com/abema/go-mp4"
 	"github.com/bluenviron/gortmplib/pkg/message"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/synccheck"
 )
 
 // Generate deterministic A/V cues. The center flashes for five frames
@@ -31,6 +32,14 @@ func syncFixture(t *testing.T, dir, ffmpeg string) string {
 		"-f", "lavfi", "-i", `color=c=navy:s=320x180:r=30,drawbox=x=120:y=50:w=80:h=80:color=white:t=fill:enable='lt(mod(t,1),0.16)'`,
 		"-f", "lavfi", "-i", `aevalsrc='if(lt(mod(t,1),0.16),0.45*sin(2*PI*880*t),0)':s=44100`,
 		"-t", "15", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "60", "-bf", "2", "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-map_metadata", "-1", dst)
+	if useCard() {
+		// Keep the existing preview sentinel, with the timing pattern from
+		// the same local recording card as the portable package.
+		cmd = exec.CommandContext(ctx, ffmpeg, "-nostdin", "-v", "error", "-threads", "2", "-i", "../../docs/media/sync.mp4",
+			"-vf", "scale=320:180,drawbox=x=8:y=8:w=32:h=32:color=navy:t=fill",
+			"-c:v", "libx264", "-threads", "2", "-pix_fmt", "yuv420p", "-g", "60", "-bf", "2",
+			"-ar", "44100", "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-map_metadata", "-1", dst)
+	}
 	if b, err := cmd.CombinedOutput(); err != nil {
 		t.Fatal("creating generated fixture", err, string(b))
 	}
@@ -144,6 +153,9 @@ func checkPulses(t *testing.T, ffmpeg string, c *clip) (int, time.Duration) {
 	if err := os.WriteFile(path, c.data.Bytes(), 0600); err != nil {
 		t.Fatal(err)
 	}
+	if useCard() {
+		checkRecordedCard(t, ffmpeg, path)
+	}
 	flash := pulseTimes(t, ffmpeg, path, false)
 	sound := pulseTimes(t, ffmpeg, path, true)
 	var pairs int
@@ -166,4 +178,34 @@ func checkPulses(t *testing.T, ffmpeg string, c *clip) (int, time.Duration) {
 		t.Fatalf("unexpected decoded flash/tone counts: %v, %v", flash, sound)
 	}
 	return pairs, worst
+}
+
+func useCard() bool {
+	mode := os.Getenv("MULTISTREAM_OBS_SYNC_CARD")
+	return mode == "1" || mode == "ffmpeg"
+}
+
+// Exercise the end-user check independently from the historical FLV probe.
+// Remux without re-encoding to retain each received timestamp.
+func checkRecordedCard(t *testing.T, ffmpeg, path string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	mp4file := filepath.Join(filepath.Dir(path), "sink.mp4")
+	cmd := exec.CommandContext(ctx, ffmpeg, "-nostdin", "-v", "error", "-copyts", "-start_at_zero", "-i", path, "-c", "copy", mp4file)
+	if data, err := cmd.CombinedOutput(); err != nil {
+		t.Fatal("remux sample", err, string(data))
+	}
+	for _, cli := range []bool{false, true} {
+		// Windows Server runners need not have the optional Media Foundation
+		// components installed. Local opt-in runs still check both decoders.
+		if !cli && os.Getenv("MULTISTREAM_OBS_SYNC_CARD") == "ffmpeg" {
+			continue
+		}
+		r, err := synccheck.Analyze(ctx, mp4file, cli)
+		t.Logf("recording check ffmpeg=%v pairs=%d median=%.1fms peak=%.1fms", cli, r.Pairs, r.MedianMS, r.PeakMS)
+		if err != nil || !r.WithinBudget {
+			t.Fatalf("recording check: %+v %v", r, err)
+		}
+	}
 }

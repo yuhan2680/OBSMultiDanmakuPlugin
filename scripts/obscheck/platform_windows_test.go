@@ -34,15 +34,17 @@ import (
 // No environment proxy, system CA change, external DNS or real credentials.
 type platformPeers struct {
 	pb.UnimplementedV3DataLiveChatMessageServiceServer
-	t           *testing.T
-	browser     chan string
-	mu          sync.Mutex
-	grants      map[string]url.Values
-	subs        map[string]bool
-	subscribed  chan struct{}
-	streams     atomic.Int32
-	sockets     atomic.Int32
-	projectEnds atomic.Int32
+	t                      *testing.T
+	browser                chan string
+	mu                     sync.Mutex
+	grants                 map[string]url.Values
+	subs                   map[string]bool
+	subscribed             chan struct{}
+	streams                atomic.Int32
+	sockets                atomic.Int32
+	projectEnds            atomic.Int32
+	rotate                 bool
+	ytRenewals, twRenewals atomic.Int32
 }
 
 type localTransport struct {
@@ -63,9 +65,9 @@ func (p *localTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	return p.peer.RoundTrip(req)
 }
 
-func newPlatformPeers(t *testing.T) *platformPeers {
+func newPlatformPeers(t *testing.T, rotate bool) *platformPeers {
 	t.Helper()
-	p := &platformPeers{t: t, browser: make(chan string, 2), grants: map[string]url.Values{}, subs: map[string]bool{}, subscribed: make(chan struct{})}
+	p := &platformPeers{t: t, rotate: rotate, browser: make(chan string, 2), grants: map[string]url.Values{}, subs: map[string]bool{}, subscribed: make(chan struct{})}
 	service := httptest.NewTLSServer(p)
 	t.Cleanup(service.Close)
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
@@ -128,7 +130,7 @@ func (p *platformPeers) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	case "youtube.googleapis.com", "www.googleapis.com":
-		if r.Header.Get("Authorization") == "Bearer mock-youtube" && r.Method == "GET" && p.youTube(w, r) {
+		if r.Header.Get("Authorization") == p.authorization("youtube") && r.Method == "GET" && p.youTube(w, r) {
 			return
 		}
 	case "live-open.biliapi.com":
@@ -145,14 +147,53 @@ func (p *platformPeers) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	http.Error(w, "invalid test request", http.StatusBadRequest)
 }
 
+func (p *platformPeers) authorization(id string) string {
+	n := p.ytRenewals.Load()
+	if id == "twitch" {
+		n = p.twRenewals.Load()
+	}
+	if n == 0 {
+		return "Bearer mock-" + id
+	}
+	return fmt.Sprintf("Bearer mock-%s-%d", id, n)
+}
+
 func (p *platformPeers) exchange(w http.ResponseWriter, r *http.Request, id string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	q := p.grants[id]
-	if r.Method != "POST" || q == nil || r.ParseForm() != nil {
+	if r.Method != "POST" || r.ParseForm() != nil {
 		return false
 	}
 	v := r.PostForm
+	if v.Get("grant_type") == "refresh_token" && p.rotate && q == nil {
+		if v.Get("client_id") != "fixture-"+id || v.Get("code") != "" || v.Get("redirect_uri") != "" {
+			return false
+		}
+		// YouTube retains the previous refresh token. The public Twitch
+		// client gets a new one at every exchange, without a client secret.
+		if id == "youtube" {
+			if v.Get("refresh_token") != "mock-refresh-youtube" || v.Get("client_secret") != "mock-client" {
+				return false
+			}
+			n := p.ytRenewals.Add(1)
+			fmt.Fprintf(w, `{"access_token":"mock-youtube-%d","expires_in":3600,"token_type":"Bearer"}`, n)
+		} else {
+			expected := "mock-refresh-twitch"
+			if n := p.twRenewals.Load(); n > 0 {
+				expected = fmt.Sprintf("mock-refresh-twitch-%d", n)
+			}
+			if v.Get("refresh_token") != expected || v.Get("client_secret") != "" {
+				return false
+			}
+			n := p.twRenewals.Add(1)
+			fmt.Fprintf(w, `{"access_token":"mock-twitch-%d","refresh_token":"mock-refresh-twitch-%d","expires_in":3500,"token_type":"Bearer"}`, n, n)
+		}
+		return true
+	}
+	if q == nil {
+		return false
+	}
 	sum := sha256.Sum256([]byte(v.Get("code_verifier")))
 	if v.Get("code") != "code-"+id || v.Get("client_id") != q.Get("client_id") || v.Get("redirect_uri") != q.Get("redirect_uri") ||
 		v.Get("grant_type") != "authorization_code" || base64.RawURLEncoding.EncodeToString(sum[:]) != q.Get("code_challenge") ||
@@ -160,7 +201,11 @@ func (p *platformPeers) exchange(w http.ResponseWriter, r *http.Request, id stri
 		return false
 	}
 	delete(p.grants, id)
-	fmt.Fprintf(w, `{"access_token":"mock-%s","refresh_token":"mock-refresh-%s","expires_in":7200,"token_type":"Bearer"}`, id, id)
+	lifetime := 7200
+	if p.rotate && id == "youtube" {
+		lifetime = 30
+	}
+	fmt.Fprintf(w, `{"access_token":"mock-%s","refresh_token":"mock-refresh-%s","expires_in":%d,"token_type":"Bearer"}`, id, id, lifetime)
 	return true
 }
 
@@ -192,7 +237,7 @@ func (p *platformPeers) youTube(w http.ResponseWriter, r *http.Request) bool {
 
 func (p *platformPeers) StreamList(r *pb.LiveChatMessageListRequest, out pb.V3DataLiveChatMessageService_StreamListServer) error {
 	token := metadata.ValueFromIncomingContext(out.Context(), "authorization")
-	if r.GetLiveChatId() != "fixture-room" || len(token) != 1 || token[0] != "Bearer mock-youtube" {
+	if r.GetLiveChatId() != "fixture-room" || len(token) != 1 || token[0] != p.authorization("youtube") {
 		p.t.Error("gRPC chat did not use the expected room and authorization")
 		return status.Error(codes.Unauthenticated, "invalid fixture route")
 	}

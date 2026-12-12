@@ -38,6 +38,9 @@ func run() (resultErr error) {
 		os.Args = append(os.Args[:1], os.Args[2:]...)
 	}
 	check := flag.Bool("live-check", false, "独立实播联调，凭据只保存在内存，退出后写入脱敏报告")
+	syncCheck := flag.Bool("sync-check", false, "离线测量同步测试片录屏的音画偏差，后接本机录像文件")
+	ffmpeg := flag.Bool("ffmpeg", false, "与 -sync-check 配合，使用已安装的 FFmpeg 解码")
+	jsonResult := flag.Bool("json", false, "与 -sync-check 配合，在终端输出不含文件名的 JSON")
 	uiPort := flag.Int("ui-port", config.UIPort, "本机控制台端口，其他端口使用独立的实例目录，0 由系统分配")
 	noBrowser := flag.Bool("no-browser", false, "在终端显示一次性控制台链接")
 	minimized := flag.Bool("minimized", false, "仅在 Windows 系统托盘启动")
@@ -45,6 +48,15 @@ func run() (resultErr error) {
 	autostart := flag.String("autostart", "", "Windows 登录时启动：on / off / status")
 	recoverSettings := flag.Bool("recover-settings", false, "备份现有设置文件，使用安全默认值")
 	flag.Parse()
+	if *syncCheck {
+		if child || *check || *autostart != "" || *recoverSettings {
+			return errors.New("音画检查需单独运行")
+		}
+		return syncCommand(flag.Args(), *ffmpeg, *jsonResult)
+	}
+	if *ffmpeg || *jsonResult {
+		return errors.New("请配合 -sync-check 使用")
+	}
 	if child && !*check {
 		return errors.New("缺少联调参数")
 	}

@@ -17,7 +17,7 @@ import (
 )
 
 func (p *platformPeers) twitchAPI(w http.ResponseWriter, r *http.Request) bool {
-	if r.Header.Get("Authorization") != "Bearer mock-twitch" || r.Header.Get("Client-Id") != "fixture-twitch" {
+	if r.Header.Get("Authorization") != p.authorization("twitch") || r.Header.Get("Client-Id") != "fixture-twitch" {
 		return false
 	}
 	switch r.URL.Path {
@@ -31,6 +31,10 @@ func (p *platformPeers) twitchAPI(w http.ResponseWriter, r *http.Request) bool {
 		}
 		io.WriteString(w, `{"data":[{"stream_key":"local-fixture-twitch"}]}`)
 	case "/helix/eventsub/subscriptions":
+		if p.rotate && p.twRenewals.Load() == 0 {
+			w.WriteHeader(http.StatusUnauthorized)
+			return true
+		}
 		var sub struct {
 			Type      string
 			Condition map[string]string
