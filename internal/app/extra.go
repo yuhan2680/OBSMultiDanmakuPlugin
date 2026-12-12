@@ -259,7 +259,7 @@ func (a *App) confirmExtra(profile, revision, id string, session chat.Config) er
 	if !ok || profile == "" || revision == "" || t.Room == "" || cfg.Extra[t.ID] != t.Room || cfg.ExtraMode(t.ID) != t.Mode {
 		return errors.New("直播间或协议已更改，请重新打开设置")
 	}
-	if ports := session.Dock; id == "live17" && (!extra.ValidOBS17Ports(ports) || int(ports.HTTP) == a.uiPort || int(ports.Socket) == a.uiPort) {
+	if ports := session.Dock; session.Mode == "obs17" && (id != "live17" || !extra.ValidOBS17Ports(ports) || int(ports.HTTP) == a.uiPort || int(ports.Socket) == a.uiPort) {
 		return errors.New("请检查 17LIVE 官方插件的本机 Chat URL")
 	}
 	a.stopJob(t.ID)

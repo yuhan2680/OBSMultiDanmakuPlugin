@@ -9,7 +9,7 @@ import (
 )
 
 func TestWebConsentIsPerConnection(t *testing.T) {
-	for _, test := range []struct{ id, base string }{{"huya", "https://www.huya.com/"}, {"kuaishou", "https://live.kuaishou.com/u/"}, {"twitcasting", "https://twitcasting.tv/"}, {"rumble", "https://rumble.com/chat/popup/"}} {
+	for _, test := range []struct{ id, base string }{{"huya", "https://www.huya.com/"}, {"kuaishou", "https://live.kuaishou.com/u/"}, {"live17", "https://17.live/en/live/"}, {"twitcasting", "https://twitcasting.tv/"}, {"rumble", "https://rumble.com/chat/popup/"}} {
 		t.Run(test.id, func(t *testing.T) { checkWebConsent(t, test.id, test.base) })
 	}
 }
@@ -30,9 +30,17 @@ func checkWebConsent(t *testing.T, id, base string) {
 	if id == "rumble" {
 		room, other, initial = "36", "37", "official"
 	}
+	if id == "live17" {
+		room, other = "123", "124"
+	}
 	link := base + room
 	const profile = "default"
-	if err := a.store.Update(nil, map[string]string{id + "/account": "https://app.example.org", id + "/credential": "unused-fixture"}, true); err != nil {
+	err := a.store.Update(nil, map[string]string{id + "/account": "https://app.example.org", id + "/credential": "unused-fixture"}, true)
+	if id == "live17" {
+		if err == nil {
+			t.Fatal("17LIVE cannot store credentials")
+		}
+	} else if err != nil {
 		t.Fatal(err)
 	}
 	old := a.store.Revision()

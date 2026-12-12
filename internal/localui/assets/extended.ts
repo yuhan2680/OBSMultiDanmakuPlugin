@@ -1418,7 +1418,11 @@ namespace ExtraRooms {
         link(
           text("接入说明", "Setup", "接入說明"),
           "https://github.com/yuhan2680/OBSMultiDanmakuPlugin/blob/main/docs/" +
-            (mode === "tikfinity" ? "tikfinity" : id) +
+            (mode === "tikfinity"
+              ? "tikfinity"
+              : id === "live17"
+                ? "17live"
+                : id) +
             ".md",
         ),
       );

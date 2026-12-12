@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"unsafe"
@@ -60,6 +61,11 @@ func paintPrivateFixture(h uintptr) bool {
 // The window and its background are entirely fixture-owned, including the
 // title, class and colors. Only the hosted experiment can request a display.
 func solidFixture(t *testing.T, name, desktopName string, brushColor uintptr, normalWindow bool) uintptr {
+	h, _ := newSolidFixture(t, name, desktopName, brushColor, normalWindow)
+	return h
+}
+
+func newSolidFixture(t *testing.T, name, desktopName string, brushColor uintptr, normalWindow bool) (uintptr, func()) {
 	t.Helper()
 	u := windows.NewLazySystemDLL("user32.dll")
 	g := windows.NewLazySystemDLL("gdi32.dll")
@@ -88,32 +94,48 @@ func solidFixture(t *testing.T, name, desktopName string, brushColor uintptr, no
 		defer u.NewProc("SetThreadDesktop").Call(prior)
 		module, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetModuleHandleW").Call(0)
 		brush, _, _ := g.NewProc("CreateSolidBrush").Call(brushColor)
+		if brush == 0 {
+			ready <- 0
+			return
+		}
 		cls := winui.Class{Instance: module, Brush: brush, ClassName: toW(name)}
 		cls.Proc = windows.NewCallback(func(h, msg, w, l uintptr) uintptr {
 			if msg == 0x8001 {
 				// User32 requires a fresh layered surface when changing draw modes.
 				if normalWindow && w != 0 {
 					u.NewProc("SetWindowLongW").Call(h, ^uintptr(15), 0x90000000)
-					u.NewProc("SetWindowPos").Call(h, 0, 0, 0, 0, 0, 0x37)
 				}
 				u.NewProc("SetWindowLongW").Call(h, ^uintptr(19), 0)
 				u.NewProc("SetWindowLongW").Call(h, ^uintptr(19), 0x80000)
+				if ok, _, _ := u.NewProc("SetWindowPos").Call(h, 0, 0, 0, 0, 0, 0x37); ok == 0 {
+					return 0
+				}
 				if w != 0 {
 					if ok, _, _ := u.NewProc("SetWindowDisplayAffinity").Call(h, 0x11); ok == 0 || !paintPrivateFixture(h) {
 						return 0
 					}
 				} else {
 					privateBrush, _, _ := g.NewProc("CreateSolidBrush").Call(0x53c729)
+					if privateBrush == 0 {
+						return 0
+					}
 					prior, _, _ := u.NewProc("SetClassLongPtrW").Call(h, ^uintptr(9), privateBrush)
 					if prior != 0 {
 						g.NewProc("DeleteObject").Call(prior)
 					} else {
 						g.NewProc("DeleteObject").Call(privateBrush)
+						return 0
 					}
-					u.NewProc("SetLayeredWindowAttributes").Call(h, 0, 255, 2)
-					u.NewProc("SetWindowDisplayAffinity").Call(h, 0)
-					u.NewProc("InvalidateRect").Call(h, 0, 1)
-					u.NewProc("UpdateWindow").Call(h)
+					if ok, _, _ := u.NewProc("SetLayeredWindowAttributes").Call(h, 0, 255, 2); ok == 0 {
+						return 0
+					}
+					if ok, _, _ := u.NewProc("SetWindowDisplayAffinity").Call(h, 0); ok == 0 {
+						return 0
+					}
+					// RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW | RDW_FRAME.
+					if ok, _, _ := u.NewProc("RedrawWindow").Call(h, 0, 0, 0x505); ok == 0 {
+						return 0
+					}
 				}
 				return 1
 			}
@@ -161,17 +183,18 @@ func solidFixture(t *testing.T, name, desktopName string, brushColor uintptr, no
 		}
 	}()
 	h := <-ready
-	t.Cleanup(func() {
+	closeFixture := sync.OnceFunc(func() {
 		if h != 0 {
 			u.NewProc("PostMessageW").Call(h, 0x10, 0, 0)
 		}
 		<-done
 		u.NewProc("CloseDesktop").Call(desk)
 	})
+	t.Cleanup(closeFixture)
 	if h == 0 {
 		t.Fatal("failed to create isolated fixture")
 	}
-	return h
+	return h, closeFixture
 }
 
 type captureBackend struct {
@@ -222,7 +245,7 @@ func runCapture(t *testing.T, exe string, backend captureBackend, mode captureDe
 	if backend.display {
 		background = solidFixture(t, name+"Background", desktopName, 0x434343, false)
 	}
-	h := solidFixture(t, name, desktopName, 0xc04f21, mode != offscreen && !backend.display)
+	h, closeTarget := newSolidFixture(t, name, desktopName, 0xc04f21, mode != offscreen && !backend.display)
 	if mode == hostedWindowOnly {
 		verifyHostedOwnWindow(t, name, h)
 	}
@@ -266,6 +289,25 @@ func runCapture(t *testing.T, exe string, backend captureBackend, mode captureDe
 		t.Fatal(err)
 	}
 	obsProcess := launch(t, filepath.Join(dir, "bin", "64bit"), desktopName)
+	started := time.Now()
+	stage := "startup"
+	defer func() {
+		if !t.Failed() {
+			return
+		}
+		// Keep the failed phase visible even if OBS died mid-sample.
+		// Never print an image, window title or unsanitized log.
+		t.Logf("OBS %s failed at %s after %s", backend.name, stage, time.Since(started).Round(time.Millisecond))
+		if state, err := windows.WaitForSingleObject(obsProcess, 200); err == nil && state == windows.WAIT_OBJECT_0 {
+			var code uint32
+			if windows.GetExitCodeProcess(obsProcess, &code) == nil {
+				t.Logf("OBS process exited with code 0x%08x", code)
+			}
+		} else if err == nil {
+			t.Log("OBS process still running")
+		}
+		logCaptureDecisions(t, dir)
+	}()
 	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 	defer cancel()
 	var client *obs.Client
@@ -287,6 +329,7 @@ func runCapture(t *testing.T, exe string, backend captureBackend, mode captureDe
 		t.Fatal("isolated OBS did not start")
 	}
 	defer client.Close()
+	stage = "scene verification"
 	var inputs struct {
 		Inputs []struct {
 			Kind string `json:"inputKind"`
@@ -303,6 +346,12 @@ func runCapture(t *testing.T, exe string, backend captureBackend, mode captureDe
 	if err != nil || len(inputs.Inputs) != 1 || inputs.Inputs[0].Kind != kind || inputs.Inputs[0].Name != "Fixture" {
 		t.Fatal("unexpected capture inputs")
 	}
+	var program struct {
+		Name string `json:"currentProgramSceneName"`
+	}
+	if err = client.FixtureRequest(ctx, "GetCurrentProgramScene", nil, &program); err != nil || program.Name != "Synthetic" {
+		t.Fatal("synthetic capture scene is not active")
+	}
 	count := func(red, green, blue uint32) int {
 		if mode == hostedWindowOnly {
 			verifyHostedOwnWindow(t, name, h)
@@ -316,6 +365,7 @@ func runCapture(t *testing.T, exe string, backend captureBackend, mode captureDe
 		}
 		return colorCount(img, red, green, blue)
 	}
+	stage = "blue positive control"
 	affinity := windows.NewLazySystemDLL("user32.dll").NewProc("SetWindowDisplayAffinity")
 	if ok, _, e := affinity.Call(h, 0); ok == 0 {
 		t.Fatal("enable fixture capture", e)
@@ -349,11 +399,13 @@ func runCapture(t *testing.T, exe string, backend captureBackend, mode captureDe
 	if !usedCaptureMethod(dir, method) {
 		t.Skip("OBS log did not confirm the requested capture backend")
 	}
+	stage = "affinity alone"
 	if ok, _, e := affinity.Call(h, 0x11); ok == 0 {
 		t.Fatal("exclude fixture from capture", e)
 	}
 	time.Sleep(800 * time.Millisecond)
 	excluded := count(0x21, 0x4f, 0xc0)
+	stage = "private surface"
 	send := windows.NewLazySystemDLL("user32.dll").NewProc("SendMessageW")
 	if ok, _, _ := send.Call(h, 0x8001, 1, 0); ok == 0 {
 		t.Fatal("unable to establish private fixture surface")
@@ -364,9 +416,22 @@ func runCapture(t *testing.T, exe string, backend captureBackend, mode captureDe
 	private := 0
 	for range 3 {
 		private = max(private, count(0x29, 0xc7, 0x53))
+		if private != 0 {
+			t.Fatalf("private layered window remained in the OBS fixture (%d pixels)", private)
+		}
 		time.Sleep(150 * time.Millisecond)
 	}
-	if ok, _, _ := send.Call(h, 0x8001, 0, 0); ok == 0 {
+	stage = "restored green positive control"
+	if mode == offscreen && backend.method == 1 {
+		// Returning from per-pixel private drawing to basic GDI creates a
+		// fresh HWND in the real renderer. Keep the same OBS source and
+		// title, wait for destruction and require a new green capture.
+		closeTarget()
+		h = solidFixture(t, name, desktopName, 0x53c729, false)
+		if ok, _, e := affinity.Call(h, 0); ok == 0 {
+			t.Fatal("restore GDI capture", e)
+		}
+	} else if ok, _, _ := send.Call(h, 0x8001, 0, 0); ok == 0 {
 		t.Fatal("restore fixture control")
 	}
 	restored := 0
@@ -379,10 +444,10 @@ func runCapture(t *testing.T, exe string, backend captureBackend, mode captureDe
 		time.Sleep(200 * time.Millisecond)
 	}
 	t.Logf("OBS %s synthetic color pixels allowed=%d, affinity-only=%d, private layered surface=%d, restored=%d", backend.name, allowed, excluded, private, restored)
-	if private != 0 {
-		t.Fatal("private layered window remained in the OBS fixture")
-	}
 	if restored < 100 {
+		if mode == offscreen && backend.method == 1 {
+			t.Fatal("BitBlt did not reacquire the public control after restoring GDI")
+		}
 		t.Skip("positive control did not recover")
 	}
 }

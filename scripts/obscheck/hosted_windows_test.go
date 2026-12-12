@@ -29,14 +29,16 @@ func TestHostedStudioCapture(t *testing.T) {
 	if !filepath.IsAbs(temp) || err != nil || !filepath.IsLocal(rel) || !strings.EqualFold(filepath.Base(exe), "obs64.exe") {
 		t.Fatal("expected the pinned OBS executable under the runner temporary directory")
 	}
+	// Run the single-window control before any SwitchDesktop calls. WGC's
+	// compositor must not be reinitializing from a previous display test.
+	t.Run("WGCWindowDefault", func(t *testing.T) {
+		runCapture(t, exe, captureBackend{"WGCWindowDefault", 2, false}, hostedWindowOnly)
+	})
 	for _, backend := range []captureBackend{{"WGCWindow", 2, false}, {"DXGIDisplay", 1, true}, {"WGCDisplay", 2, true}} {
 		t.Run(backend.name, func(t *testing.T) {
 			runCapture(t, exe, backend, hostedSynthetic)
 		})
 	}
-	t.Run("WGCWindowDefault", func(t *testing.T) {
-		runCapture(t, exe, captureBackend{"WGCWindowDefault", 2, false}, hostedWindowOnly)
-	})
 	t.Run("D3DGame", func(t *testing.T) {
 		runHostedGame(t, exe, false)
 	})

@@ -26,12 +26,12 @@ func TestWebPermissionDialog(t *testing.T) {
   };
   window.confirm=q=>{question=q;return allow};
   const link=find("#room-link");
-  for(const [id,base] of [["huya","https://www.huya.com/"],["kuaishou","https://live.kuaishou.com/u/"],["twitcasting","https://twitcasting.tv/"],["rumble","https://rumble.com/chat/popup/"]]){
+  for(const [id,base] of [["huya","https://www.huya.com/"],["kuaishou","https://live.kuaishou.com/u/"],["live17","https://17.live/en/live/"],["twitcasting","https://twitcasting.tv/"],["rumble","https://rumble.com/chat/popup/"]]){
   grant=null;question="";allow=false;
-  const room=id==="rumble"?"36":"alice";
+  const room=id==="rumble"?"36":id==="live17"?"123":"alice";
   link.value=base+room;
   link.dispatchEvent(new Event("input"));
-  await wait(()=>find('#room-protocol-mode [value="web"]')&&find('#room-protocol-mode [value="official"]')&&find("#room-protocol-mode").value===(id==="rumble"?"official":"browser"));
+  await wait(()=>find('#room-protocol-mode [value="web"]')&&find('#room-protocol-mode [value="'+(id==="live17"?"obs17":"official")+'"]')&&find("#room-protocol-mode").value===(id==="rumble"?"official":"browser"));
   const select=find("#room-protocol-mode");
   select.value="web";
   select.dispatchEvent(new Event("change"));
@@ -39,7 +39,7 @@ func TestWebPermissionDialog(t *testing.T) {
   find("#room-connect").click();
   const connect=()=>find("#extra-"+id+" .extra-head button");
   await wait(()=>connect()?.textContent.includes("核对并连接")&&statusData.chats[id]?.state==="ACTION_REQUIRED");
-  if(grant||question||!find('#extra-'+id+' a[href$="/docs/'+id+'.md"]'))throw Error("unexpected connection or missing documentation");
+  if(grant||question||!find('#extra-'+id+' a[href$="/docs/'+(id==="live17"?"17live":id)+'.md"]'))throw Error("unexpected connection or missing documentation");
   connect().click();
   await wait(()=>question.includes(room)&&question.includes("书面许可")&&!connect().disabled);
   if(grant)throw Error("cancel was ignored");

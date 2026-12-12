@@ -87,6 +87,11 @@ const englishCatalog: Record<string, string> = {
   "已获得 {0} 的书面许可，允许本工具直连房间 {1}，读取本场公开弹幕和礼物？没有许可请取消。":
     "Do you have written permission from {0} for this tool to connect directly to room {1} and read public comments and gifts during this broadcast? Cancel if you do not.",
   "17LIVE · 官方 OBS 插件联动": "17LIVE · Official OBS plugin",
+  "17LIVE · 获准的只读直连": "17LIVE · Read-only with permission",
+  "请核对 17LIVE 公开房间和本场书面许可":
+    "Check the public 17LIVE room and written permission for this stream.",
+  "17LIVE 访客连接中断，请重新核对本场直播":
+    "17LIVE guest connection closed. Verify the current broadcast again.",
   "请在房间内粘贴本场 17LIVE 插件的 Chat URL，核对后连接":
     "Paste this session’s 17LIVE Chat URL in the room panel, verify it and connect.",
   "请检查 17LIVE 官方插件的本机 Chat URL":

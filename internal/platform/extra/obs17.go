@@ -77,6 +77,9 @@ func OBS17(ctx context.Context, c chat.Config, emit Emit, report Report) error {
 			continue
 		}
 		e, connection, err := decodeOBS17(c.Room, data)
+		if err == chat.ErrEnded {
+			return err
+		}
 		if err != nil || connection && active {
 			return errOBS17Closed
 		}
@@ -96,31 +99,55 @@ func obs17Number(v string, limit int) bool {
 
 // Only public presentation fields are mapped. displayUser.roomID is the
 // viewer's own channel and must never be used to infer the current room.
+type live17Visibility struct {
+	IsDirty, IsDirtyWord, IsDirtyUser, IsFraud               bool
+	Private, IsPrivate, Hidden, IsHidden, Deleted, IsDeleted bool
+	IsInvisible, Anonymous, IsAnonymous                      bool
+	AnonymousInfo                                            struct{ IsInvisible, IsAnonymous bool }
+}
+
+func (p live17Visibility) suppressed() bool {
+	return p.IsDirty || p.IsDirtyWord || p.IsDirtyUser || p.IsFraud ||
+		p.Private || p.IsPrivate || p.Hidden || p.IsHidden || p.Deleted || p.IsDeleted || p.IsInvisible || p.AnonymousInfo.IsInvisible
+}
+
+func (p live17Visibility) masked() bool {
+	return p.Anonymous || p.IsAnonymous || p.AnonymousInfo.IsAnonymous
+}
+
 type obs17User struct {
-	DisplayName            string
-	Level                  json.Number
-	Anonymous, IsAnonymous bool
+	live17Visibility
+	DisplayName string
+	Level       json.Number
 }
 
 type obs17Message struct {
-	Type                   int
-	Status                 string
-	RoomID                 json.RawMessage
-	Anonymous, IsAnonymous bool
-	CommentMsg             struct {
-		Content                string
-		DisplayUser            obs17User
-		Anonymous, IsAnonymous bool
+	live17Visibility
+	Type       int
+	Status     string
+	RoomID     json.RawMessage
+	CommentMsg struct {
+		live17Visibility
+		Content     string
+		Comment     struct{ Text string }
+		SendTime    json.Number
+		DisplayUser obs17User
 	}
 	GiftMsg struct {
-		GiftID                 string
-		GiftPoint              json.Number
-		DisplayUser            obs17User
-		Anonymous, IsAnonymous bool
+		live17Visibility
+		GiftID                        string
+		GiftPoint, Point, ResultPoint json.Number
+		DisplayUser                   obs17User
 	}
 	ReactMsg struct {
+		live17Visibility
 		Type                  int
 		DisplayUser, UserInfo obs17User
+	}
+	SubscriberEnterMsg obs17User
+	FreshUserEnterMsg  struct {
+		live17Visibility
+		User obs17User
 	}
 }
 
@@ -130,7 +157,7 @@ func decodeOBS17(room string, data []byte) (chat.Event, bool, error) {
 		Payload json.RawMessage
 	}
 	var e chat.Event
-	if json.Unmarshal(data, &envelope) != nil || (envelope.Type != "ably_chat_connected" && envelope.Type != "ably_chat_message") {
+	if !viewerDocument(data) || json.Unmarshal(data, &envelope) != nil || (envelope.Type != "ably_chat_connected" && envelope.Type != "ably_chat_message") {
 		return e, false, nil
 	}
 	var m obs17Message
@@ -149,60 +176,103 @@ func decodeOBS17(room string, data []byte) (chat.Event, bool, error) {
 		}
 		return e, true, nil
 	}
+	if m.Type == 5 {
+		return e, false, chat.ErrEnded
+	}
+	return m.event(room), false, nil
+}
+
+func (m obs17Message) event(room string) chat.Event {
+	var e chat.Event
+	if m.suppressed() {
+		return e
+	}
 	var user obs17User
-	anonymous := m.Anonymous || m.IsAnonymous
+	anonymous := m.masked()
 	switch m.Type {
 	case 3, 18:
-		comment := m.CommentMsg
-		user = comment.DisplayUser
-		anonymous = anonymous || comment.Anonymous || comment.IsAnonymous
+		c := m.CommentMsg
+		if c.suppressed() {
+			return e
+		}
+		user = c.DisplayUser
+		anonymous = anonymous || c.masked()
 		if m.Type == 3 {
-			e.Kind, e.Text = "text", strings.TrimSpace(comment.Content)
+			e.Kind, e.Text = "text", firstNonempty(strings.TrimSpace(c.Content), strings.TrimSpace(c.Comment.Text))
 			if e.Text == "" || len(e.Text) > 8192 {
-				return chat.Event{}, false, nil
+				return chat.Event{}
 			}
 		} else {
-			if user.DisplayName == "" && !anonymous && !user.Anonymous && !user.IsAnonymous {
-				return chat.Event{}, false, nil
-			}
 			e.Kind, e.Text = "join", "进入直播间"
 		}
+		if ts, err := c.SendTime.Int64(); err == nil && ts >= 946684800000 && ts < 4102444800000 {
+			e.PublishedAt = time.UnixMilli(ts).UTC()
+		}
+	case 27:
+		user = m.SubscriberEnterMsg
+		e.Kind, e.Text = "join", "进入直播间"
+	case 64:
+		if m.FreshUserEnterMsg.suppressed() {
+			return e
+		}
+		user = m.FreshUserEnterMsg.User
+		anonymous = anonymous || m.FreshUserEnterMsg.masked()
+		e.Kind, e.Text = "join", "进入直播间"
 	case 13, 32:
 		gift := m.GiftMsg
-		user = gift.DisplayUser
-		anonymous = anonymous || gift.Anonymous || gift.IsAnonymous
-		if gift.GiftID == "" || len(gift.GiftID) > 80 || strings.Trim(gift.GiftID, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_") != "" {
-			return e, false, nil
+		if gift.suppressed() || gift.GiftID == "" || len(gift.GiftID) > 80 || strings.Trim(gift.GiftID, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_") != "" {
+			return e
 		}
+		user = gift.DisplayUser
+		anonymous = anonymous || gift.masked()
 		e.Kind, e.Text = "gift", "礼物 #"+gift.GiftID
 		if m.Type == 32 {
 			e.Text = "福袋 #" + gift.GiftID
 		}
-		if v := gift.GiftPoint.String(); obs17Number(v, 18) {
-			e.SourceUnits = v + " giftPoint"
+		// Separate source fields can disagree for lucky bags. A recipient's
+		// points are not necessarily the price paid by the sender.
+		var units []string
+		for _, part := range []struct {
+			name  string
+			value json.Number
+		}{
+			{"giftPoint", gift.GiftPoint}, {"point", gift.Point}, {"resultPoint", gift.ResultPoint},
+		} {
+			if n := part.value.String(); obs17Number(n, 18) {
+				units = append(units, n+" "+part.name)
+			}
 		}
+		e.SourceUnits = strings.Join(units, " · ")
 	case 28:
-		if m.ReactMsg.Type != 2 {
-			return e, false, nil
+		r := m.ReactMsg
+		if r.Type != 2 || r.suppressed() || r.UserInfo.suppressed() || r.DisplayUser.suppressed() {
+			return e
 		}
-		user = m.ReactMsg.UserInfo
-		if user.DisplayName == "" && !user.Anonymous && !user.IsAnonymous {
-			user = m.ReactMsg.DisplayUser
+		anonymous = anonymous || r.masked() || r.DisplayUser.masked() || r.UserInfo.masked()
+		user = r.UserInfo
+		if user.DisplayName == "" {
+			user = r.DisplayUser
 		}
 		e.Kind, e.Text = "like", "点赞"
 	default:
-		return e, false, nil
+		return e
+	}
+	if user.suppressed() {
+		return chat.Event{}
 	}
 	e.RoomID = room
-	if anonymous || user.Anonymous || user.IsAnonymous {
+	if anonymous || user.masked() {
 		e.AuthorName = "匿名"
 	} else {
 		if len(user.DisplayName) <= 640 {
 			e.AuthorName = strings.TrimSpace(user.DisplayName)
 		}
+		if e.AuthorName == "" && e.Kind == "join" {
+			return chat.Event{}
+		}
 		if n, err := strconv.ParseUint(user.Level.String(), 10, 16); err == nil && n > 0 {
 			e.Badges = "Lv." + strconv.FormatUint(n, 10)
 		}
 	}
-	return e, false, nil
+	return e
 }

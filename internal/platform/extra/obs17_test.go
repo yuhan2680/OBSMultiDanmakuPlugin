@@ -148,3 +148,22 @@ func TestOBS17EventBoundaries(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+func TestOBS17HiddenAndEnded(t *testing.T) {
+	for _, raw := range []string{
+		`{"type":3,"commentMsg":{"isDirty":true,"content":"hidden"}}`,
+		`{"type":3,"commentMsg":{"isHidden":true,"IsHidden":false,"content":"hidden"}}`,
+		`{"type":3,"commentMsg":{"isFraud":true,"content":"hidden"}}`,
+		`{"type":64,"freshUserEnterMsg":{"user":{"anonymousInfo":{"isInvisible":true},"displayName":"hidden"}}}`,
+		`{"type":28,"reactMsg":{"type":2,"displayUser":{"isDirtyUser":true},"userInfo":{"displayName":"hidden"}}}`,
+	} {
+		e, active, _ := decodeOBS17("123", []byte(`{"type":"ably_chat_message","payload":`+raw+`}`))
+		if active || e.Kind != "" {
+			t.Fatal("hidden event")
+		}
+	}
+	e, _, err := decodeOBS17("123", []byte(`{"type":"ably_chat_message","payload":{"type":5,"roomID":"123"}}`))
+	if !errors.Is(err, chat.ErrEnded) || e.Kind != "" {
+		t.Fatal(err)
+	}
+}

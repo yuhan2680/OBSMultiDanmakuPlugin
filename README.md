@@ -58,7 +58,7 @@ Windows 双击运行，浏览器会自动打开控制台。macOS 和 Linux 请�
 | [快手](docs/interactive.md) | 默认用浏览器扩展，支持获批直播玩法。取得本场书面许可后可试用只读评论和礼物提示。 |
 | [虎牙](docs/huya.md) | 默认用浏览器扩展。可选获批的主播小程序，取得平台书面许可后也可直连本场弹幕和礼物。 |
 | TikTok | 浏览器扩展，或在同一台电脑用 [TikFinity 桌面版](docs/tikfinity.md)接收互动。 |
-| 17LIVE | 主播可与[官方 OBS 插件联动](docs/17live.md)，接收评论、礼物、进房和点赞。也可选浏览器扩展。 |
+| [17LIVE](docs/17live.md) | 主播可联动官方 OBS 插件查看评论和礼物。可选浏览器扩展，获平台书面许可后也可只读直连。 |
 | ShowLive.tw | 安装[可选浏览器扩展](extras/browser-chat/README.md)，在已获许可的公开页面选择评论区，接收新增文字。 |
 
 如果你已有获准的直播应用，以上扩展平台也可以[在本机配对接收互动](docs/local-input.md)。
