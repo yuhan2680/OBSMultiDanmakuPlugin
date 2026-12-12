@@ -25,6 +25,12 @@
 - NicoNico 公开节目通过访客连接在 2.46 秒内进入，持续 83.54 秒，收到 35 条带时间的评论，其中 29 条带徽章。没有操作真实直播间的屏蔽设置。[N Air 用户屏蔽事件](https://github.com/n-air-app/nicolive-comment-protobuf/blob/ce9ba3c2fcbe4b775247c358dff0d1385b944d2e/proto/dwango/nicolive/chat/data/atoms/moderator.proto)使用本机样本验证。仅处理可核实节目、时间和用户标识的新增规则，忽略关键词、命令、移除规则和缺少用户标识的通知。保留赠礼和较新的消息，不尝试识别匿名用户。
 - 可在本机设置 `MULTISTREAM_TEST_SHOWROOM_ROOM`（别名或 `id_数字`）或 `MULTISTREAM_TEST_NICONICO_PROGRAM`（`lv数字`），对获准访问的公开直播运行 `go test -count=1 -v -run "TestShowroomLiveRead|TestNicoPublicProgram" ./internal/platform/extra ./internal/platform/niconico`。没有指定房间时会跳过。测试只输出耗时和各类消息数量，不上传内容。
 
+### Altstream
+
+同一公开频道的多次查询中，开播时间在不同节点相差最多约 35 秒。初版按时间戳完全相同来判断，分别在第 46 秒和第 4 秒误判结束。调整后实时流和轮询都运行 75 秒，前者在 15.876 秒收到心跳，后者在 571 毫秒就绪并收到 1 条新评论。另一轮同一频道的 165 秒对照中，实时流返回一条旧消息，期间实时流和近期接口均无新评论。实时新消息、打赏和管理事件使用本机对端验证，尚未在公网实时流观测到新发言。
+
+Chrome 和 Edge 已检查免登录协议切换、三种语言和窄屏表情设置。官方公开目录返回 9 张 PNG，原来 4 张因 1667 × 1667 的尺寸和文件上限被跳过。加入有界缩略图处理后 9 张均在内存中可用。未保存聊天内容、图片或账号，未向频道发言。开发环境可用 `MULTISTREAM_TEST_ALTSTREAM_CHANNEL` 和 `MULTISTREAM_TEST_ALTSTREAM_EMOTES` 分别运行 `TestAltstreamLiveRead` 与 `TestAltstreamPublicImages`。详见[使用说明](altstream.md)。
+
 ### Picarto
 
 公开 API 的频道字段已对照平台自有频道。没有连接真实机器人或读取该频道聊天。本机 HTTP 和 WebSocket 对端覆盖频道与授权校验、重定向、心跳、转私密、换号、下播、令牌脱敏和主动断开。公开评论、Chips、订阅与撤回样本通过，私信、历史和冲突字段被拒收。Chrome 和 Edge 在 390 × 844 与 1366 × 900 验证了默认协议、授权入口、仅本次使用和设置导出排除令牌。真实频道还需[主播验证](picarto.md)。 Chrome for Testing 159 载入 1.4.0 扩展后，使用 Picarto 独立聊天室格式的本机页面验证配对、礼物精度、撤回、停止和旧配对失效。

@@ -140,6 +140,13 @@ namespace RoomSetup {
         note.textContent = local;
         return;
       }
+      if (
+        site.id === "altstream" &&
+        ["official", "poll"].includes(select.value)
+      ) {
+        note.textContent = ExtraRooms.altstreamHint(select.value === "poll");
+        return;
+      }
       if (select.value === "official" && site.id === "picarto") {
         note.textContent = ExtraRooms.text(
           "仅限自己的公开频道。连接后按提示获取机器人令牌，仅供实时显示。",

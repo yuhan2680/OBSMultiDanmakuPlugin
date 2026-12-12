@@ -63,7 +63,14 @@ func TestBrowserChannelEmotes(t *testing.T) {
   check(!input.offsetWidth,"reference visible in global mode");
   await sync();
   check(requests.length===3&&!requests[2][0].shareReference&&!requests[2][0].channel&&!requests[2][0].reference,"global request sent channel");
+  change(source,"altstream");
+  check(scope.value==="channel"&&scope.disabled&&platform.value==="altstream"&&platform.disabled&&input.placeholder.includes("altstream.online"),"unsupported global or cross-platform catalogue");
+  input.value="Artist";await sync();
+  check(requests.length===4&&requests[3][0].reference==="Artist"&&requests[3][0].shareReference&&requests[3][0].channel&&scope.disabled,"missing channel consent");
+  change(source,"7tv");
+  check(!scope.disabled&&!input.value,"locked following provider");
   EmotePacks.setItems([
+    {provider:"altstream",channel:true,id:"alt123",name:":Wave:",platform:"altstream"},
     {provider:"7tv",channel:true,id:"custom",name:"Cat",platform:"kick"},
     {provider:"7tv",id:"default",name:"Cat",platform:"kick"},
     {provider:"twitch",channel:true,id:"emotesv2_12",name:"Same",platform:"twitch"},
@@ -73,6 +80,7 @@ func TestBrowserChannelEmotes(t *testing.T) {
   check(render("kick","Cat").endsWith("/7tv-channel-kick/custom")&&!render("youtube","Cat"),"crossed target");
   check(render("twitch","Same","Same(emotesv2_12)").endsWith("/twitch-channel-twitch/emotesv2_12")&&!render("twitch","Same"),"native emote id mismatch");
   check(render("youtube","Third").endsWith("/ffz-channel-youtube/125"),"missing FFZ");
+  check(render("altstream","你好:Wave:!").endsWith("/altstream-channel-altstream/alt123")&&!render("kick",":Wave:")&&!render("altstream","https://example.invalid/:Wave:"),"wrong inline sticker scope");
   if(lang==="zh-CN"){change(language,"en");return}
   if(lang==="en"){change(language,"zh-TW");return}
   await report("ok")

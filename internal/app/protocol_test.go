@@ -223,6 +223,54 @@ func TestProtocolBeforeConnection(t *testing.T) {
 	}
 }
 
+func TestAltstreamWithoutCredentials(t *testing.T) {
+	const id = "altstream"
+	if len(config.SecretNames(id)) != 0 {
+		t.Fatal("public source registered credentials")
+	}
+	for _, mode := range []string{"official", "poll"} {
+		t.Run(mode, func(t *testing.T) {
+			old := sources[id][mode]
+			defer func() { sources[id][mode] = old }()
+			seen := make(chan bool, 1)
+			sources[id][mode] = source{run: func(ctx context.Context, c chat.Config, emit func(chat.Event), report func(string, string)) error {
+				if c.Room != "artist" || c.Mode != mode || c.ClientID != "" || c.Secret != nil || c.Save != nil || c.Creator != nil {
+					t.Error("unexpected credential access")
+				}
+				report("CONNECTED", "")
+				emit(chat.Event{Kind: "text", EventID: "1", RoomID: c.Room, Text: "fixture"})
+				seen <- true
+				<-ctx.Done()
+				return ctx.Err()
+			}}
+			store, err := config.Open(t.TempDir(), false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			a := New(store, nil)
+			defer a.Close()
+			choice := ProtocolChoice{Platform: id, Room: "artist", Mode: mode, Expected: "official", Revision: store.Revision()}
+			r, err := a.ConnectSelectedRoom(t.Context(), "default", "https://altstream.online/ARTIST/chat", true, false, &choice)
+			if err != nil || r.Next != "connecting" {
+				t.Fatal(r, err)
+			}
+			select {
+			case <-seen:
+			case <-time.After(2 * time.Second):
+				t.Fatal("public connection not started")
+			}
+			rows := a.Events.Snapshot(id)
+			if len(rows) != 1 || rows[0].Protocol != mode {
+				t.Fatal("wrong source label")
+			}
+			edit := ProtocolEdit{Revision: store.Revision(), Platform: id, Room: "artist", Expected: mode, Mode: "official", Account: "forbidden", Credential: "no-credential"}
+			if a.SetProtocol("default", edit) == nil || store.Has(id+"/account") || store.Has(id+"/credential") {
+				t.Fatal("saved credentials for public-only source")
+			}
+		})
+	}
+}
+
 func TestPicartoChannelGrant(t *testing.T) {
 	store, err := config.Open(t.TempDir(), false)
 	if err != nil {

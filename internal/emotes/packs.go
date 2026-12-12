@@ -35,6 +35,8 @@ type Item struct {
 	Provider string `json:"provider,omitempty"`
 	Platform string `json:"platform,omitempty"`
 	Channel  bool   `json:"channel,omitempty"`
+	// A validated, fixed-origin sticker path. Cleared before caching.
+	stickerPath string
 }
 type Asset struct {
 	Data []byte
@@ -107,6 +109,7 @@ func (c *Cache) list() []Item {
 	}
 	// Local imports come first. Within a provider, a specifically
 	// selected set takes precedence over the global dictionary.
+	out = append(out, c.packs[channelKey("altstream", "altstream")].items...)
 	for _, src := range []string{"twitch", "7tv", "bttv", "ffz"} {
 		for _, dest := range []string{"twitch", "kick", "youtube"} {
 			out = append(out, c.packs[channelKey(src, dest)].items...)
@@ -462,7 +465,12 @@ func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool
 		budget = 4 << 20
 	}
 	bytesUsed := 0
-	for _, item := range items[:min(maxItems, len(items))] {
+	capacity := maxItems
+	// Leave room in the public API budget for simultaneous chat polling.
+	if src == "altstream" {
+		capacity = 12
+	}
+	for _, item := range items[:min(capacity, len(items))] {
 		if ctx.Err() != nil {
 			return Result{}, unavailable
 		}
@@ -470,7 +478,18 @@ func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool
 			continue
 		}
 		if _, ok := pack.images[item.ID]; !ok {
-			b, err := c.get(ctx, imageURL(src, item.ID), maxImage)
+			address := imageURL(src, item.ID)
+			if src == "altstream" && altStickerPath.MatchString(item.stickerPath) {
+				address = altOrigin + item.stickerPath
+			}
+			if address == "" {
+				continue
+			}
+			limit := maxImage
+			if src == "altstream" && strings.HasSuffix(item.stickerPath, ".png") {
+				limit = maxStickerInput
+			}
+			b, err := c.get(ctx, address, limit)
 			if errors.Is(err, limited) || errors.Is(err, denied) {
 				return Result{}, err
 			}
@@ -478,16 +497,20 @@ func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool
 				continue
 			}
 			a, ok := raster(b)
+			if limit == maxStickerInput && (!ok || len(b) > maxImage) {
+				a, ok = stickerThumbnail(ctx, b)
+			}
 			if !ok {
 				continue
 			}
-			if bytesUsed+len(b) > budget {
+			if bytesUsed+len(a.Data) > budget {
 				break
 			}
-			bytesUsed += len(b)
+			bytesUsed += len(a.Data)
 			pack.images[item.ID] = a
 		}
 		item.Provider = src
+		item.stickerPath = ""
 		item.Channel = channel
 		item.Platform = platform
 		pack.items = append(pack.items, item)

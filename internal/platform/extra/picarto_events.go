@@ -27,19 +27,6 @@ func pmiID(room, kind, value string) string {
 	return hex.EncodeToString(mac.Sum(nil)[:16])
 }
 
-func pmiScalar(raw json.RawMessage) string {
-	var s string
-	if len(raw) > 0 && raw[0] == '"' && json.Unmarshal(raw, &s) == nil {
-		return strings.TrimSpace(s)
-	}
-	if len(raw) > 0 && len(raw) <= 20 && raw[0] >= '0' && raw[0] <= '9' {
-		if _, err := strconv.ParseUint(string(raw), 10, 64); err == nil {
-			return string(raw)
-		}
-	}
-	return ""
-}
-
 func pmiFlag(raw json.RawMessage) bool {
 	switch string(raw) {
 	case "", "false", "0", "null", `""`, `"false"`, `"0"`:
@@ -64,7 +51,7 @@ type pmiPublic struct {
 
 func (c pmiPublic) allows(id, room string) bool {
 	return (c.Type == "" || c.LongType == "" || c.Type == c.LongType) &&
-		(len(c.Channel) == 0 || pmiScalar(c.Channel) == id || strings.EqualFold(pmiScalar(c.Channel), room)) &&
+		(len(c.Channel) == 0 || stringOrUint(c.Channel) == id || strings.EqualFold(stringOrUint(c.Channel), room)) &&
 		!pmiFlag(c.IsWhisper) && !pmiFlag(c.Direct) &&
 		!pmiFlag(c.Private) && !pmiFlag(c.Locked) && !pmiFlag(c.Hidden) && !pmiFlag(c.Whisper) && !pmiFlag(c.Paginated) && !pmiFlag(c.Past)
 }
@@ -145,9 +132,9 @@ func picartoFrame(room, id string, b []byte, emit Emit) error {
 }
 
 func (l pmiLine) event(room, id, kind string) (chat.Event, bool) {
-	key := pmiScalar(l.ID)
+	key := stringOrUint(l.ID)
 	if key == "" {
-		key = pmiScalar(l.Alt)
+		key = stringOrUint(l.Alt)
 	}
 	anon := pmiFlag(l.Anonymous) || pmiFlag(l.AnonGift)
 	e := chat.Event{RoomID: room, PublishedAt: time.Now().UTC()}
@@ -164,7 +151,7 @@ func (l pmiLine) event(room, id, kind string) (chat.Event, bool) {
 		return e, e.RelatedID != ""
 	case "cm":
 		e.Clear = chat.ClearUserComments
-		e.AuthorID = pmiID(room, "u", pmiScalar(l.User))
+		e.AuthorID = pmiID(room, "u", stringOrUint(l.User))
 		return e, e.AuthorID != ""
 	}
 	e.EventID = pmiID(room, "m", key)
@@ -179,7 +166,7 @@ func (l pmiLine) event(room, id, kind string) (chat.Event, bool) {
 		if !anon {
 			e.AuthorName = l.Sender
 		}
-		if months, err := strconv.ParseUint(pmiScalar(l.Months), 10, 16); err == nil && months > 0 {
+		if months, err := strconv.ParseUint(stringOrUint(l.Months), 10, 16); err == nil && months > 0 {
 			e.SourceUnits = strconv.FormatUint(months, 10) + " 个月"
 		}
 		return e, true
@@ -189,15 +176,15 @@ func (l pmiLine) event(room, id, kind string) (chat.Event, bool) {
 	}
 	if !anon {
 		e.AuthorName = strings.TrimSpace(l.Name)
-		e.AuthorID = pmiID(room, "u", pmiScalar(l.User))
-		if pmiScalar(l.User) == id {
+		e.AuthorID = pmiID(room, "u", stringOrUint(l.User))
+		if stringOrUint(l.User) == id {
 			e.Badges = "主播"
 		}
 	}
 	_ = json.Unmarshal(l.Text, &e.Text)
 	e.Text = strings.TrimSpace(e.Text)
 	if kind == "ct" || t == "ct" || pmiFlag(l.Tipping) {
-		n, err := strconv.ParseUint(pmiScalar(l.Chips), 10, 53)
+		n, err := strconv.ParseUint(stringOrUint(l.Chips), 10, 53)
 		if err != nil || n == 0 {
 			return chat.Event{}, false
 		}

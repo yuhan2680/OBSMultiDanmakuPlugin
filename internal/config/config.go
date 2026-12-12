@@ -157,7 +157,7 @@ func SecretNames(id string) []string {
 	if IsCustomID(id) {
 		return names
 	}
-	if site, ok := rooms.Lookup(id); ok && site.Supports("official") {
+	if site, ok := rooms.Lookup(id); ok && site.AccountKind() != "" {
 		return []string{"account", "credential"}
 	}
 	switch id {

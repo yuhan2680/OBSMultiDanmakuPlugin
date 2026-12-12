@@ -59,6 +59,19 @@ namespace ExtraRooms {
       "先在本機 TikFinity 連接同一主播。此方式需要手動核對頻道。",
     );
   }
+  export function altstreamHint(poll: boolean) {
+    return poll
+      ? text(
+          "免登录。每三秒读取公开频道最近的评论，消息密集时可能漏收。",
+          "No sign-in. Checks recent public messages every three seconds. Busy rooms may skip messages.",
+          "免登入。每三秒讀取公開頻道最近的留言，訊息密集時可能漏收。",
+        )
+      : text(
+          "免登录。实时接收本频道的新消息和互动。首次连接可能需等待一次心跳。",
+          "No sign-in. Receive new chat and events from this channel. The first connection may wait for a heartbeat.",
+          "免登入。即時接收本頻道的新訊息與互動。首次連線可能需等候一次心跳。",
+        );
+  }
   export function approvedWebHint() {
     return text(
       "非官方只读直连。仅用于平台已书面许可的本场公开直播，平台规则或协议变化可能导致中断。",
@@ -205,7 +218,8 @@ namespace ExtraRooms {
     const has = (s: Site, mode: string) =>
       s.protocols.some((p) => p.id === mode);
     const supportsAPI = (s: Site) => has(s, "official");
-    const direct = (s: Site) => has(s, "web");
+    const direct = (s: Site) =>
+      has(s, "web") || (supportsAPI(s) && !s.accountKind);
     const ingest = (s: Site) => !!s.canFetchIngest;
     const categories = [
       {
@@ -223,9 +237,9 @@ namespace ExtraRooms {
         label: text("可直连", "Direct", "可直連"),
         match: direct,
         hint: text(
-          "通过公开网页协议读取，可能受站点改版或地区限制影响。",
-          "Public web access may change or be restricted by region.",
-          "透過公開網頁協定讀取，可能受網站改版或地區限制影響。",
+          "通过网页或公开接口读取。站点改版、访问权限或地区限制可能影响连接。",
+          "Read via the web or a public API. Changes, access rules or regional restrictions can interrupt chat.",
+          "透過網頁或公開介面讀取。網站改版、存取權限或地區限制可能影響連線。",
         ),
       },
       {
@@ -233,9 +247,9 @@ namespace ExtraRooms {
         label: text("官方接入", "Official", "官方接入"),
         match: supportsAPI,
         hint: text(
-          "需申请对应权限。抖音和快手只接收获批玩法的互动。",
-          "Requires approval. Douyin and Kuaishou support approved game events only.",
-          "需申請對應權限。抖音和快手只接收獲准玩法的互動。",
+          "部分平台需要申请权限。抖音和快手只接收获批玩法的互动。",
+          "Some services require approval. Douyin and Kuaishou support approved game events only.",
+          "部分平台需申請權限。抖音和快手只接收獲准玩法的互動。",
         ),
       },
       {
@@ -809,7 +823,8 @@ namespace ExtraRooms {
       (editingRevision ||= latest?.configRevision || cfg.revision);
     const commit = async (clear: boolean) => {
       const revision = pinRevision();
-      const official = select.value === "official" && !clear;
+      const official =
+        select.value === "official" && !!site.accountKind && !clear;
       const pair = official
         ? [account.value.trim(), credential.value.trim()]
         : ["", ""];
@@ -925,7 +940,7 @@ namespace ExtraRooms {
       scope.hidden =
         !official ||
         (!creator && !["douyin", "kuaishou", "huya"].includes(site.id));
-      inputs.hidden = !official;
+      inputs.hidden = !official || !site.accountKind;
       const saved = !!statusData?.extraReady?.[site.id];
       clear.hidden = !saved;
       account.placeholder = credential.placeholder = saved
@@ -940,6 +955,10 @@ namespace ExtraRooms {
       }
       if (local) {
         hint.textContent = local;
+        return;
+      }
+      if (site.id === "altstream" && (official || select.value === "poll")) {
+        hint.textContent = altstreamHint(select.value === "poll");
         return;
       }
       if (picarto && official) {
@@ -1287,7 +1306,11 @@ namespace ExtraRooms {
           await command("confirm-tikfinity");
         return;
       }
-      if (mode === "official" && !statusData.extraReady?.[id]) {
+      if (
+        mode === "official" &&
+        site.accountKind &&
+        !statusData.extraReady?.[id]
+      ) {
         root.querySelector<HTMLDetailsElement>(".source-method")!.open = true;
         return;
       }

@@ -26,6 +26,8 @@ SOOP 公开聊天室使用访客连接，无需登录。主播模式只向 SOOP 
 
 Picarto 使用公开频道接口核对直播状态。机器人模式按平台要求把本频道令牌放在加密聊天连接的请求路径中。只保存在本次运行的内存里，切换频道、清除凭据或退出即清除。请勿分享代理日志。此平台聊天仅供实时显示，约五分钟后清除，不提供导出。
 
+Altstream 使用公开接口读取频道状态和近期消息，默认只显示连接后的新事件。无需登录。手动加载频道表情时才会查询你指定的公开频道及贴图，图片保留在内存。
+
 Kick 主播取码与聊天相互独立。取码时只请求频道与推流码读取权限。应用密钥和平台令牌只用于本次请求。核对频道后，推流地址和密钥仅保存在内存。清除推流信息将停用该路，解除平台授权需在 Kick 账号中另行操作。
 
 选用 N Air 或本机接收时，只有掌握本次配对信息的程序才能提交事件。选用 TikFinity 时会连接本机运行的第三方应用。请核对账号和来源，并在使用前了解该应用与平台共享的数据。停止本机接收后，请按需另行关闭外部工具。
@@ -53,6 +55,8 @@ CiMe 公開聊天使用臨時訪客連線。官方模式核對頻道，依權限
 SOOP 公開聊天室採訪客連線，無須登入。實況主模式只將本頻道的存取權杖傳給 SOOP Open API，並使用獨立的臨時票證加入聊天室。權杖僅存於記憶體，切換實況主、移除憑證或結束程式即清除。請另至原應用程式撤銷授權。
 
 Picarto 使用公開頻道介面核對直播狀態。機器人模式依平台要求將本頻道權杖放在加密聊天連線的請求路徑中。僅存於本次執行的記憶體，切換頻道、清除憑證或結束程式後清除。請勿分享代理伺服器記錄。此平台聊天僅供即時顯示，約五分鐘後清除，無法匯出。
+
+Altstream 以公開介面讀取頻道狀態與近期訊息，預設只顯示連線後的新事件。無須登入。僅在手動載入頻道表情時查詢你指定的公開頻道與貼圖，圖片保留於記憶體。
 
 確認撤銷 Google 或 Twitch 授權時，本機會中斷該路聊天、清除訊息、關閉串流資訊讀取。成功重新授權、更換應用程式 ID 或撤銷時，會移除舊授權取得的欄位並停用使用這些欄位的轉推。手填值及舊版無來源紀錄的值會保留。網路失敗時會保留權杖供重試，請在帳戶後台核對授權狀態。如要讓原串流金鑰失效，請在平台重設。
 
@@ -93,6 +97,8 @@ CiMe public chat uses a temporary guest session. Creator access checks the chann
 SOOP public chat uses a guest connection without a login. The broadcaster option sends your channel access token only to the SOOP Open API and uses a separate short-lived ticket to join chat. The token stays in memory. Switching broadcasters, removing the credential or quitting clears it locally. Revoke access with the issuing application.
 
 Picarto uses its public channel API to check live status. The bot protocol puts the channel token in the encrypted chat connection’s request path. It stays in memory until you change channels, clear the credential or quit. Keep proxy logs private. Picarto chat is for live display only. It expires after about five minutes and cannot be exported.
+
+Altstream reads public channel status and recent events without signing in. Only new events are shown. Channel emotes use the public channel you enter and are loaded only on request. Images stay in memory.
 
 Disconnect a source, revoke its OAuth access, and clear its stored credentials in the platform settings. You can also review and revoke access directly with the provider. YouTube features are subject to YouTube’s Terms of Service and Google’s Privacy Policy.
 

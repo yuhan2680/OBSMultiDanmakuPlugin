@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 )
 
 var (
@@ -40,6 +42,8 @@ func channelReference(src, platform, input string) (string, error) {
 		host := strings.ToLower(u.Host)
 		var prefix string
 		switch {
+		case src == "altstream" && platform == "altstream" && host == "altstream.online":
+			prefix = "/"
 		case src == "7tv" && (host == "7tv.app" || host == "7tv.io"):
 			prefix = "/emote-sets/"
 		case src == "ffz" && platform == "twitch" && (host == "www.frankerfacez.com" || host == "frankerfacez.com" || host == "www2.frankerfacez.com"):
@@ -54,6 +58,11 @@ func channelReference(src, platform, input string) (string, error) {
 		ref = strings.TrimSuffix(id, "/")
 	}
 	switch {
+	case src == "altstream" && platform == "altstream":
+		ref = strings.ToLower(ref)
+		if _, err := rooms.Extra("altstream", ref); err == nil {
+			return ref, nil
+		}
 	case src == "twitch" && platform == "twitch" && ref == "":
 		return "", nil
 	case src == "7tv" && supported(src, platform) && sevenSet.MatchString(ref):
@@ -93,6 +102,8 @@ func (c *Cache) SyncChannel(ctx context.Context, src, platform, reference string
 func (c *Cache) channelDirectory(ctx context.Context, src, platform, ref string) ([]Item, error) {
 	var address string
 	switch src {
+	case "altstream":
+		return c.altstreamDirectory(ctx, ref)
 	case "7tv":
 		address = "https://7tv.io/v3/emote-sets/" + ref
 	case "bttv":

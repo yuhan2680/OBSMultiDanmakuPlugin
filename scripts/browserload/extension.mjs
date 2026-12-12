@@ -82,6 +82,7 @@ const [fixtureURL, expectedRoom] = {
     "ShowLive.tw / 264381",
   ],
   picarto: ["https://picarto.tv/chatpopout/264381", "Picarto / 264381"],
+  altstream: ["https://altstream.online/264381/chat", "Altstream / 264381"],
 }[platform];
 const fixtureHTML =
   '<!doctype html><meta charset="utf-8"><section id="public"><article class="row"><b>Old</b><span>fixture-history</span></article></section>';

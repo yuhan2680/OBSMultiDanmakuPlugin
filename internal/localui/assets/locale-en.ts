@@ -114,6 +114,14 @@ const englishCatalog: Record<string, string> = {
   赠送订阅: "Gifted a subscription",
   "SOOP 官方聊天室": "SOOP broadcaster chat",
   "Picarto · 官方机器人": "Picarto · Official bot",
+  "Altstream · 官方实时事件": "Altstream · Official live events",
+  "Altstream 公开频道链接或名称": "Public Altstream channel URL or name",
+  "Altstream · 官方轮询": "Altstream · Official polling",
+  "Altstream 仅能接收允许访问且无年龄限制的公开直播，请在原站核对频道":
+    "Check the channel on Altstream. Only accessible public streams without age restrictions are supported.",
+  "Altstream 请求过于频繁，请稍后再试":
+    "Altstream rate limit reached. Try again later.",
+  "Altstream 聊天连接中断": "Altstream chat disconnected",
   "Picarto 未开放此频道或机器人授权无效，请核对本人的公开频道与令牌":
     "Check that you own this public Picarto channel and your bot token is valid.",
   "Picarto 聊天连接中断": "Picarto chat disconnected",

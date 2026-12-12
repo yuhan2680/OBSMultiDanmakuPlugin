@@ -95,7 +95,7 @@ func (a *App) SetProtocol(profile string, in ProtocolEdit) error {
 	changes := map[string]string{}
 	supplied := account != "" || credential != ""
 	if supplied || in.Clear {
-		if !site.Supports("official") || in.Clear && supplied {
+		if site.AccountKind() == "" || in.Clear && supplied {
 			return errors.New("平台接口凭据格式无效")
 		}
 		if !in.Clear {

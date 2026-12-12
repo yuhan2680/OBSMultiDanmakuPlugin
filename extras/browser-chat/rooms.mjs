@@ -59,6 +59,11 @@ export function sourceRoom(raw) {
     if (!room || ["categories","directory","browse","following","search","video","settings","dashboard","auth","login","signup","account","subscriptions","clips","popout","store","terms-of-service","creator-dashboard"].includes(room)) return null;
     return {platform: "kick", room};
   }
+  if (u.hostname === "altstream.online") {
+    const room = /^\/([a-zA-Z0-9_-]{1,64})(?:\/chat)?\/?$/.exec(u.pathname)?.[1].toLowerCase();
+    if (!room || ["api","documentation","support","terms","guidelines","privacy","login","register","signup","logout","auth","oauth","dashboard","settings","account","profile","browse","discover","following","directory","category","categories","search","teams","notifications","clips","videos","admin","blog","about","help","chat","embed","contact","status","partners","rules"].includes(room)) return null;
+    return {platform: "altstream", room};
+  }
   if (["picarto.tv", "www.picarto.tv"].includes(u.hostname)) {
     const room = /^\/(?:chatpopout\/)?([a-zA-Z0-9_][a-zA-Z0-9_-]{0,39})\/?$/.exec(u.pathname)?.[1];
     if (!room || ["site","chatpopout","user","login","signup","account","register","settings","dashboard","profile","browse","explore","search","categories","directory","following","premium","shop","store","help","support","oauth","auth","privacy","terms","logout","videos","video","clips","embed","multistream","about","api","contact"].includes(room.toLowerCase())) return null;

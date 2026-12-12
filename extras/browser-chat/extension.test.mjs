@@ -25,6 +25,8 @@ test("identifies public rooms, preserving case and requiring distinct ShowLive p
     ["https://ci.me/@channel_3/live?ref=list","cime","channel_3"],
     ["https://play.sooplive.com/Channel_3/123?from=live","soop","channel_3/123"],
     ["https://picarto.tv/Artist_3","picarto","Artist_3"],
+    ["https://altstream.online/Artist_3","altstream","artist_3"],
+    ["https://altstream.online/Artist_3/chat?ref=test","altstream","artist_3"],
     ["https://www.picarto.tv/chatpopout/Artist_3?view=chat","picarto","Artist_3"],
     ["https://play.sooplive.co.kr/Test","soop","test"],
     ["https://play.afreecatv.com/chan/","soop","chan"],
@@ -40,6 +42,8 @@ test("identifies public rooms, preserving case and requiring distinct ShowLive p
   assert.deepEqual(sourceRoom("https://live.acfun.cn/room/984?showAvatar=false&theme=default"), {platform:"acfun",room:"984",surface:"acfun-obs"});
   assert.deepEqual(sourceRoom("https://live.acfun.cn/room/984?showAuthorclubOnly=true&theme=default"), {platform:"acfun",room:"984",surface:"acfun-obs-club"});
   for (const url of [
+    "https://altstream.online/terms","https://altstream.online/api/chat","https://altstream.online/Artist/chat/x","https://altstream.online.evil/Artist","https://altstream.online/Artist/videos",
+    "https://picarto.tv/site","https://picarto.tv/Artist/videos","https://picarto.tv/chatpopout/settings","https://picarto.tv.example.org/Artist",
     "https://live.acfun.cn/room/0","https://m.live.acfun.cn/room/12","https://live.acfun.cn/room/12?uid=2",
     "https://live.acfun.cn/room/12?showAuthorclubOnly=true&showAuthorclubOnly=false","https://live.acfun.cn/room/12?showAuthorClubOnly=true",
     "https://live.acfun.cn/room/12?theme=foo/bar","https://www.huya.com/search","https://www.huya.com/g",

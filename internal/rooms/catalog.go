@@ -25,6 +25,7 @@ var Sites = []Site{
 	{"kick", "Kick", "https://kick.com/", "channel", false, regexp.MustCompile("^[a-z0-9_][a-z0-9_-]{0,59}$")},
 	{"soop", "SOOP · 숲", "https://play.sooplive.com/", "channel", false, regexp.MustCompile("^[a-z0-9][a-z0-9_]{0,24}(/[1-9][0-9]{0,17})?$")},
 	{"picarto", "Picarto", "https://picarto.tv/", "Artist", false, regexp.MustCompile("^[A-Za-z0-9_][A-Za-z0-9_-]{0,39}$")},
+	{"altstream", "Altstream", "https://altstream.online/", "channel", false, regexp.MustCompile("^[a-z0-9_-]{1,64}$")},
 	{"chzzk", "CHZZK · 치지직", "https://chzzk.naver.com/live/", "0123456789abcdef0123456789abcdef", false, regexp.MustCompile("^[a-f0-9]{32}$")},
 	{"cime", "CiMe · 씨미", "https://ci.me/@", "channel", false, regexp.MustCompile("^[a-zA-Z0-9_][a-zA-Z0-9_-]{0,63}$")},
 	{"live17", "17LIVE", "https://17.live/en/live/", "12345678", true, regexp.MustCompile("^[1-9][0-9]{0,17}$")},
@@ -60,6 +61,12 @@ func Extra(platform, room string) (Room, error) {
 	if platform == "kick" {
 		switch room {
 		case "categories", "directory", "browse", "following", "search", "video", "settings", "dashboard", "auth", "login", "signup", "account", "subscriptions", "clips", "popout", "store", "terms-of-service", "creator-dashboard":
+			return Room{}, errLink
+		}
+	}
+	if platform == "altstream" {
+		switch room {
+		case "api", "documentation", "support", "terms", "guidelines", "privacy", "login", "register", "signup", "logout", "auth", "oauth", "dashboard", "settings", "account", "profile", "browse", "discover", "following", "directory", "category", "categories", "search", "teams", "notifications", "clips", "videos", "admin", "blog", "about", "help", "chat", "embed", "contact", "status", "partners", "rules":
 			return Room{}, errLink
 		}
 	}
@@ -113,6 +120,10 @@ func extraURL(u *url.URL, path string, parts []string) (Room, error) {
 		return Extra("twitcasting", path)
 	case "play.sooplive.com", "play.sooplive.co.kr", "play.afreecatv.com":
 		return Extra("soop", strings.ToLower(path))
+	case "altstream.online":
+		if len(parts) == 1 || len(parts) == 2 && parts[1] == "chat" {
+			return Extra("altstream", strings.ToLower(parts[0]))
+		}
 	case "picarto.tv", "www.picarto.tv":
 		if len(parts) == 2 && parts[0] == "chatpopout" {
 			return Extra("picarto", parts[1])

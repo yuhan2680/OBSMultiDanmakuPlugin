@@ -6,6 +6,7 @@ var EmotePacks;
         "7tv": "7TV",
         bttv: "BetterTTV",
         ffz: "FrankerFaceZ",
+        altstream: "Altstream",
     };
     const packs = new Map();
     const destinations = {
@@ -13,8 +14,11 @@ var EmotePacks;
         "7tv": ["twitch", "kick", "youtube"],
         bttv: ["twitch", "youtube"],
         ffz: ["twitch"],
+        altstream: ["altstream"],
     };
     function applicable(provider, channel) {
+        if (provider === "altstream" && !channel)
+            return [];
         if (provider === "ffz" && channel)
             return ["twitch", "youtube"];
         return destinations[provider];
@@ -92,7 +96,7 @@ var EmotePacks;
                 .get(code)
                 ?.find((v) => v.provider.endsWith("-local")
                 ? v.provider === e.platform + "-local"
-                : !inline &&
+                : (!inline || v.provider === "altstream") &&
                     e.platform === (v.platform || "twitch") &&
                     (v.provider !== "twitch" || native.has(v.id)));
             if (!item)
@@ -124,9 +128,13 @@ var EmotePacks;
         for (const word of text.matchAll(/\S+/gu)) {
             const value = word[0];
             if (!place(value, word.index, false) &&
-                value.includes("[") &&
+                (value.includes("[") ||
+                    (e.platform === "altstream" && value.includes(":"))) &&
                 !value.includes("://")) {
-                for (const code of value.matchAll(/\[[^\[\]\s]{1,94}\]/gu)) {
+                const tokens = e.platform === "altstream"
+                    ? /\[[^\[\]\s]{1,94}\]|:[A-Za-z0-9_+-]{1,54}:/gu
+                    : /\[[^\[\]\s]{1,94}\]/gu;
+                for (const code of value.matchAll(tokens)) {
                     place(code[0], word.index + code.index, true);
                     if (placed === 32)
                         break;
@@ -171,7 +179,11 @@ var EmotePacks;
             sync.textContent = I18n.t(channel ? "加载指定表情" : "加载公共表情包");
             if (refBox.hidden)
                 return;
-            if (source.value === "7tv") {
+            if (source.value === "altstream") {
+                refLabel.textContent = I18n.t("Altstream 公开频道链接或名称");
+                reference.placeholder = "https://altstream.online/channel";
+            }
+            else if (source.value === "7tv") {
                 refLabel.textContent = I18n.t("7TV 公开表情集链接或编号");
                 reference.placeholder = "https://7tv.app/emote-sets/…";
             }
@@ -190,6 +202,10 @@ var EmotePacks;
         };
         const selectProvider = () => {
             const before = target.value;
+            const channelOnly = source.value === "altstream";
+            if (channelOnly)
+                scope.value = "channel";
+            scope.disabled = channelOnly;
             target.replaceChildren();
             const ids = applicable(source.value, scope.value === "channel");
             for (const id of ids)
@@ -239,6 +255,7 @@ var EmotePacks;
                                     reference.disabled =
                                         false;
                 target.disabled = target.options.length === 1;
+                scope.disabled = source.value === "altstream";
             }
         };
         sync.onclick = () => void run(async () => {

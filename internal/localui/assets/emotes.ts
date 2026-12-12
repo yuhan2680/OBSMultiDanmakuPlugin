@@ -11,6 +11,7 @@ namespace EmotePacks {
     "7tv": "7TV",
     bttv: "BetterTTV",
     ffz: "FrankerFaceZ",
+    altstream: "Altstream",
   };
   const packs = new Map<string, PackItem[]>();
   const destinations: Record<string, string[]> = {
@@ -18,8 +19,10 @@ namespace EmotePacks {
     "7tv": ["twitch", "kick", "youtube"],
     bttv: ["twitch", "youtube"],
     ffz: ["twitch"],
+    altstream: ["altstream"],
   };
   function applicable(provider: string, channel: boolean) {
+    if (provider === "altstream" && !channel) return [];
     if (provider === "ffz" && channel) return ["twitch", "youtube"];
     return destinations[provider];
   }
@@ -83,7 +86,9 @@ namespace EmotePacks {
       if (current === generation) requested = 0;
     }
   }
-  export function render(e: ChatEvent): Node {
+  export function render(
+    e: Pick<ChatEvent, "text" | "emotes"> & { platform: string },
+  ): Node {
     const text = e.text || "";
     if (!count) return document.createTextNode(text);
     const fragment = document.createDocumentFragment();
@@ -105,7 +110,7 @@ namespace EmotePacks {
         ?.find((v) =>
           v.provider.endsWith("-local")
             ? v.provider === e.platform + "-local"
-            : !inline &&
+            : (!inline || v.provider === "altstream") &&
               e.platform === (v.platform || "twitch") &&
               (v.provider !== "twitch" || native.has(v.id)),
         );
@@ -138,10 +143,15 @@ namespace EmotePacks {
       const value = word[0];
       if (
         !place(value, word.index!, false) &&
-        value.includes("[") &&
+        (value.includes("[") ||
+          (e.platform === "altstream" && value.includes(":"))) &&
         !value.includes("://")
       ) {
-        for (const code of value.matchAll(/\[[^\[\]\s]{1,94}\]/gu)) {
+        const tokens =
+          e.platform === "altstream"
+            ? /\[[^\[\]\s]{1,94}\]|:[A-Za-z0-9_+-]{1,54}:/gu
+            : /\[[^\[\]\s]{1,94}\]/gu;
+        for (const code of value.matchAll(tokens)) {
           place(code[0], word.index! + code.index!, true);
           if (placed === 32) break;
         }
@@ -191,7 +201,10 @@ namespace EmotePacks {
       refBox.hidden = !channel || source.value === "twitch";
       sync.textContent = I18n.t(channel ? "加载指定表情" : "加载公共表情包");
       if (refBox.hidden) return;
-      if (source.value === "7tv") {
+      if (source.value === "altstream") {
+        refLabel.textContent = I18n.t("Altstream 公开频道链接或名称");
+        reference.placeholder = "https://altstream.online/channel";
+      } else if (source.value === "7tv") {
         refLabel.textContent = I18n.t("7TV 公开表情集链接或编号");
         reference.placeholder = "https://7tv.app/emote-sets/…";
       } else if (target.value === "youtube") {
@@ -207,6 +220,9 @@ namespace EmotePacks {
     };
     const selectProvider = () => {
       const before = target.value;
+      const channelOnly = source.value === "altstream";
+      if (channelOnly) scope.value = "channel";
+      scope.disabled = channelOnly;
       target.replaceChildren();
       const ids = applicable(source.value, scope.value === "channel");
       for (const id of ids) target.add(new Option(ExtraRooms.name(id), id));
@@ -252,6 +268,7 @@ namespace EmotePacks {
           reference.disabled =
             false;
         target.disabled = target.options.length === 1;
+        scope.disabled = source.value === "altstream";
       }
     };
     sync.onclick = () =>

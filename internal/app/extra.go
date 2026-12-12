@@ -190,7 +190,7 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice, desktopConfirme
 		return RoomConnection{Room: r, Next: "desktop", Detail: detail}, nil
 	}
 	c := chat.Config{Room: r.Room, Mode: mode}
-	if mode == "official" {
+	if mode == "official" && site.AccountKind() != "" {
 		account, errA := a.store.Get(id + "/account")
 		cred, errC := a.store.Get(id + "/credential")
 		if channel, _, _ := strings.Cut(r.Room, "/"); site.AccountKind() == "token" && channel != account {

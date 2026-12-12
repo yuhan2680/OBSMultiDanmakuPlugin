@@ -22,6 +22,8 @@ func TestCatalogRoundTrip(t *testing.T) {
 		}
 	}
 	cases := map[string][2]string{
+		"https://altstream.online/Artist_2/chat?ref=room":                         {"altstream", "artist_2"},
+		"altstream.online/Artist_2":                                               {"altstream", "artist_2"},
 		"https://picarto.tv/Artist_One?ref=room":                                  {"picarto", "Artist_One"},
 		"www.picarto.tv/chatpopout/Artist_One/":                                   {"picarto", "Artist_One"},
 		"https://play.sooplive.com/Example/123?from=live":                         {"soop", "example/123"},
@@ -59,6 +61,18 @@ func TestCatalogRoundTrip(t *testing.T) {
 		if _, err := Resolve(t.Context(), bad); err == nil {
 			t.Fatal("accepted", bad)
 		}
+	}
+}
+
+func TestAltstreamRoomBoundaries(t *testing.T) {
+	for _, addr := range []string{"altstream.online.evil/a", "altstream.online/api/chat", "altstream.online/Artist/videos", "altstream.online/TERMS", "altstream.online/documentation", "altstream.online/a/chat/x", "https://x@altstream.online/a", "altstream.online/a%2Fb"} {
+		if _, err := Resolve(t.Context(), addr); err == nil {
+			t.Fatal(addr)
+		}
+	}
+	site, ok := Lookup("altstream")
+	if !ok || site.DefaultMode() != "official" || site.AccountKind() != "" || !site.Supports("poll") || !site.Supports("official") || site.Supports("web") {
+		t.Fatal("wrong public protocols")
 	}
 }
 

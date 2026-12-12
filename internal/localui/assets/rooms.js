@@ -84,6 +84,11 @@ var RoomSetup;
                 note.textContent = local;
                 return;
             }
+            if (site.id === "altstream" &&
+                ["official", "poll"].includes(select.value)) {
+                note.textContent = ExtraRooms.altstreamHint(select.value === "poll");
+                return;
+            }
             if (select.value === "official" && site.id === "picarto") {
                 note.textContent = ExtraRooms.text("仅限自己的公开频道。连接后按提示获取机器人令牌，仅供实时显示。", "Your public channel only. Connect for bot token instructions. Live display only.", "僅限自己的公開頻道。連線後依提示取得機器人權杖，僅供即時顯示。");
                 return;
