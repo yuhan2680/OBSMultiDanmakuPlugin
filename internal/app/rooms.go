@@ -44,7 +44,7 @@ func (a *App) ConnectSelectedRoom(ctx context.Context, profileID, link string, t
 		return RoomConnection{}, err
 	}
 	if _, ok := rooms.Lookup(r.Platform); ok {
-		return a.connectExtra(r, choice)
+		return a.connectExtra(r, choice, false)
 	}
 	if choice != nil {
 		return RoomConnection{}, errors.New("直播间或协议已更改，请重新打开设置")

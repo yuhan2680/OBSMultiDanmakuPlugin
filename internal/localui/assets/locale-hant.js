@@ -1,6 +1,15 @@
 "use strict";
 // Traditional Chinese interface strings. Placeholders are filled with original values.
 const traditionalCatalog = {
+    核对并连接: "核對並連線",
+    "请在 TikFinity 核对频道，再点击房间旁的「核对并连接」": "請在 TikFinity 核對頻道，再點選房間旁的「核對並連線」",
+    "TikFinity · 第三方桌面工具": "TikFinity · 第三方桌面工具",
+    "已在本机 TikFinity 连接 @{0} 并获准读取本场互动？若频道不一致，请先在 TikFinity 中切换。": "已在本機 TikFinity 連接 @{0} 並獲准讀取本場互動？若頻道不一致，請先在 TikFinity 中切換。",
+    "请启动本机 TikFinity、核对频道并重新连接": "請啟動本機 TikFinity、核對頻道並重新連線",
+    "已连接本机 TikFinity，等待互动": "已連接本機 TikFinity，等待互動",
+    "TikFinity 已断开，请重新核对频道": "TikFinity 已中斷，請重新核對頻道",
+    "来自本机 TikFinity，频道已手动确认": "來自本機 TikFinity，頻道已手動確認",
+    "TikFinity 的频道或场次已更改，请核对后重新连接": "TikFinity 的頻道或場次已變更，請核對後重新連線",
     "本机接收 · 自有授权应用": "本機接收 · 自有授權應用程式",
     "N Air · 官方工具 HTTP 联动": "N Air · 官方工具 HTTP 連動",
     等待本场已配对的本机应用发送消息: "等待本場已配對的本機應用程式傳送訊息",

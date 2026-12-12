@@ -12,7 +12,10 @@ async function inChromium(html) {
   try {
     const fixture = path.join(directory, "comments.html");
     await writeFile(fixture, html);
+    // A relaunched Edge process loses its stdout pipe on Windows.
+    const edge = process.platform === "win32" && path.basename(process.env.CHAT_TEST_CHROMIUM).toLowerCase() === "msedge.exe";
     const {stdout, stderr} = await promisify(execFile)(process.env.CHAT_TEST_CHROMIUM, [
+      ...(edge ? ["--edge-skip-compat-layer-relaunch"] : []),
       "--headless=new", "--disable-gpu", "--disable-background-networking", "--disable-component-update",
       "--no-first-run", "--user-data-dir=" + path.join(directory, "profile"), "--virtual-time-budget=6000",
       "--dump-dom", pathToFileURL(fixture).href

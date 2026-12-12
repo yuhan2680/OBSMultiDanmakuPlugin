@@ -44,7 +44,8 @@ Windows 双击运行，浏览器会自动打开控制台。macOS 和 Linux 请�
 | TwitCasting | 可选浏览器扩展，或用自己的应用接入[官方只读 API](docs/rooms.md#选择接收方式)。 |
 | 抖音、快手 | 可选浏览器扩展。已有获批直播玩法的开发者还可接收[本场互动和匹配的指令](docs/interactive.md)。 |
 | 虎牙 | 浏览器扩展，或用获准的[主播小程序](extras/huya/README.md)接收同意分享的弹幕。 |
-| ShowLive.tw、TikTok | 安装[可选浏览器扩展](extras/browser-chat/README.md)，在已获许可的公开页面选择评论区，接收新增文字。 |
+| TikTok | 浏览器扩展，或在同一台电脑用 [TikFinity 桌面版](docs/tikfinity.md)接收互动。 |
+| ShowLive.tw | 安装[可选浏览器扩展](extras/browser-chat/README.md)，在已获许可的公开页面选择评论区，接收新增文字。 |
 
 如果你已有获准的直播应用，以上扩展平台也可以[在本机配对接收互动](docs/local-input.md)。
 

@@ -82,6 +82,21 @@ func TestBrowserProtocolChoice(t *testing.T) {
    const guide=method().querySelector(id==="huya"?'a[href$="/huya/README.md"]':'a[href$="/docs/interactive.md"]');
    if(statusData.chats[id].state!=="ACTION_REQUIRED"||!guide||guide.parentElement.hidden||method().querySelector("input").placeholder!=="https://example.org")throw Error("missing permission notice: "+id);
   }
+  field.value="https://www.tiktok.com/@example/live";
+  field.dispatchEvent(new Event("input"));
+  await wait(()=>document.querySelector('#room-protocol-mode [value="tikfinity"]'));
+  const desktop=document.querySelector("#room-protocol-mode");
+  desktop.value="tikfinity";
+  desktop.dispatchEvent(new Event("change"));
+  document.querySelector("#room-connect").click();
+  const confirmButton=()=>document.querySelector("#extra-tiktok .extra-head button");
+  await wait(()=>confirmButton()?.textContent.includes("核对并连接")&&statusData.chats.tiktok.state==="ACTION_REQUIRED");
+  let question="";
+  window.confirm=q=>{question=q;return false};
+  confirmButton().click();
+  await wait(()=>question.includes("@example")&&!confirmButton().disabled);
+  await refresh();
+  if(statusData.chats.tiktok.state!=="ACTION_REQUIRED")throw Error("connected without channel confirmation");
   await report("ok");
  }catch(e){await report(String(e.stack||e))}
 })()`)

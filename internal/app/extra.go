@@ -87,7 +87,7 @@ func (a *App) BrowserChat(profile, id, room, session string, entries []BrowserEn
 
 // All protocols share cancellation and event buffering. Only an explicitly
 // selected official source can read its own credentials. Caller holds op.
-func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice) (RoomConnection, error) {
+func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice, desktopConfirmed bool) (RoomConnection, error) {
 	id := r.Platform
 	settings := a.store.Settings()
 	mode := settings.ExtraMode(id)
@@ -130,6 +130,13 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice) (RoomConnection
 		a.states[id] = State{"DISCONNECTED", "请在浏览器中打开平台并选择获准读取的评论区"}
 		a.mu.Unlock()
 		return RoomConnection{Room: r, Next: "browser"}, nil
+	}
+	if mode == "tikfinity" && !desktopConfirmed {
+		const detail = "请在 TikFinity 核对频道，再点击房间旁的「核对并连接」"
+		a.mu.Lock()
+		a.states[id] = State{"ACTION_REQUIRED", detail}
+		a.mu.Unlock()
+		return RoomConnection{Room: r, Next: "desktop", Detail: detail}, nil
 	}
 	c := chat.Config{Room: r.Room, Mode: mode}
 	if mode == "official" {
@@ -200,8 +207,12 @@ func (a *App) ExtraAction(profile, id, room, action string) error {
 		return errors.New("直播间已更改，请重新选择")
 	}
 	switch action {
-	case "connect":
-		_, err = a.connectExtra(r, nil)
+	case "connect", "confirm-tikfinity":
+		explicit := action == "confirm-tikfinity"
+		if explicit && (id != "tiktok" || s.ExtraMode(id) != "tikfinity") {
+			return errors.New("直播间或协议已更改，请重新打开设置")
+		}
+		_, err = a.connectExtra(r, nil, explicit)
 		return err
 	case "disconnect":
 		a.stopJob(id)

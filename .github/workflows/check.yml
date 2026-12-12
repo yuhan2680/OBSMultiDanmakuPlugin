@@ -70,6 +70,26 @@ jobs:
       - name: Build the application for desktop acceptance
         shell: bash
         run: go build -trimpath -o "$RUNNER_TEMP/multistream.exe" ./cmd/multistream
+      - name: Test the console and browser extension in Chrome
+        if: runner.os == 'Linux'
+        run: |
+          export MULTISTREAM_TEST_CHROME="$(command -v google-chrome)"
+          test -x "$MULTISTREAM_TEST_CHROME"
+          CHAT_TEST_CHROMIUM="$MULTISTREAM_TEST_CHROME" node --test extras/browser-chat/chromium.test.mjs
+          go test -count=1 -v ./scripts/browserload
+      - name: Test the console and browser extension in Edge
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $edge = @("${env:ProgramFiles(x86)}", $env:ProgramFiles) |
+            ForEach-Object { Join-Path $_ 'Microsoft/Edge/Application/msedge.exe' } |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+          if (-not $edge) { throw 'Microsoft Edge was not found on this runner.' }
+          $env:MULTISTREAM_TEST_CHROME = $edge
+          $env:CHAT_TEST_CHROMIUM = $edge
+          node --test extras/browser-chat/chromium.test.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go test -count=1 -v ./scripts/browserload
       - name: Cross-compile standalone Windows executables
         if: runner.os == 'Linux'
         shell: bash

@@ -29,7 +29,9 @@ var RoomSetup;
                 expected,
                 mode: select.value,
             };
-            const local = ExtraRooms.localHint(select.value);
+            const local = select.value === "tikfinity"
+                ? ExtraRooms.tikHint()
+                : ExtraRooms.localHint(select.value);
             if (local) {
                 note.textContent = local;
                 return;
@@ -169,11 +171,13 @@ var RoomSetup;
         if (!platforms.includes(room.platform)) {
             await refresh();
             ExtraRooms.focus(room.platform, room.next === "credentials");
-            show(description(room, room.next === "credentials"
-                ? I18n.t(room.detail || "请配置本平台的官方接口凭据")
-                : room.next === "browser"
-                    ? ExtraRooms.text("等待浏览器接入", "Waiting for browser", "等待瀏覽器接入")
-                    : I18n.t("已识别")));
+            show(description(room, room.next === "desktop"
+                ? I18n.t(room.detail || "核对并连接")
+                : room.next === "credentials"
+                    ? I18n.t(room.detail || "请配置本平台的官方接口凭据")
+                    : room.next === "browser"
+                        ? ExtraRooms.text("等待浏览器接入", "Waiting for browser", "等待瀏覽器接入")
+                        : I18n.t("已识别")));
             return true;
         }
         const platform = room.platform;

@@ -1,5 +1,14 @@
 "use strict";
 const englishCatalog = {
+    核对并连接: "Verify and connect",
+    "请在 TikFinity 核对频道，再点击房间旁的「核对并连接」": "Check the channel in TikFinity, then use Verify and connect next to the room.",
+    "TikFinity · 第三方桌面工具": "TikFinity · Third-party desktop app",
+    "已在本机 TikFinity 连接 @{0} 并获准读取本场互动？若频道不一致，请先在 TikFinity 中切换。": "Have you connected to @{0} in TikFinity Desktop with permission to receive these events? Switch to the correct channel there before continuing.",
+    "请启动本机 TikFinity、核对频道并重新连接": "Start TikFinity Desktop, verify the channel and reconnect",
+    "已连接本机 TikFinity，等待互动": "Connected to TikFinity Desktop. Waiting for events.",
+    "TikFinity 已断开，请重新核对频道": "TikFinity disconnected. Recheck the channel.",
+    "来自本机 TikFinity，频道已手动确认": "Receiving TikFinity events for a manually verified channel",
+    "TikFinity 的频道或场次已更改，请核对后重新连接": "The TikFinity channel or broadcast has changed. Verify before reconnecting.",
     "本机接收 · 自有授权应用": "Local input · Your authorized app",
     "N Air · 官方工具 HTTP 联动": "N Air · HTTP integration",
     等待本场已配对的本机应用发送消息: "Waiting for events from the paired local app",

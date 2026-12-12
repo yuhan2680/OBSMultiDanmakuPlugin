@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -25,6 +26,7 @@ import (
 type field struct {
 	data   []byte
 	number uint64
+	wire   protowire.Type
 }
 type fields map[protowire.Number]field
 
@@ -36,7 +38,7 @@ func decode(raw []byte) (fields, error) {
 			return nil, errFormat
 		}
 		raw = raw[n:]
-		var value field
+		value := field{wire: typ}
 		switch typ {
 		case protowire.BytesType:
 			value.data, n = protowire.ConsumeBytes(raw)
@@ -91,6 +93,24 @@ func message(raw []byte, room string, emit func(chat.Event)) error {
 	if err != nil {
 		return err
 	}
+	meta, err := decode(packet[1].data)
+	if err != nil {
+		return err
+	}
+	if ref := meta[3].data; ref != nil {
+		origin, err := decode(ref)
+		if err != nil {
+			return err
+		}
+		source, err := decode(origin[1].data)
+		if err != nil {
+			return err
+		}
+		if n := source[1].number; n != 0 && room != "lv"+strconv.FormatUint(n, 10) {
+			return nil
+		}
+	}
+	// Check the origin before processing control frames, too.
 	// ChunkedMessage.state -> NicoliveState.program_status -> ProgramStatus.state.
 	if v := packet[4].data; v != nil {
 		state, err := decode(v)
@@ -112,40 +132,7 @@ func message(raw []byte, room string, emit func(chat.Event)) error {
 	if err != nil {
 		return err
 	}
-	kind := "text"
-	payload := msg[1].data
-	if payload == nil {
-		payload = msg[20].data
-	}
-	if payload == nil {
-		kind = "gift"
-		payload = msg[8].data
-	}
-	if payload == nil {
-		return nil
-	}
-	data, err := decode(payload)
-	if err != nil {
-		return err
-	}
-	meta, err := decode(packet[1].data)
-	if err != nil {
-		return err
-	}
-	if ref := meta[3].data; ref != nil {
-		origin, err := decode(ref)
-		if err != nil {
-			return err
-		}
-		source, err := decode(origin[1].data)
-		if err != nil {
-			return err
-		}
-		if n := source[1].number; n != 0 && room != "lv"+strconv.FormatUint(n, 10) {
-			return nil
-		}
-	}
-	e := chat.Event{Platform: "niconico", RoomID: room, Kind: kind, EventID: meta[1].text(), ReceivedAt: time.Now().UTC()}
+	e := chat.Event{Platform: "niconico", RoomID: room, EventID: meta[1].text(), ReceivedAt: time.Now().UTC()}
 	stamp, err := decode(meta[2].data)
 	if err != nil {
 		return err
@@ -153,11 +140,39 @@ func message(raw []byte, room string, emit func(chat.Event)) error {
 	if sec := stamp[1].number; sec > 0 && sec <= 253402300799 && stamp[2].number < 1e9 {
 		e.PublishedAt = time.Unix(int64(sec), int64(stamp[2].number)).UTC()
 	}
-	if kind == "text" {
+	if err := liveEvent(msg, &e); err != nil {
+		return err
+	}
+	if e.Kind != "" && strings.TrimSpace(e.Text) != "" {
+		emit(e)
+	}
+	return nil
+}
+
+// Decode only audience-facing messages. In particular a ranking, moderation
+// update or periodic state snapshot is not a new contribution.
+func liveEvent(msg fields, e *chat.Event) error {
+	var typ protowire.Number
+	for _, id := range [...]protowire.Number{1, 20, 8, 9, 7, 23} {
+		if msg[id].data != nil {
+			typ = id
+			break
+		}
+	}
+	if typ == 0 {
+		return nil
+	}
+	data, err := decode(msg[typ].data)
+	if err != nil {
+		return err
+	}
+	switch typ {
+	case 1, 20:
+		e.Kind = "text"
 		e.Text = data[1].text()
 		e.AuthorName = data[2].text()
 		e.AuthorID = data[6].text()
-		if e.AuthorID == "" && data[5].number > 0 {
+		if e.AuthorID == "" && data[6].data == nil && data[5].number > 0 && data[5].number <= math.MaxInt64 {
 			e.AuthorID = strconv.FormatUint(data[5].number, 10)
 		}
 		if e.AuthorName == "" {
@@ -170,7 +185,8 @@ func message(raw []byte, room string, emit func(chat.Event)) error {
 		if data[4].number == 1 {
 			e.Badges = "Premium"
 		}
-	} else {
+	case 8:
+		e.Kind = "gift"
 		e.Text = data[6].text()
 		if m := data[5].text(); m != "" {
 			if e.Text != "" {
@@ -182,15 +198,77 @@ func message(raw []byte, room string, emit func(chat.Event)) error {
 			e.Text = "ギフト"
 		}
 		e.AuthorName = data[3].text()
-		if data[2].number > 0 {
+		if data[2].number > 0 && data[2].number <= math.MaxInt64 {
 			e.AuthorID = strconv.FormatUint(data[2].number, 10)
 		}
-		if point, ok := data[4]; ok {
+		if point, ok := data[4]; ok && point.wire == protowire.VarintType && point.number <= math.MaxInt64 {
 			e.SourceUnits = fmt.Sprintf("%d pt", point.number)
 		}
+		if rank := data[7].number; rank > 0 && rank <= math.MaxInt32 {
+			e.Badges = fmt.Sprintf("貢献度 %d位", rank)
+		}
+	case 9:
+		return nicoad(data, e)
+	case 7:
+		switch {
+		case data[3].data != nil:
+			e.Kind, e.Text = "emotion", data[3].text()
+		case data[9].data != nil:
+			e.Kind, e.Text = "membership", data[9].text()
+		case data[10].data != nil:
+			e.Kind, e.Text = "level_up", data[10].text()
+		}
+	case 23:
+		// The broadcaster can hide notifications from the comments list.
+		if data[4].number != 1 {
+			return nil
+		}
+		switch data[1].number {
+		case 2:
+			e.Kind = "emotion"
+		case 7:
+			e.Kind = "membership"
+		case 8:
+			e.Kind = "level_up"
+		case 9:
+			e.Kind = "follow"
+		case 10:
+			e.Kind = "promotion"
+		}
+		e.Text = data[2].text()
 	}
-	if e.Text != "" {
-		emit(e)
+	return nil
+}
+
+func nicoad(data fields, e *chat.Event) error {
+	if v := data[2].data; v != nil {
+		// V1 only carries a cumulative total. Never attribute it to a viewer.
+		ad, err := decode(v)
+		if err != nil {
+			return err
+		}
+		e.Kind, e.Text = "promotion", ad[2].text()
+		if n, ok := ad[1]; ok && n.wire == protowire.VarintType && n.number <= math.MaxInt32 {
+			e.SourceUnits = fmt.Sprintf("合計 %d pt", n.number)
+		}
+	} else if v := data[1].data; v != nil {
+		ad, err := decode(v)
+		if err != nil || len(ad[1].data) == 0 {
+			return err
+		}
+		// V0 additionally contains the full ranking and total. Only latest
+		// describes this specific contribution.
+		latest, err := decode(ad[1].data)
+		if err != nil {
+			return err
+		}
+		e.Kind, e.AuthorName, e.Text = "promotion", latest[1].text(), latest[3].text()
+		if n, ok := latest[2]; ok && n.wire == protowire.VarintType && n.number <= math.MaxInt32 {
+			e.SourceUnits = fmt.Sprintf("%d pt", n.number)
+		}
+		if e.Text == "" && (e.AuthorName != "" || e.SourceUnits != "") {
+			e.Text = "ニコニ広告"
+		}
 	}
 	return nil
 }

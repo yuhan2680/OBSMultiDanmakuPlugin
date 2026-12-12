@@ -39,6 +39,13 @@ namespace ExtraRooms {
   export function availableIDs() {
     return Array.from(sites.keys());
   }
+  export function tikHint() {
+    return text(
+      "先在本机 TikFinity 连接同一主播。此方式需要手动核对频道。",
+      "Connect the same streamer in TikFinity Desktop and verify the channel manually.",
+      "先在本機 TikFinity 連接同一主播。此方式需要手動核對頻道。",
+    );
+  }
   export function localHint(mode: string) {
     if (mode === "nair")
       return text(
@@ -524,7 +531,8 @@ namespace ExtraRooms {
         ? I18n.t("已保存 · 留空保留原值")
         : "";
       if (callback && !saved) account.placeholder = "https://example.org";
-      const local = localHint(select.value);
+      const local =
+        select.value === "tikfinity" ? tikHint() : localHint(select.value);
       if (local) {
         hint.textContent = local;
         return;
@@ -650,6 +658,18 @@ namespace ExtraRooms {
     };
     const toggle = button("", async () => {
       if (card.active) return command("disconnect");
+      if (mode === "tikfinity") {
+        if (
+          confirm(
+            I18n.f(
+              "已在本机 TikFinity 连接 @{0} 并获准读取本场互动？若频道不一致，请先在 TikFinity 中切换。",
+              room,
+            ),
+          )
+        )
+          await command("confirm-tikfinity");
+        return;
+      }
       if (mode === "official" && !statusData.extraReady?.[id]) {
         root.querySelector<HTMLDetailsElement>(".source-method")!.open = true;
         return;
@@ -691,6 +711,17 @@ namespace ExtraRooms {
     root.append(head, state);
     if (site.protocols.length > 1) root.append(protocolPanel(card));
     if (localHint(mode)) root.append(localGuide(card));
+    if (mode === "tikfinity") {
+      const how = node("div", "extra-how", tikHint());
+      how.append(
+        " ",
+        link(
+          text("接入说明", "Setup", "接入說明"),
+          "https://github.com/yuhan2680/OBSMultiDanmakuPlugin/blob/main/docs/tikfinity.md",
+        ),
+      );
+      root.append(how);
+    }
     if (mode === "browser") {
       const hint = node(
         "p",
@@ -788,6 +819,8 @@ namespace ExtraRooms {
       like: text("点赞", "Like", "按讚"),
       share: text("分享", "Share", "分享"),
       promotion: text("应援", "Promotion", "應援"),
+      emotion: text("表情", "Emote", "表情"),
+      level_up: text("升级", "Level up", "升級"),
       raid: text("组团来访", "Raid", "組團來訪"),
     };
     return Object.hasOwnProperty.call(map, kind) ? map[kind] : "";
@@ -815,6 +848,8 @@ namespace ExtraRooms {
     ]
       .filter(Boolean)
       .join(" · ");
+    if (e.protocol === "tikfinity")
+      line.append(node("small", "extra-attribution", "TikFinity"));
     if (e.protocol === "nair" || e.protocol === "local")
       line.append(
         node(
@@ -928,11 +963,13 @@ namespace ExtraRooms {
       c.nav.lastElementChild!.setAttribute("data-state", code);
       const label = c.active
         ? I18n.t("断开")
-        : c.mode === "browser"
-          ? text("开启接收", "Enable", "開啟接收")
-          : c.mode === "official" && !s.extraReady?.[id]
-            ? I18n.t("设置")
-            : I18n.t("连接");
+        : c.mode === "tikfinity"
+          ? I18n.t("核对并连接")
+          : c.mode === "browser"
+            ? text("开启接收", "Enable", "開啟接收")
+            : c.mode === "official" && !s.extraReady?.[id]
+              ? I18n.t("设置")
+              : I18n.t("连接");
       if (c.toggle.textContent !== label) c.toggle.textContent = label;
     }
   }

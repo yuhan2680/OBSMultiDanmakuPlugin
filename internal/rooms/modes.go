@@ -15,6 +15,8 @@ func (s Site) Supports(mode string) bool {
 		return true
 	case "nair":
 		return s.ID == "niconico"
+	case "tikfinity":
+		return s.ID == "tiktok"
 	case "web":
 		return !s.Browser
 	case "poll":

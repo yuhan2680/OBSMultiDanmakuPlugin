@@ -11,6 +11,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -132,7 +134,13 @@ func startBrowserAtSize(t *testing.T, script, size string) browserFixture {
 	t.Cleanup(func() { server.Close() })
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	t.Cleanup(cancel)
-	cmd := exec.CommandContext(ctx, chrome, "--headless", "--disable-gpu", "--disable-background-networking", "--no-first-run", "--disable-component-update", "--window-size="+size, "--user-data-dir="+t.TempDir(), "http://"+host+"/test-start")
+	args := []string{"--headless", "--disable-gpu", "--disable-background-networking", "--no-first-run", "--disable-component-update", "--window-size=" + size, "--user-data-dir=" + t.TempDir()}
+	if runtime.GOOS == "windows" && strings.EqualFold(filepath.Base(chrome), "msedge.exe") {
+		// Keep ownership of this isolated test process through cancel/Wait.
+		// https://github.com/microsoft/playwright/blob/main/packages/playwright-core/src/server/chromium/chromiumSwitches.ts
+		args = append(args, "--edge-skip-compat-layer-relaunch")
+	}
+	cmd := exec.CommandContext(ctx, chrome, append(args, "http://"+host+"/test-start")...)
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
