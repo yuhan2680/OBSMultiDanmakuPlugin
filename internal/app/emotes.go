@@ -55,36 +55,35 @@ func (a *App) BiliEmotes(ctx context.Context, cache *emotes.Cache, room string) 
 		a.op.Unlock()
 		return emotes.Result{}, emotes.ErrBiliIcons
 	}
-	icons := a.Events.RecentIcons("bilibili", room, mode, emotes.BiliIconLimit)
+	icons := a.Events.RecentIcons("bilibili", room, mode, emotes.RecentIconLimit)
 	a.op.Unlock()
 	return cache.SyncBilibili(ctx, room, icons)
 }
 
-// Only images from the SDK's typed rich-text segments can be loaded.
-// A browser, relay or text-only message cannot request a file by name.
-func (a *App) AcFunEmotes(ctx context.Context, cache *emotes.Cache, room string) (emotes.Result, error) {
+// The room, protocol and profile must be current. RecentIcons accepts
+// only typed artwork from the corresponding protocol adapter.
+func (a *App) ExtraEmotes(ctx context.Context, cache *emotes.Cache, platform, room string) (emotes.Result, error) {
+	load := cache.SyncAcFun
+	missing := emotes.ErrAcFunIcons
+	switch platform {
+	case "acfun":
+	case "chzzk":
+		load, missing = cache.SyncChzzk, emotes.ErrChzzkIcons
+	case "showroom":
+		load, missing = cache.SyncShowroom, emotes.ErrShowroomIcons
+	default:
+		return emotes.Result{}, errors.New("表情集链接或公开编号不正确")
+	}
 	a.op.Lock()
 	cfg := a.store.Settings()
-	if room == "" || cfg.Extra["acfun"] != room || cfg.ExtraMode("acfun") != "web" || a.emoteCache.Load() != cache {
+	mode := cfg.ExtraMode(platform)
+	if room == "" || cfg.Extra[platform] != room || (mode != "web" && !(platform == "chzzk" && mode == "official")) || a.emoteCache.Load() != cache {
 		a.op.Unlock()
-		return emotes.Result{}, emotes.ErrAcFunIcons
+		return emotes.Result{}, missing
 	}
-	icons := a.Events.RecentIcons("acfun", room, "web", emotes.AcFunIconLimit)
+	icons := a.Events.RecentIcons(platform, room, mode, emotes.RecentIconLimit)
 	a.op.Unlock()
-	return cache.SyncAcFun(ctx, room, icons)
-}
-
-func (a *App) ChzzkEmotes(ctx context.Context, cache *emotes.Cache, room string) (emotes.Result, error) {
-	a.op.Lock()
-	cfg := a.store.Settings()
-	mode := cfg.ExtraMode("chzzk")
-	if room == "" || cfg.Extra["chzzk"] != room || (mode != "official" && mode != "web") || a.emoteCache.Load() != cache {
-		a.op.Unlock()
-		return emotes.Result{}, emotes.ErrChzzkIcons
-	}
-	icons := a.Events.RecentIcons("chzzk", room, mode, emotes.ChzzkIconLimit)
-	a.op.Unlock()
-	return cache.SyncChzzk(ctx, room, icons)
+	return load(ctx, room, icons)
 }
 
 func (a *App) TwitchEmotes(ctx context.Context, cache *emotes.Cache, channel bool) ([]emotes.Item, error) {

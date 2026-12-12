@@ -24,7 +24,7 @@ func TestChzzkImagesRequireSameProtocolAndRoom(t *testing.T) {
 		if err := a.store.Update(&cfg, nil, true); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := a.ChzzkEmotes(t.Context(), cache, expected); !errors.Is(err, emotes.ErrChzzkIcons) {
+		if _, err := a.ExtraEmotes(t.Context(), cache, "chzzk", expected); !errors.Is(err, emotes.ErrChzzkIcons) {
 			t.Fatal("unbound images", mode, err)
 		}
 	}
@@ -53,7 +53,7 @@ func TestAcFunIconsRequireCurrentRoomAndDirectMode(t *testing.T) {
 	a.Events.Publish(e)
 	check := func(room string) {
 		t.Helper()
-		if _, err := a.AcFunEmotes(t.Context(), cache, room); !errors.Is(err, emotes.ErrAcFunIcons) {
+		if _, err := a.ExtraEmotes(t.Context(), cache, "acfun", room); !errors.Is(err, emotes.ErrAcFunIcons) {
 			t.Fatal("unexpected image access", room, err)
 		}
 	}

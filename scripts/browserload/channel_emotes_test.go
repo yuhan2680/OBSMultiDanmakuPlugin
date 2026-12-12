@@ -125,6 +125,18 @@ func TestBrowserChannelEmotes(t *testing.T) {
   statusData.extraModes.chzzk="local";
   question="";await sync();
   check(!question&&requests.length===9,"loaded CHZZK images from local mode");
+  change(source,"showroom");
+  question="";await sync();
+  check(!question&&requests.length===9&&scope.disabled&&platform.disabled&&input.readOnly,"missing SHOWROOM room");
+  statusData.extraRooms={...statusData.extraRooms,showroom:"my_room"};
+  change(source,"showroom");
+  allow=false;await sync();
+  check(question.includes("SHOWROOM")&&question.includes("my_room")&&question.includes("24")&&requests.length===9,"missing SHOWROOM notice");
+  allow=true;await sync();
+  check(requests.length===10&&requests[9][0].provider==="showroom"&&requests[9][0].channel&&requests[9][0].reference==="my_room","missing gift images request");
+  statusData.extraModes.showroom="poll";
+  question="";await sync();
+  check(!question&&requests.length===10,"requested gifts during comment polling");
   change(source,"7tv");
   check(!scope.disabled&&!input.value&&!input.readOnly,"locked following provider");
   EmotePacks.setItems([
@@ -137,6 +149,7 @@ func TestBrowserChannelEmotes(t *testing.T) {
     {provider:"acfun",id:"a1",name:"acmini",platform:"acfun",roomID:"789",channel:true},
     {provider:"acfun",id:"a2",name:"acmini",platform:"acfun",roomID:"789",channel:true},
     {provider:"chzzk",id:"a1",name:"{:ok:}",platform:"chzzk",roomID:channel,channel:true},
+    {provider:"showroom",id:"gift1",name:"Twinkle star",platform:"showroom",roomID:"my_room",channel:true},
     {provider:"7tv",channel:true,id:"custom",name:"Cat",platform:"kick"},
     {provider:"7tv",id:"default",name:"Cat",platform:"kick"},
     {provider:"twitch",channel:true,id:"emotesv2_12",name:"Same",platform:"twitch"},
@@ -160,6 +173,12 @@ func TestBrowserChannelEmotes(t *testing.T) {
     check(images.length===2&&images[0].src.endsWith("/chzzk-channel-chzzk/a1")&&f.textContent==="😃안{:ok:}","CHZZK emote did not match message");
   }
   check(!cz("local").querySelector("img")&&!cz("browser").querySelector("img")&&!cz("official","other").querySelector("img")&&!cz("web",channel,[{id:"a1",offset:2}]).querySelector("img")&&!render("chzzk","{:ok:}"),"CHZZK label crossed a source or offset");
+  const sr=(overrides={})=>EmotePacks.render({platform:"showroom",protocol:"web",roomID:"my_room",kind:"gift",text:"Twinkle star",icons:[{id:"gift1"}],...overrides});
+  const gift=sr(),picture=gift.querySelector("img");
+  check(picture?.src.endsWith("/showroom-channel-showroom/gift1")&&gift.textContent.trim()==="Twinkle star"&&!picture.alt,"lost the gift label");
+  picture.dispatchEvent(new Event("error"));
+  check(!gift.querySelector("img")&&gift.textContent.trim()==="Twinkle star","gift fallback removed the name");
+  for(const other of [{protocol:"poll"},{protocol:"local"},{protocol:"browser"},{kind:"text"},{roomID:"another"},{text:"Twinkle star!"},{icons:[]}])check(!sr(other).querySelector("img"),"SHOWROOM gift matched unrelated message");
   check(render("twitch","Same","Same(emotesv2_12)").endsWith("/twitch-channel-twitch/emotesv2_12")&&!render("twitch","Same"),"native emote id mismatch");
   check(render("youtube","Third").endsWith("/ffz-channel-youtube/125"),"missing FFZ");
   check(render("altstream","你好:Wave:!").endsWith("/altstream-channel-altstream/alt123")&&!render("kick",":Wave:")&&!render("altstream","https://example.invalid/:Wave:"),"wrong inline sticker scope");

@@ -156,6 +156,11 @@ const englishCatalog: Record<string, string> = {
   "当前 Kick 频道": "Current Kick channel",
   "当前 AcFun 直播间": "Current AcFun room",
   "当前 CHZZK 频道": "Current CHZZK channel",
+  "当前 SHOWROOM 房间": "Current SHOWROOM room",
+  "请先在当前 SHOWROOM 房间收到带图礼物":
+    "Wait for a gift with artwork in the current SHOWROOM room.",
+  "加载 SHOWROOM 房间「{0}」最近收到的礼物图？仅在获准时继续。最多向 SHOWROOM 图片服务请求 24 张公开图片，不发送房间号、评论或登录凭据。":
+    "Load recent gift icons for SHOWROOM room “{0}”? Proceed only if permitted. Requests up to 24 public images from SHOWROOM without sending the room ID, messages or login credentials.",
   "请先接收当前 CHZZK 频道的原生表情":
     "Receive a native emote in the current CHZZK channel first.",
   "加载 CHZZK 频道「{0}」最近出现的表情？仅在获准时继续。最多向 Naver 图片服务请求 24 张图片，订阅表情的路径包含频道编号。不会发送聊天或登录凭据。":

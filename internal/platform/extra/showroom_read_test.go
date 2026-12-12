@@ -29,6 +29,9 @@ func TestShowroomLiveRead(t *testing.T) {
 			counts := map[string]int{}
 			err := tc.run(ctx, chat.Config{Room: room}, func(e chat.Event) {
 				counts[e.Kind]++
+				if e.Icons != nil {
+					counts["withArt"]++
+				}
 				if e.Badges != "" {
 					counts["badges"]++
 				}

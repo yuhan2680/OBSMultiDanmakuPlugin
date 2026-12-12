@@ -17,10 +17,12 @@ namespace EmotePacks {
     kick: "Kick",
     acfun: "AcFun",
     chzzk: "CHZZK",
+    showroom: "SHOWROOM",
     bilibili: I18n.t("哔哩哔哩"),
   };
   const packs = new Map<string, PackItem[]>();
   const positioned = (id: string) => id === "acfun" || id === "chzzk";
+  const giftImages = new Map<string, PackItem>();
   const positionedImages = new Map<string, PackItem>();
   const destinations: Record<string, string[]> = {
     twitch: ["twitch"],
@@ -32,12 +34,14 @@ namespace EmotePacks {
     kick: ["kick"],
     acfun: ["acfun"],
     chzzk: ["chzzk"],
+    showroom: ["showroom"],
     bilibili: ["bilibili"],
   };
   const channelOnlySource = (id: string) =>
     id === "altstream" ||
     id === "owncast" ||
     id === "kick" ||
+    id === "showroom" ||
     positioned(id) ||
     id === "bilibili";
   function applicable(provider: string, channel: boolean) {
@@ -59,6 +63,7 @@ namespace EmotePacks {
   export function setItems(items: PackItem[]) {
     packs.clear();
     positionedImages.clear();
+    giftImages.clear();
     count = 0;
     for (const item of items) {
       if (
@@ -69,9 +74,14 @@ namespace EmotePacks {
           : /^[a-z][a-z0-9]{0,31}-local$/.test(item.provider)) ||
         !/^[A-Za-z0-9_-]{1,96}$/.test(item.id) ||
         !item.name ||
-        /\s/.test(item.name)
+        (item.provider !== "showroom" && /\s/.test(item.name))
       )
         continue;
+      if (item.provider === "showroom") {
+        giftImages.set(item.id, item);
+        count++;
+        continue;
+      }
       const entries = packs.get(item.name) || [];
       entries.push(item);
       packs.set(item.name, entries);
@@ -111,11 +121,56 @@ namespace EmotePacks {
   export function render(
     e: Pick<ChatEvent, "text" | "emotes" | "protocol" | "roomID" | "icons"> & {
       platform: string;
+      kind?: string;
     },
   ): Node {
     const text = e.text || "";
     if (!count) return document.createTextNode(text);
     const fragment = document.createDocumentFragment();
+    const image = (item: PackItem, code: string, decorative = false) => {
+      const img = document.createElement("img");
+      img.alt = decorative ? "" : code;
+      img.title =
+        (providers[item.provider] ?? ExtraRooms.name(e.platform)) +
+        " · " +
+        code;
+      img.className = "cv-emote";
+      img.decoding = "async";
+      img.src =
+        "/api/emotes/image/" +
+        encodeURIComponent(session) +
+        "/" +
+        (item.channel
+          ? item.provider + "-channel-" + item.platform
+          : item.provider) +
+        "/" +
+        item.id;
+      img.onerror = () =>
+        decorative
+          ? img.remove()
+          : img.replaceWith(document.createTextNode(code));
+      return img;
+    };
+    // A gift label may include spaces or match a normal chat message.
+    // Decorate only the exact gift. Keep its text when the image loads.
+    if (
+      e.platform === "showroom" &&
+      e.kind === "gift" &&
+      e.protocol === "web" &&
+      e.roomID &&
+      e.icons?.length === 1
+    ) {
+      const art = giftImages.get(e.icons[0].id);
+      if (
+        art &&
+        art.roomID === e.roomID &&
+        art.name === text &&
+        !e.icons[0].offset
+      ) {
+        fragment.append(image(art, text, true), " ", text);
+        return fragment;
+      }
+    }
     // Source metadata distinguishes native Twitch emotes from identical
     // third-party codes. Bilibili's image key also binds the code to its file.
     const native = new Set(
@@ -153,25 +208,7 @@ namespace EmotePacks {
         );
       if (!item) return false;
       fragment.append(text.slice(last, index));
-      const img = document.createElement("img");
-      img.alt = code;
-      img.title =
-        (providers[item.provider] ?? ExtraRooms.name(e.platform)) +
-        " · " +
-        code;
-      img.className = "cv-emote";
-      img.decoding = "async";
-      img.src =
-        "/api/emotes/image/" +
-        encodeURIComponent(session) +
-        "/" +
-        (item.channel
-          ? item.provider + "-channel-" + item.platform
-          : item.provider) +
-        "/" +
-        item.id;
-      img.onerror = () => img.replaceWith(document.createTextNode(code));
-      fragment.append(img);
+      fragment.append(image(item, code));
       last = index + code.length;
       placed++;
       return true;
@@ -273,6 +310,7 @@ namespace EmotePacks {
         source.value === "owncast" ||
         source.value === "kick" ||
         positioned(source.value) ||
+        source.value === "showroom" ||
         source.value === "bilibili";
       if (source.value === "bilibili") {
         refLabel.textContent = I18n.t("当前哔哩哔哩房间");
@@ -282,6 +320,10 @@ namespace EmotePacks {
         refLabel.textContent = I18n.t("当前 AcFun 直播间");
         reference.value = statusData?.extraRooms?.acfun || "";
         reference.placeholder = I18n.t("请先接收当前 AcFun 直播间的富文本表情");
+      } else if (source.value === "showroom") {
+        refLabel.textContent = I18n.t("当前 SHOWROOM 房间");
+        reference.value = statusData?.extraRooms?.showroom || "";
+        reference.placeholder = I18n.t("请先在当前 SHOWROOM 房间收到带图礼物");
       } else if (source.value === "chzzk") {
         refLabel.textContent = I18n.t("当前 CHZZK 频道");
         reference.value = statusData?.extraRooms?.chzzk || "";
@@ -402,12 +444,24 @@ namespace EmotePacks {
             ))
         )
           throw new Error(I18n.t("请先接收当前 CHZZK 频道的原生表情"));
+        if (
+          provider === "showroom" &&
+          (!value ||
+            statusData?.extraRooms?.showroom !== value ||
+            (statusData?.extraModes?.showroom || "web") !== "web")
+        )
+          throw new Error(I18n.t("请先在当前 SHOWROOM 房间收到带图礼物"));
         if (shareReference && (!value || /[?#%\\\s]/.test(value)))
           throw Error(I18n.t("表情集链接或公开编号不正确"));
         let notice: string;
         if (provider === "bilibili")
           notice = I18n.f(
             "加载哔哩哔哩房间「{0}」最近出现的原生表情？最多向哔哩哔哩图片服务发送 24 个图片编号，不会发送房间号、弹幕或凭据。",
+            value,
+          );
+        else if (provider === "showroom")
+          notice = I18n.f(
+            "加载 SHOWROOM 房间「{0}」最近收到的礼物图？仅在获准时继续。最多向 SHOWROOM 图片服务请求 24 张公开图片，不发送房间号、评论或登录凭据。",
             value,
           );
         else if (provider === "chzzk")

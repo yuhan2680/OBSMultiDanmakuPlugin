@@ -153,6 +153,13 @@ Chrome 和 Edge 各两轮检查本机表情在连续中文、未知代码、图�
 - Windows x64 使用生产缓存和图片解码路径检查了两张公开样例，PNG 为 3,495 字节，GIF 为 73,093 字节。设 `MULTISTREAM_TEST_ACFUN_ICONS=1` 后可用 `go test -count=1 -run TestAcFunImagesPublicExamples ./internal/emotes` 复测。没有读取真实聊天或账号信息。
 - 本机消息样本覆盖工作进程传递、重复名称、汉字和 Emoji 前缀、无文字的图片、错误编号、外部链接、换房、过期及导出。Chrome、Edge 在 1280 × 840、390 × 780 下分别核对三种语言的确认、取消和渲染。实际直播间是否发送对应图片段需以平台为准。
 
+### SHOWROOM 实时礼物
+
+- Windows x64 分别以实时和轮询方式接收同一公开房间的事件。实时连接用时 2.71 秒，保持 75.29 秒，获得 105 条评论和 1 份可匹配图片的礼物。轮询连接用时 1.17 秒，保持 15.83 秒，获得 103 条评论。计数包括本场近期记录，未保存用户名或评论内容。
+- 公开目录样本含 219 种普通礼物和 25 项投票。选择其中两个公共礼物图独立验证，读到 6,750 和 3,258 字节的 PNG。设置 `MULTISTREAM_TEST_SHOWROOM_ICONS=1` 后运行 `go test -count=1 -v ./internal/emotes -run TestShowroomPublicGiftArt` 可复测，无需连接房间。
+- 对照[社区广播记录](https://github.com/CommentViewerCollection/MultiCommentViewer/blob/051863353d807868adb956265c1c40bc55004ae9/ShowRoomSitePlugin/MessageProvider.cs)与[协议解析](https://github.com/wzgrx/PureLive/blob/dd13848fc75c8e8ffdb5cc60ffded30ddff1f933/packages/live_danmaku/lib/src/sites/showroom.dart)，用本机 WebSocket 复核进房前后下播、开播、旧时间和错频道信号。礼物编号不明确时不猜标价。Chrome 和 Edge 验证三种语言的确认、取消和图片失败时保留文字。
+
+
 ### CHZZK 原生表情
 
 - 对照 [CHZZK 事件字段](https://chzzk.gitbook.io/chzzk/chzzk-api/session)和[网页协议样本](https://github.com/wzgrx/PureLive/blob/dd13848fc75c8e8ffdb5cc60ffded30ddff1f933/fixtures/chzzk/danmaku/S14-live/frames.jsonl)，本机测试覆盖聊天、匿名赞助、韩文和 Emoji 前缀、重复标记、链接中的同名文字、撤回、失效文件及频道切换。

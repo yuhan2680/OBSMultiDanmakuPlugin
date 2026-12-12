@@ -45,7 +45,7 @@ func TestBiliIconSource(t *testing.T) {
 		}
 	}
 	pack, err := cache.SyncBilibili(t.Context(), "123", icons)
-	if err != nil || requests != BiliIconLimit || len(pack.Items) != 23 || pack.Skipped != 1 {
+	if err != nil || requests != RecentIconLimit || len(pack.Items) != 23 || pack.Skipped != 1 {
 		t.Fatal(requests, len(pack.Items), err)
 	}
 	data, _ := json.Marshal(pack)

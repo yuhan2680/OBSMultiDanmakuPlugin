@@ -28,6 +28,8 @@ func (e Event) acceptsNativeIcons() bool {
 		return (e.Protocol == "web" || e.Protocol == "official") && (e.Kind == "text" || e.Kind == "gift")
 	case "bilibili":
 		return (e.Protocol == "web" || e.Protocol == "official") && e.Kind == "text"
+	case "showroom":
+		return e.Protocol == "web" && e.Kind == "gift"
 	case "acfun":
 		return e.Protocol == "web" && e.Kind == "text"
 	}
@@ -57,6 +59,13 @@ func (e *Event) AddIconAt(code, file string, offset int) {
 	*e.Icons = append(*e.Icons, NativeIcon{ID: hex.EncodeToString(sum[:16]), Code: code, Offset: offset, File: file})
 }
 
+func matchesIconText(e Event, v NativeIcon) bool {
+	if e.Platform == "showroom" {
+		return e.Text == v.Code && v.Offset == 0
+	}
+	return strings.Contains(e.Text, v.Code)
+}
+
 // RecentIcons returns distinct images only from the most recent uninterrupted
 // run of the same room and protocol. Short links may resolve to a different
 // room after a reconnect, even when the configured input did not change.
@@ -78,7 +87,7 @@ func (b *Buffer) RecentIcons(platform, room, mode string, limit int) []NativeIco
 			continue
 		}
 		for _, v := range *e.Icons {
-			if !seen[v.ID] && strings.Contains(e.Text, v.Code) {
+			if !seen[v.ID] && matchesIconText(e, v) {
 				seen[v.ID] = true
 				out = append(out, v)
 				if len(out) == limit {

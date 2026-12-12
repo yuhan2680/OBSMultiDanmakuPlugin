@@ -29,6 +29,7 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/acicon"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/czicon"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/owncast"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/sricon"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 )
 
@@ -116,7 +117,7 @@ func (c *Cache) list() []Item {
 	}
 	// Local imports come first. Within a provider, a specifically
 	// selected set takes precedence over the global dictionary.
-	for _, src := range []string{"altstream", "owncast", "kick", "bilibili", "acfun", "chzzk"} {
+	for _, src := range []string{"altstream", "owncast", "kick", "bilibili", "acfun", "chzzk", "showroom"} {
 		out = append(out, c.packs[channelKey(src, src)].items...)
 	}
 	for _, src := range []string{"twitch", "7tv", "bttv", "ffz"} {
@@ -471,7 +472,7 @@ func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool
 	pack := collection{images: map[string]Asset{}, targets: previous.targets}
 	if src == "twitch" {
 		pack.expires = start.Add(23 * time.Hour)
-	} else if src == "kick" || src == "bilibili" || src == "acfun" || src == "chzzk" {
+	} else if src == "kick" || src == "bilibili" || src == "acfun" || src == "chzzk" || src == "showroom" {
 		pack.expires = start.Add(time.Hour)
 	}
 	if len(pack.targets) == 0 {
@@ -493,7 +494,7 @@ func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool
 		if ctx.Err() != nil {
 			return Result{}, unavailable
 		}
-		if !idPattern.MatchString(item.ID) || !validName(item.Name) {
+		if !idPattern.MatchString(item.ID) || !validPackLabel(src, item.Name) {
 			continue
 		}
 		if _, ok := pack.images[item.ID]; !ok {
@@ -511,6 +512,9 @@ func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool
 			if src == "acfun" && acicon.Valid(item.stickerPath) {
 				address = acicon.Origin + item.stickerPath
 			}
+			if src == "showroom" && sricon.Valid(item.stickerPath) {
+				address = sricon.Origin + item.stickerPath
+			}
 			if src == "chzzk" {
 				address = czicon.URL(item.RoomID, item.Name, item.stickerPath)
 			}
@@ -521,7 +525,7 @@ func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool
 				continue
 			}
 			limit := maxImage
-			if (src == "altstream" || src == "owncast" || src == "bilibili" || src == "acfun" || src == "chzzk") && strings.HasSuffix(item.stickerPath, ".png") {
+			if item.stickerPath != "" && strings.HasSuffix(item.stickerPath, ".png") {
 				limit = maxStickerInput
 			}
 			b, err := fetch(ctx, client, address, limit)

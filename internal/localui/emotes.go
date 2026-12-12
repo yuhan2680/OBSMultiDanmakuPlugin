@@ -102,18 +102,12 @@ func (s *Server) emoteCommand(w http.ResponseWriter, r *http.Request, path strin
 					return true
 				}
 				pack, err = s.app.BiliEmotes(r.Context(), cache, data.Reference)
-			} else if data.Provider == "acfun" {
-				if !data.Channel || data.Platform != "acfun" || data.Reference == "" {
-					fail(w, 400, emotes.ErrAcFunIcons.Error())
+			} else if data.Provider == "acfun" || data.Provider == "chzzk" || data.Provider == "showroom" {
+				if !data.Channel || data.Platform != data.Provider || data.Reference == "" {
+					fail(w, 400, "表情集链接或公开编号不正确")
 					return true
 				}
-				pack, err = s.app.AcFunEmotes(r.Context(), cache, data.Reference)
-			} else if data.Provider == "chzzk" {
-				if !data.Channel || data.Platform != "chzzk" || data.Reference == "" {
-					fail(w, 400, emotes.ErrChzzkIcons.Error())
-					return true
-				}
-				pack, err = s.app.ChzzkEmotes(r.Context(), cache, data.Reference)
+				pack, err = s.app.ExtraEmotes(r.Context(), cache, data.Provider, data.Reference)
 			} else if data.Provider == "kick" {
 				if !data.Channel || data.Platform != "kick" || data.Reference == "" {
 					fail(w, 400, "请先添加对应的 Kick 频道")

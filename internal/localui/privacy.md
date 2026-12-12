@@ -46,6 +46,8 @@ AcFun 只读直连的富文本表情需手动确认加载。程序只向 ty2.a.k
 
 CHZZK 原生表情需手动确认。仅在获准时加载。向 ssl.pstatic.net 和 nng-phinf.pstatic.net 请求最近的图片，最多 24 张。订阅表情的路径包含当前频道编号。不会把消息正文或登录凭据发送到图片服务，缓存只保留在内存中约一小时。
 
+SHOWROOM 礼物图仅在手动确认后向 static.showroom-live.com 请求，每次最多 24 种。请求只含公开礼物图片编号和尺寸，不含房间号、消息或登录凭据。图片只在内存中保留约一小时。
+
 选用 N Air 或本机接收时，只有掌握本次配对信息的程序才能提交事件。选用 TikFinity 时会连接本机运行的第三方应用。请核对账号和来源，并在使用前了解该应用与平台共享的数据。停止本机接收后，请按需另行关闭外部工具。
 
 可选的哔哩哔哩 Web 登录凭据与推流凭据采用相同的存储方式。AcFun 的访客连接使用独立子进程。扩展房间标识和协议选择随直播方案保存和导出，官方接口凭据默认只在本次运行中保留。可选浏览器扩展只在手动开启后转发选定公开区域的新增作者、评论文字和主动选择的互动类型、消息编号、徽章、表情文字、金额、单位及撤回标记，不读取 Cookie。请勿选择私聊、付费区或个人资料。关闭接收或切换方案会使该接收会话失效。
@@ -67,6 +69,8 @@ Kick 聊天依本機接收時間約 23 小時後清除。只在擁有內容權�
 AcFun 唯讀直連的富文字表情需手動確認載入。程式只向 ty2.a.kwimgs.com 要求目前直播間最近的圖片，最多 24 個檔案，不傳送房間號碼、彈幕、訪客權杖或登入憑證。圖片在記憶體中快取約一小時。
 
 CHZZK 原生表情需要手動確認。僅在獲准時載入。向 ssl.pstatic.net 和 nng-phinf.pstatic.net 請求最近的圖片，最多 24 張。訂閱表情的路徑包含目前頻道編號。不會將訊息內容或登入憑證傳送至圖片服務，快取僅在記憶體中保留約一小時。
+
+SHOWROOM 禮物圖片僅在手動確認後向 static.showroom-live.com 請求，每次最多 24 種。請求只含公開禮物圖片編號與尺寸，不含房間號碼、訊息或登入憑證。圖片只在記憶體中保留約一小時。
 
 虎牙、快手和 TwitCasting 的唯讀直連需逐次確認許可。快手會讀取公開直播頁，將場次編號與分頁游標送至 livev.m.chenzhongtech.com。這些直連不使用登入 Cookie 或平台應用程式憑證。
 
@@ -123,6 +127,8 @@ When you confirm loading Bilibili emotes, the app requests up to 24 recent image
 For AcFun rich-text chat, confirming a download requests up to 24 recent images from ty2.a.kwimgs.com. Only the image identifiers are sent. The room number, chat, guest token and login credentials stay out of those requests. The in-memory image cache expires after about an hour.
 
 Load CHZZK emotes only with permission. After confirmation, the app requests up to 24 recent images from ssl.pstatic.net and nng-phinf.pstatic.net. Subscription paths include the current channel ID. The request excludes messages and login credentials. Images stay in memory for about an hour.
+
+After confirmation, SHOWROOM requests up to 24 gift images from static.showroom-live.com. Only the public gift IDs and image sizes are sent. These requests exclude room IDs, chat and login credentials. Images stay in memory for about an hour.
 
 The system keyring holds credentials unless the operator chooses session-only storage. The OBS pairing password stays in memory for the connection. Up to 5,000 chat events are retained in memory, with YouTube events removed after approximately 29 days. Twitch messages and official emotes expire after about 23 hours. Your own imported images are separate. Exiting the app clears the session. Clearing local history leaves the original platform messages intact. The operator can explicitly export one channel’s messages and is responsible for deleting the downloaded file. Redacted diagnostics contain environment information, states and counters. Syncing emotes contacts the selected providers. Twitch verifies your own channel for its custom emotes. Third-party directories receive only the public reference you choose to submit. The console never forwards Twitch or YouTube credentials or chat contents to those directories. Enabling release notices contacts this repository’s GitHub Releases endpoint.
 
