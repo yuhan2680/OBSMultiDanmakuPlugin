@@ -1,5 +1,6 @@
 * text=auto
 *.go text eol=lf
+*.sh text eol=lf
 *.proto text eol=lf
 internal/localui/assets/*.html text eol=lf
 internal/localui/assets/*.js text eol=lf

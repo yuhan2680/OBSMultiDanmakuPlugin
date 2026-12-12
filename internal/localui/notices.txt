@@ -676,6 +676,9 @@ Public License instead of this License.  But first, please read
 <https://www.gnu.org/licenses/why-not-lgpl.html>.
 
 YouTube stream_list.proto and generated bindings. Google Developers code sample, Apache License 2.0. https://developers.google.com/youtube/data/live/streaming-live-chat
+Local changes: Go package option and the google.protobuf.Duration import.
+
+Arm log2 code in github.com/molecule-man/go-brrr uses its MIT option.
 
 cloud.google.com/go/auth v0.24.1-0.20261001053825-dbc26066f70a / LICENSE
 cloud.google.com/go/auth/oauth2adapt v0.3.1 / LICENSE
@@ -890,6 +893,23 @@ Apache License
    See the License for the specific language governing permissions and
    limitations under the License.
 
+cloud.google.com/go/auth v0.24.1-0.20261001053825-dbc26066f70a / source file copyright notices
+
+Copyright 2023 Google LLC
+Copyright 2024 Google LLC
+Copyright 2025 Google LLC
+Copyright 2026 Google LLC
+
+cloud.google.com/go/auth/oauth2adapt v0.3.1 / source file copyright notices
+
+Copyright 2023 Google LLC
+
+cloud.google.com/go/compute/metadata v0.10.0 / source file copyright notices
+
+Copyright 2014 Google LLC
+Copyright 2021 Google LLC
+Copyright 2024 Google LLC
+
 facette.io/natsort v0.0.0-20181210072756-2cd4dd1e2dcb / LICENSE
 
 Copyright (c) 2015, Vincent Batoufflet and Marc Falzon
@@ -921,6 +941,10 @@ INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
 CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
+
+github.com/Workiva/go-datastructures v1.1.5 / source file copyright notices
+
+Copyright 2014 Workiva, LLC
 
 github.com/abema/go-mp4 v1.7.4 / LICENSE
 
@@ -967,6 +991,16 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+github.com/andybalholm/brotli v1.3.0 / source file copyright notices
+
+Copyright 2010 Google Inc. All Rights Reserved.
+Copyright 2013 Google Inc. All Rights Reserved.
+Copyright 2014 Google Inc. All Rights Reserved.
+Copyright 2015 Google Inc. All Rights Reserved.
+Copyright 2016 Google Inc. All Rights Reserved.
+Copyright 2017 Google Inc. All Rights Reserved.
+Copyright 2018 Google Inc. All Rights Reserved.
 
 github.com/bluenviron/gortmplib v1.0.7 / LICENSE
 
@@ -1308,6 +1342,17 @@ Apache License
    See the License for the specific language governing permissions and
    limitations under the License.
 
+github.com/go-logr/logr v1.4.4 / source file copyright notices
+
+Copyright 2019 The logr Authors.
+Copyright 2020 The logr Authors.
+Copyright 2021 The logr Authors.
+Copyright 2023 The logr Authors.
+
+github.com/go-logr/stdr v1.2.2 / source file copyright notices
+
+Copyright 2019 The logr Authors.
+
 github.com/godbus/dbus/v5 v5.2.2 / LICENSE
 
 Copyright (c) 2013, Georg Reinke (<guelfey at gmail dot com>), Google
@@ -1335,6 +1380,12 @@ PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
 LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
 NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+github.com/google/s2a-go v0.1.11 / source file copyright notices
+
+Copyright 2021 Google LLC
+Copyright 2022 Google LLC
+Copyright 2023 Google LLC
 
 github.com/google/uuid v1.6.0 / LICENSE
 
@@ -1366,6 +1417,18 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+github.com/google/uuid v1.6.0 / source file copyright notices
+
+Copyright 2016 Google Inc. All rights reserved.
+Copyright 2017 Google Inc. All rights reserved.
+Copyright 2018 Google Inc. All rights reserved.
+Copyright 2021 Google Inc. All rights reserved.
+Copyright 2023 Google Inc. All rights reserved.
+
+github.com/googleapis/enterprise-certificate-proxy v0.3.25 / source file copyright notices
+
+Copyright 2022 Google LLC.
+
 github.com/googleapis/gax-go/v2 v2.27.0 / LICENSE
 
 Copyright 2016, Google Inc.
@@ -1395,6 +1458,68 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+github.com/googleapis/gax-go/v2 v2.27.0 / apierror/internal/proto/custom_error.pb.go
+
+Copyright 2022 Google LLC
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+github.com/googleapis/gax-go/v2 v2.27.0 / apierror/internal/proto/error.pb.go
+
+Copyright 2021 Google LLC
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+github.com/googleapis/gax-go/v2 v2.27.0 / internal/version.go
+
+Copyright 2026 Google LLC
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+github.com/googleapis/gax-go/v2 v2.27.0 / source file copyright notices
+
+Copyright 2016, Google Inc.
+Copyright 2018, Google Inc.
+Copyright 2021 Google LLC
+Copyright 2021, Google Inc.
+Copyright 2022 Google LLC
+Copyright 2022, Google Inc.
+Copyright 2023, Google Inc.
+Copyright 2024, Google Inc.
+Copyright 2025, Google Inc.
+Copyright 2026 Google LLC
+Copyright 2026, Google Inc.
 
 github.com/klauspost/compress v1.20.5 / LICENSE
 
@@ -1733,6 +1858,19 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+github.com/klauspost/compress v1.20.5 / source file copyright notices
+
+Copyright (c) 2015 Klaus Post
+Copyright 2009 The Go Authors. All rights reserved.
+Copyright 2010 The Go Authors. All rights reserved.
+Copyright 2011 The Snappy-Go Authors. All rights reserved.
+Copyright 2016 The Go Authors. All rights reserved.
+Copyright 2016 The Snappy-Go Authors. All rights reserved.
+Copyright 2018 Klaus Post. All rights reserved.
+Copyright 2019+ Klaus Post. All rights reserved.
+Copyright 2020+ Klaus Post. All rights reserved.
+Copyright 2025+ Klaus Post. All rights reserved.
+
 github.com/makiuchi-d/gozxing v0.1.1 / LICENSE
 
 MIT License
@@ -1988,6 +2126,20 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+github.com/molecule-man/go-brrr v1.3.2-0.20261101111244-7f3bd1ff320b / internal/encoder/log2.go
+
+Ported from the FMA path of log2 in ARM Optimized Routines
+(math/log2.c, math/log2_data.c):
+
+Copyright (c) 2018-2025, Arm Limited.
+SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+
+glibc builds its log2 from the same code. Its result affects q10/q11 output.
+
+github.com/molecule-man/go-brrr v1.3.2-0.20261101111244-7f3bd1ff320b / source file copyright notices
+
+Copyright (c) 2018-2025, Arm Limited.
 
 github.com/orzogc/acfundanmu v0.0.0-20261022015900-61914a0a3099 / LICENSE
 
@@ -2846,6 +2998,26 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+github.com/zalando/go-keyring v0.2.8 / keyring_darwin.go
+
+Copyright 2013 Google Inc. All Rights Reserved.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+github.com/zalando/go-keyring v0.2.8 / source file copyright notices
+
+Copyright 2013 Google Inc. All Rights Reserved.
+
 go go1.26.12 / LICENSE
 go go1.26.12 / src/vendor/golang.org/x/crypto/LICENSE
 go go1.26.12 / src/vendor/golang.org/x/net/LICENSE
@@ -2919,6 +3091,38 @@ implementation of Go constitutes direct or contributory patent
 infringement, or inducement of patent infringement, then any patent
 rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
+
+go go1.26.12 / source file copyright notices
+
+Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+Copyright (C) 2004 by Sun Microsystems, Inc. All rights reserved.
+Copyright (c) 2015-2020 The fiat-crypto Authors. All rights reserved.
+Copyright (c) 2016 The Go Authors. All rights reserved.
+Copyright (c) 2017 The Go Authors. All rights reserved.
+Copyright (c) 2019 The Go Authors. All rights reserved.
+Copyright (c) 2021 The Go Authors. All rights reserved.
+Copyright 1984, 1987, 1989, 1992, 2000 by Stephen L. Moshier
+Copyright 2009 The Go Authors. All rights reserved.
+Copyright 2009,2010 The Go Authors. All rights reserved.
+Copyright 2009-2010 The Go Authors. All rights reserved.
+Copyright 2010 The Go Authors. All rights reserved.
+Copyright 2011 The Go Authors. All rights reserved.
+Copyright 2012 The Go Authors. All rights reserved.
+Copyright 2013 The Go Authors. All rights reserved.
+Copyright 2014 The Go Authors. All rights reserved.
+Copyright 2015 The Go Authors. All rights reserved.
+Copyright 2016 The Go Authors. All rights reserved.
+Copyright 2017 The Go Authors. All rights reserved.
+Copyright 2018 The Go Authors. All rights reserved.
+Copyright 2019 The Go Authors. All rights reserved.
+Copyright 2020 The Go Authors. All rights reserved.
+Copyright 2021 The Go Authors. All rights reserved.
+Copyright 2022 The Go Authors. All rights reserved.
+Copyright 2023 The Go Authors. All rights reserved.
+Copyright 2024 The Go Authors. All rights reserved.
+Copyright 2025 The Go Authors. All rights reserved.
+Copyright 2026 The Go Authors. All rights reserved.
+Copyright © 1994-1999 Lucent Technologies Inc. All rights reserved.
 
 go go1.26.12 / src/crypto/internal/boring/LICENSE
 
@@ -3124,6 +3328,138 @@ Some files from Intel carry the following license:
 # LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
 # NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 # SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+go go1.26.12 / src/crypto/internal/fips140/aes/aes_generic.go
+
+This Go implementation is derived in part from the reference
+ANSI C implementation, which carries the following notice:
+
+rijndael-alg-fst.c
+
+@version 3.0 (December 2000)
+
+Optimised ANSI C code for the Rijndael cipher (now AES)
+
+@author Vincent Rijmen <vincent.rijmen@esat.kuleuven.ac.be>
+@author Antoon Bosselaers <antoon.bosselaers@esat.kuleuven.ac.be>
+@author Paulo Barreto <paulo.barreto@terra.com.br>
+
+This code is hereby placed in the public domain.
+
+THIS SOFTWARE IS PROVIDED BY THE AUTHORS ''AS IS'' AND ANY EXPRESS
+OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHORS OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+go go1.26.12 / src/crypto/internal/fips140/edwards25519/scalar.go
+
+fiat-crypto code comes under the following license.
+
+Copyright (c) 2015-2020 The fiat-crypto Authors. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+1. Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+
+THIS SOFTWARE IS PROVIDED BY the fiat-crypto authors "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL Berkeley Software Design,
+Inc. BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+go go1.26.12 / src/math/acosh.go
+go go1.26.12 / src/math/asinh.go
+go go1.26.12 / src/math/atanh.go
+go go1.26.12 / src/math/erf.go
+go go1.26.12 / src/math/expm1.go
+go go1.26.12 / src/math/j0.go
+go go1.26.12 / src/math/j1.go
+go go1.26.12 / src/math/jn.go
+go go1.26.12 / src/math/lgamma.go
+go go1.26.12 / src/math/log.go
+go go1.26.12 / src/math/log1p.go
+go go1.26.12 / src/math/remainder.go
+go go1.26.12 / src/math/sqrt.go
+
+Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+
+Developed at SunPro, a Sun Microsystems, Inc. business.
+Permission to use, copy, modify, and distribute this
+software is freely granted, provided that this notice
+is preserved.
+
+go go1.26.12 / src/math/cbrt.go
+
+Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+
+Developed at SunSoft, a Sun Microsystems, Inc. business.
+Permission to use, copy, modify, and distribute this
+software is freely granted, provided that this notice
+is preserved.
+
+go go1.26.12 / src/math/exp.go
+
+Copyright (C) 2004 by Sun Microsystems, Inc. All rights reserved.
+
+Permission to use, copy, modify, and distribute this
+software is freely granted, provided that this notice
+is preserved.
+
+go go1.26.12 / src/math/exp_amd64.s
+
+The method is based on a paper by Naoki Shibata: "Efficient evaluation
+methods of elementary functions suitable for SIMD computation", Proc.
+of International Supercomputing Conference 2010 (ISC'10), pp. 25 -- 32
+(May 2010). The paper is available at
+https://link.springer.com/article/10.1007/s00450-010-0108-2
+
+The original code and the constants below are from the author's
+implementation available at http://freshmeat.net/projects/sleef.
+The README file says, "The software is in public domain.
+You can use the software without any obligation."
+
+go go1.26.12 / src/runtime/memmove_amd64.s
+
+Derived from Inferno's libkern/memmove-386.s (adapted for amd64)
+https://bitbucket.org/inferno-os/inferno-os/src/master/libkern/memmove-386.s
+
+Copyright © 1994-1999 Lucent Technologies Inc. All rights reserved.
+Revisions Copyright © 2000-2007 Vita Nuova Holdings Limited (www.vitanuova.com).  All rights reserved.
+Portions Copyright 2009 The Go Authors. All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 
 go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.69.0 / LICENSE
 go.opentelemetry.io/otel v1.47.0 / LICENSE
@@ -3385,6 +3721,82 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
+go.uber.org/atomic v1.11.0 / source file copyright notices
+
+Copyright (c) 2020 Uber Technologies, Inc.
+Copyright (c) 2020-2022 Uber Technologies, Inc.
+Copyright (c) 2020-2023 Uber Technologies, Inc.
+Copyright (c) 2021 Uber Technologies, Inc.
+Copyright (c) 2021-2022 Uber Technologies, Inc.
+Copyright (c) 2022 Uber Technologies, Inc.
+
+golang.org/x/crypto v0.61.0 / source file copyright notices
+
+Copyright 2012 The Go Authors. All rights reserved.
+Copyright 2014 The Go Authors. All rights reserved.
+Copyright 2016 The Go Authors. All rights reserved.
+Copyright 2017 The Go Authors. All rights reserved.
+Copyright 2018 The Go Authors. All rights reserved.
+Copyright 2025 The Go Authors. All rights reserved.
+
+golang.org/x/net v0.65.0 / source file copyright notices
+
+Copyright 2010 The Go Authors. All rights reserved.
+Copyright 2011 The Go Authors. All rights reserved.
+Copyright 2012 The Go Authors. All rights reserved.
+Copyright 2014 The Go Authors. All rights reserved.
+Copyright 2015 The Go Authors. All rights reserved.
+Copyright 2016 The Go Authors. All rights reserved.
+Copyright 2017 The Go Authors. All rights reserved.
+Copyright 2018 The Go Authors. All rights reserved.
+Copyright 2021 The Go Authors. All rights reserved.
+Copyright 2023 The Go Authors. All rights reserved.
+Copyright 2024 The Go Authors. All rights reserved.
+Copyright 2025 The Go Authors. All rights reserved.
+Copyright 2026 The Go Authors. All rights reserved.
+
+golang.org/x/oauth2 v0.38.0 / source file copyright notices
+
+Copyright 2014 The Go Authors. All rights reserved.
+Copyright 2015 The Go Authors. All rights reserved.
+Copyright 2017 The Go Authors. All rights reserved.
+Copyright 2018 The Go Authors. All rights reserved.
+Copyright 2020 The Go Authors. All rights reserved.
+Copyright 2021 The Go Authors. All rights reserved.
+Copyright 2022 The Go Authors. All rights reserved.
+Copyright 2023 The Go Authors. All rights reserved.
+Copyright 2024 The Go Authors. All rights reserved.
+
+golang.org/x/sys v0.51.0 / source file copyright notices
+
+Copyright 2009 The Go Authors. All rights reserved.
+Copyright 2009,2010 The Go Authors. All rights reserved.
+Copyright 2010 The Go Authors. All rights reserved.
+Copyright 2011 The Go Authors. All rights reserved.
+Copyright 2012 The Go Authors. All rights reserved.
+Copyright 2014 The Go Authors. All rights reserved.
+Copyright 2015 The Go Authors. All rights reserved.
+Copyright 2016 The Go Authors. All rights reserved.
+Copyright 2017 The Go Authors. All rights reserved.
+Copyright 2018 The Go Authors. All rights reserved.
+Copyright 2019 The Go Authors. All rights reserved.
+Copyright 2020 The Go Authors. All rights reserved.
+Copyright 2021 The Go Authors. All rights reserved.
+Copyright 2022 The Go Authors. All rights reserved.
+Copyright 2023 The Go Authors. All rights reserved.
+Copyright 2024 The Go Authors. All rights reserved.
+Copyright 2025 The Go Authors. All rights reserved.
+Copyright 2026 The Go Authors. All rights reserved.
+
+golang.org/x/text v0.45.0 / source file copyright notices
+
+Copyright 2011 The Go Authors. All rights reserved.
+Copyright 2013 The Go Authors. All rights reserved.
+Copyright 2014 The Go Authors. All rights reserved.
+Copyright 2015 The Go Authors. All rights reserved.
+Copyright 2016 The Go Authors. All rights reserved.
+Copyright 2019 The Go Authors. All rights reserved.
+
 golang.org/x/xerrors v0.0.0-20200804184101-5ec99f83aff1 / LICENSE
 
 Copyright (c) 2019 The Go Authors. All rights reserved.
@@ -3414,6 +3826,12 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+golang.org/x/xerrors v0.0.0-20200804184101-5ec99f83aff1 / source file copyright notices
+
+Copyright 2011 The Go Authors. All rights reserved.
+Copyright 2018 The Go Authors. All rights reserved.
+Copyright 2019 The Go Authors. All rights reserved.
 
 google.golang.org/api v0.317.0 / LICENSE
 
@@ -3475,6 +3893,31 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+google.golang.org/api v0.317.0 / source file copyright notices
+
+Copyright 2011 Google LLC. All rights reserved.
+Copyright 2012 Google LLC. All rights reserved.
+Copyright 2013 Google LLC. All rights reserved.
+Copyright 2013 Joshua Tacoma. All rights reserved.
+Copyright 2015 Google LLC.
+Copyright 2015 The Go Authors. All rights reserved.
+Copyright 2016 Google LLC.
+Copyright 2016 The Go Authors. All rights reserved.
+Copyright 2017 Google LLC.
+Copyright 2020 Google LLC.
+Copyright 2020 Google LLC. All rights reserved.
+Copyright 2020 The Go Authors. All rights reserved.
+Copyright 2021 Google LLC.
+Copyright 2022 Google LLC.
+Copyright 2022 Google LLC. All rights reserved.
+Copyright 2023 Google LLC.
+Copyright 2024 Google LLC.
+Copyright 2026 Google LLC.
+
+google.golang.org/genproto/googleapis/rpc v0.0.0-20261118221215-c8830f628b3f / source file copyright notices
+
+Copyright 2026 Google LLC
+
 google.golang.org/grpc v1.85.0 / NOTICE.txt
 
 Copyright 2014 gRPC authors.
@@ -3490,6 +3933,23 @@ distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
+
+google.golang.org/grpc v1.85.0 / source file copyright notices
+
+Copyright 2014 gRPC authors.
+Copyright 2015 gRPC authors.
+Copyright 2016 gRPC authors.
+Copyright 2017 gRPC authors.
+Copyright 2018 The gRPC Authors
+Copyright 2018 gRPC authors.
+Copyright 2019 gRPC authors.
+Copyright 2020 gRPC authors.
+Copyright 2021 gRPC authors.
+Copyright 2022 gRPC authors.
+Copyright 2023 gRPC authors.
+Copyright 2024 gRPC authors.
+Copyright 2025 gRPC authors.
+Copyright 2026 gRPC authors.
 
 google.golang.org/protobuf v1.36.12 / LICENSE
 
@@ -3520,3 +3980,14 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+google.golang.org/protobuf v1.36.12 / source file copyright notices
+
+Copyright 2008 Google Inc. All rights reserved.
+Copyright 2018 The Go Authors. All rights reserved.
+Copyright 2019 The Go Authors. All rights reserved.
+Copyright 2020 The Go Authors. All rights reserved.
+Copyright 2022 The Go Authors. All rights reserved.
+Copyright 2023 The Go Authors. All rights reserved.
+Copyright 2024 The Go Authors. All rights reserved.
+Copyright 2025 The Go Authors. All rights reserved.

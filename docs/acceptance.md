@@ -16,6 +16,10 @@
 
 在开发机运行提交 [a4a3d95](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/commit/a4a3d95) 的 x64 发行构建，FFmpeg 发布 H.264 与 AAC-LC 测试输入成功。使用独立的临时配置，在界面和 RTMP 同时监听时显式退出。Windows PowerShell 5.1 与 PowerShell 7 分别测得 12 ms 和 10 ms，包含发出请求及确认两个监听释放的时间。双系统报告检查对 19 种异常样本逐一报错。两种 PowerShell 都验证了离线配置文件、只读输入目录和程序摘要。开发机未启用 Sandbox，以上结果没有计为纯净系统实测。[操作与证据范围](clean-windows.md)
 
+### 当前依赖复核
+
+[许可与发布检查](release-audit.md)记录了六个目标的 48 个发行模块、Go 运行时及 YouTube 协议文件。CycloneDX 1.5 的官方 JSON Schema 验证通过，50 项均能从主程序追溯。另行核对了 56 个未参与构建的模块，其中一个旧版本缺少许可声明，已限制其进入发行程序。
+
 ## 前次 TODO 验收（2026-12-07）
 
 | 项目 | 本轮直接观测 |
@@ -36,7 +40,7 @@
 
 ### 依赖与发布审核
 
-`scripts/notices.py` 枚举 Windows、Linux、macOS 的 amd64 和 arm64 发布依赖，对每个链接模块收集许可证文本，遇到未识别许可会报错。本轮生成的清单含 38 个组件，包括 Go 运行时、YouTube 协议文件、Windows 凭据库、Linux D-Bus 和离线二维码解码器。已识别许可证包括 MIT、ISC、BSD-2-Clause、BSD-3-Clause 和 Apache-2.0。二维码解码器同时附 Apache-2.0 与 MIT 声明。对外分发还需保留 GPLv3 对应源码及第三方通知，并由发行者核对实际账号的 B 站应用批准、Google OAuth 与可用展示范围。Twitch 联播条款已单独核对。[组件版本与来源](../internal/localui/sbom.json) · [许可证全文](../internal/localui/notices.txt) · [平台接入与联播](platforms.md)
+`scripts/notices.py` 枚举 Windows、Linux、macOS 的 amd64 和 arm64 发布依赖，对每个链接模块收集许可证文本，遇到未识别许可会报错。2026-12-07 的清单含 38 个组件，包括 Go 运行时、YouTube 协议文件、Windows 凭据库、Linux D-Bus 和离线二维码解码器。已识别许可证包括 MIT、ISC、BSD-2-Clause、BSD-3-Clause 和 Apache-2.0。二维码解码器同时附 Apache-2.0 与 MIT 声明。对外分发还需保留 GPLv3 对应源码及第三方通知，并由发行者核对实际账号的 B 站应用批准、Google OAuth 与可用展示范围。Twitch 联播条款已单独核对。[组件版本与来源](../internal/localui/sbom.json) · [许可证全文](../internal/localui/notices.txt) · [平台接入与联播](platforms.md)
 
 ### 实播与性能门禁
 

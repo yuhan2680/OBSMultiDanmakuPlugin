@@ -2,6 +2,20 @@
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
   "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "OBS MultiDanmakuPlugin",
+      "bom-ref": "multistream",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-3.0-only"
+          }
+        }
+      ]
+    }
+  },
   "components": [
     {
       "type": "library",
@@ -16,6 +30,14 @@
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:jW1ZLFy9oa5ai8LOI40z6s+DL1cO/L1KSm9hVGnibn8="
@@ -36,6 +58,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:BKLDdbWS7pafd820dsyFDF6fPEzIGqr7ny6hbTzCCgE="
         }
@@ -54,6 +84,14 @@
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:pyKMUQSwchgkIBBJGdILqQbs/BNJXqwSA7Ej6LAvvtY="
@@ -74,6 +112,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:1pSweJFeR3Pqx7uoelppkzeegfUBXL6I2FFAbfXw570="
         }
@@ -92,6 +138,14 @@
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:5YfhQ4ry7bZc2Mc7R0YZyYwpf5c6t1cEFvdAhd6Mkf4="
@@ -112,6 +166,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "direct"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:MztDjMx3nac+Lktig9wrUa962Mnyi4+ZtDtpbHuckww="
         }
@@ -130,6 +192,14 @@
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "direct"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:IdkhjSe/+34U+fP7FSR2Q6Poj1hnHUa2GoWmzXJd6qY="
@@ -150,6 +220,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "direct"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:eCX4fSxofp7+SqQbCplccTbpMwbX9EgrPOYK+64GPiw="
         }
@@ -168,6 +246,14 @@
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "direct"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:slbSeg3NIU1cwNyKzGH1VISgxOOdUgjxcRoZJo9UIP0="
@@ -188,6 +274,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs="
         }
@@ -206,6 +300,14 @@
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "direct"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:6B2JPeOGlpff2Uz6vOEH1Vzpi0iUz20A+lPVhPHtNUA="
@@ -226,6 +328,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:v7dZC2x32Ut3nEfRH+vhoZGvN72+dQ/snVXo/vMFLdQ="
         }
@@ -244,6 +354,14 @@
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:3YtUj32ZZkqZtt3sZZsClsymw/QDuVfpNhoA31zeORc="
@@ -264,6 +382,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:tG4xh9yMsRCAiodLVTxyrkzSZ9+o0L1Kg/+cPVcbP/8="
         }
@@ -282,6 +408,14 @@
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:hSWxHoqTgW2S2qGc0LTAI563KZ5YKYRhT3MFKZMbjag="
@@ -302,6 +436,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "linux/amd64,linux/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:TUR3TgtSVDmjiXOgAAyaZbYmIeP3DPkld3jgKGV8mXQ="
         }
@@ -320,6 +462,14 @@
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:7v1V1TraNGP63WptsAkNqr2w8jgm4vM6A6qx6Lsw9iM="
@@ -340,6 +490,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0="
         }
@@ -359,6 +517,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:n/6K8rCcoQQjGZ+o5irYrdwAFZIclQMXq0yeJyK2FaI="
         }
@@ -372,11 +538,24 @@
       "licenses": [
         {
           "license": {
+            "id": "Apache-2.0"
+          }
+        },
+        {
+          "license": {
             "id": "BSD-3-Clause"
           }
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:qe2iQOUzxb3fd6x6ewpIEixPQhJ+0Ihc/RRZhKA/2g0="
@@ -396,16 +575,24 @@
         },
         {
           "license": {
-            "id": "MIT"
+            "id": "BSD-3-Clause"
           }
         },
         {
           "license": {
-            "id": "BSD-3-Clause"
+            "id": "MIT"
           }
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:rJj5VjH4xQxbnLphg6eqUcDxRFCw1jpMdDY9qXlrwSs="
@@ -431,6 +618,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "direct"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:xxqijhoedi+/lZlhINteGbywIrewVdVv2wl9r5O9S1I="
         }
@@ -449,6 +644,14 @@
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:nmBjbiedGGlb7TMOlvbY3dQgPc0Zal4sN2stR3PgrSc="
@@ -469,6 +672,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "direct"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:xnUCE9feD16jg/g4JegfsRc9D38bBKU82y4a8hYHoOk="
         }
@@ -487,6 +698,14 @@
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:Y9G+uvJg6lVYmIo37SIQu3uiRdELT1fikmYcM1ifK8g="
@@ -507,6 +726,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:9BQrFxC+YOHJlTlHGkTrFWf59nbL3XnCoFLTwDCI7ys="
         }
@@ -525,6 +752,14 @@
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:OW1VRern8Nw6ITAtwSZ7Idrl3MXCFwXHPgqESYfvNt0="
@@ -545,6 +780,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:GqA5TC/0021Y/b9FG4Oi9Mr3q7XYx6KllzawFIhcdPw="
         }
@@ -563,6 +806,14 @@
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:IdQvlpDLiVMIqMmXOgEMRm+1x+JAhQB7/fknYDNOxsw="
@@ -583,6 +834,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:/yjJg8jaVQdYR3arGxPE2X5z89xrlhS0eGXdv+ADTh4="
         }
@@ -596,11 +855,24 @@
       "licenses": [
         {
           "license": {
+            "id": "Apache-2.0"
+          }
+        },
+        {
+          "license": {
             "id": "MIT"
           }
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "direct"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:6sD/Ucpl7jNq10rM2pgqTs0sZ9V3qMrqfIIy5YPccHs="
@@ -615,8 +887,38 @@
       "licenses": [
         {
           "license": {
+            "id": "BSD-1-Clause"
+          }
+        },
+        {
+          "license": {
             "id": "BSD-3-Clause"
           }
+        },
+        {
+          "license": {
+            "id": "MIT"
+          }
+        },
+        {
+          "license": {
+            "id": "SunPro"
+          }
+        },
+        {
+          "license": {
+            "name": "Public domain notices for Rijndael and amd64 exp"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "runtime"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
         }
       ]
     },
@@ -633,6 +935,14 @@
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:jXsnJ4Lmnqd11kwkBV2LgLoFMZKizbCi5fNZ/ipaZ64="
@@ -658,6 +968,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:8tvICD4vSTOOsNrsI4Ljf6C+6UKvpTEH5XY3JMoyPoo="
         }
@@ -681,6 +999,14 @@
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:j7ALJ/zgkS7Z6aeJW09p8VC9804bC+PpeTfCD4XPnOM="
@@ -706,6 +1032,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:cOTS1CcLbSQeZKanGJ+0JpF/+t4PELi3O3bbl2lqCcI="
         }
@@ -729,6 +1063,14 @@
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:4PptaldXx3Eat1XjMZ68pPJEs5wrhlemctZE9a3UdWY="
@@ -754,6 +1096,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:JOjX/Oci8K94QHddo+bbfya/Ai/nf6/dt9ZfrFNWSrM="
         }
@@ -772,6 +1122,14 @@
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:ZvwS0R+56ePWxUNi+Atn9dWONBPp/AUETXlHW0DxSjE="
@@ -792,6 +1150,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:+NM0C+V6ik1W6g+IfnOCluS/oMe9xRcsUPWL5QRmLqU="
         }
@@ -810,6 +1176,14 @@
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "direct"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:NiZK95UyWpPSIeZVsl5H2z+a8qIkbdgqW0FklA2Bpmw="
@@ -830,6 +1204,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "direct"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:uW7XQbcu1eoiQS7uMJvLOjPMl04bTbmY1VeRPxvbspI="
         }
@@ -848,6 +1230,14 @@
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "direct"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:GiQbI5SIsPK6ijvHbEJTccHfVpu1NeUOzk2I0ojkU/s="
@@ -868,6 +1258,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:cld7bVBlRl50y3P0xk8sJHwwJGrV9w1Nl2dBJV9SHvs="
         }
@@ -886,6 +1284,14 @@
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "indirect"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:go1bK/D/BFZV2I8cIQd1NKEZ+0owSTG1fDTci4IqFcE="
@@ -906,6 +1312,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "direct"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:FAf4nkScNr1Zz2ng17GJFT5Cv+eJCy03T2xGcn0PJ4g="
         }
@@ -924,6 +1338,14 @@
         }
       ],
       "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "direct"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
         {
           "name": "go:module:h1",
           "value": "h1:aDW6Vb2T1K0xbAgW+ED8iz39WlgjjX/OKiNh6tXv/+g="
@@ -944,6 +1366,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "direct"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:BPBCfuVRQ1qvBhKDOq9uvQllMvO59rKsYhXpp7Dd8vw="
         }
@@ -963,6 +1393,14 @@
       ],
       "properties": [
         {
+          "name": "multistream:scope",
+          "value": "direct"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "darwin/amd64,darwin/arm64,linux/amd64,linux/arm64,windows/amd64,windows/arm64"
+        },
+        {
           "name": "go:module:h1",
           "value": "h1:pJOKDDOyeXErUroCihFAd5LQuwXBSpVnKGrj5o/fwxc="
         }
@@ -971,6 +1409,7 @@
     {
       "type": "file",
       "name": "YouTube Live stream_list.proto",
+      "bom-ref": "stream_list.proto",
       "hashes": [
         {
           "alg": "SHA-256",
@@ -983,6 +1422,413 @@
             "id": "Apache-2.0"
           }
         }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "cloud.google.com/go/auth@v0.24.1-0.20261001053825-dbc26066f70a",
+      "dependsOn": [
+        "cloud.google.com/go/compute/metadata@v0.10.0",
+        "github.com/google/s2a-go@v0.1.11",
+        "github.com/googleapis/enterprise-certificate-proxy@v0.3.25",
+        "github.com/googleapis/gax-go/v2@v2.27.0",
+        "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@v0.69.0",
+        "go.opentelemetry.io/otel/trace@v1.47.0",
+        "go.opentelemetry.io/otel@v1.47.0",
+        "go@go1.26.12",
+        "golang.org/x/net@v0.65.0",
+        "google.golang.org/api@v0.317.0",
+        "google.golang.org/grpc@v1.85.0"
+      ]
+    },
+    {
+      "ref": "cloud.google.com/go/auth/oauth2adapt@v0.3.1",
+      "dependsOn": [
+        "cloud.google.com/go/auth@v0.24.1-0.20261001053825-dbc26066f70a",
+        "go@go1.26.12",
+        "golang.org/x/oauth2@v0.38.0"
+      ]
+    },
+    {
+      "ref": "cloud.google.com/go/compute/metadata@v0.10.0",
+      "dependsOn": [
+        "go@go1.26.12",
+        "golang.org/x/sys@v0.51.0"
+      ]
+    },
+    {
+      "ref": "facette.io/natsort@v0.0.0-20181210072756-2cd4dd1e2dcb",
+      "dependsOn": [
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "github.com/Workiva/go-datastructures@v1.1.5",
+      "dependsOn": [
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "github.com/abema/go-mp4@v1.7.4",
+      "dependsOn": [
+        "github.com/google/uuid@v1.6.0",
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "github.com/andybalholm/brotli@v1.3.0",
+      "dependsOn": [
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "github.com/bluenviron/gortmplib@v1.0.7",
+      "dependsOn": [
+        "github.com/abema/go-mp4@v1.7.4",
+        "github.com/bluenviron/mediacommon/v2@v2.10.1",
+        "github.com/google/uuid@v1.6.0",
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "github.com/bluenviron/mediacommon/v2@v2.10.1",
+      "dependsOn": [
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "github.com/cespare/xxhash/v2@v2.3.0",
+      "dependsOn": [
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "github.com/coder/websocket@v1.8.15",
+      "dependsOn": [
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "github.com/danieljoos/wincred@v1.2.3",
+      "dependsOn": [
+        "go@go1.26.12",
+        "golang.org/x/sys@v0.51.0"
+      ]
+    },
+    {
+      "ref": "github.com/felixge/httpsnoop@v1.1.0",
+      "dependsOn": [
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "github.com/go-logr/logr@v1.4.4",
+      "dependsOn": [
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "github.com/go-logr/stdr@v1.2.2",
+      "dependsOn": [
+        "github.com/go-logr/logr@v1.4.4",
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "github.com/godbus/dbus/v5@v5.2.2",
+      "dependsOn": [
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "github.com/google/s2a-go@v0.1.11",
+      "dependsOn": [
+        "go@go1.26.12",
+        "golang.org/x/crypto@v0.61.0",
+        "google.golang.org/grpc@v1.85.0",
+        "google.golang.org/protobuf@v1.36.12"
+      ]
+    },
+    {
+      "ref": "github.com/google/uuid@v1.6.0",
+      "dependsOn": [
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "github.com/googleapis/enterprise-certificate-proxy@v0.3.25",
+      "dependsOn": [
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "github.com/googleapis/gax-go/v2@v2.27.0",
+      "dependsOn": [
+        "go.opentelemetry.io/otel/metric@v1.47.0",
+        "go.opentelemetry.io/otel/trace@v1.47.0",
+        "go.opentelemetry.io/otel@v1.47.0",
+        "go@go1.26.12",
+        "google.golang.org/api@v0.317.0",
+        "google.golang.org/genproto/googleapis/rpc@v0.0.0-20261118221215-c8830f628b3f",
+        "google.golang.org/grpc@v1.85.0",
+        "google.golang.org/protobuf@v1.36.12"
+      ]
+    },
+    {
+      "ref": "github.com/klauspost/compress@v1.20.5",
+      "dependsOn": [
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "github.com/makiuchi-d/gozxing@v0.1.1",
+      "dependsOn": [
+        "go@go1.26.12",
+        "golang.org/x/text@v0.45.0",
+        "golang.org/x/xerrors@v0.0.0-20200804184101-5ec99f83aff1"
+      ]
+    },
+    {
+      "ref": "github.com/molecule-man/go-brrr@v1.3.2-0.20261101111244-7f3bd1ff320b",
+      "dependsOn": [
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "github.com/orzogc/acfundanmu@v0.0.0-20261022015900-61914a0a3099",
+      "dependsOn": [
+        "facette.io/natsort@v0.0.0-20181210072756-2cd4dd1e2dcb",
+        "github.com/Workiva/go-datastructures@v1.1.5",
+        "github.com/orzogc/fastws@v1.0.5-0.20230809182400-6c9094d8c52e",
+        "github.com/segmentio/encoding@v0.5.4",
+        "github.com/valyala/fasthttp@v1.82.0",
+        "github.com/valyala/fastjson@v1.6.10",
+        "go.uber.org/atomic@v1.11.0",
+        "go@go1.26.12",
+        "google.golang.org/protobuf@v1.36.12"
+      ]
+    },
+    {
+      "ref": "github.com/orzogc/fastws@v1.0.5-0.20230809182400-6c9094d8c52e",
+      "dependsOn": [
+        "github.com/valyala/fasthttp@v1.82.0",
+        "go.uber.org/atomic@v1.11.0",
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "github.com/segmentio/asm@v1.2.0",
+      "dependsOn": [
+        "go@go1.26.12",
+        "golang.org/x/sys@v0.51.0"
+      ]
+    },
+    {
+      "ref": "github.com/segmentio/encoding@v0.5.4",
+      "dependsOn": [
+        "github.com/segmentio/asm@v1.2.0",
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "github.com/valyala/bytebufferpool@v1.0.0",
+      "dependsOn": [
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "github.com/valyala/fasthttp@v1.82.0",
+      "dependsOn": [
+        "github.com/klauspost/compress@v1.20.5",
+        "github.com/molecule-man/go-brrr@v1.3.2-0.20261101111244-7f3bd1ff320b",
+        "github.com/valyala/bytebufferpool@v1.0.0",
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "github.com/valyala/fastjson@v1.6.10",
+      "dependsOn": [
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "github.com/zalando/go-keyring@v0.2.8",
+      "dependsOn": [
+        "github.com/danieljoos/wincred@v1.2.3",
+        "github.com/godbus/dbus/v5@v5.2.2",
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "go@go1.26.12",
+      "dependsOn": []
+    },
+    {
+      "ref": "go.opentelemetry.io/auto/sdk@v1.2.1",
+      "dependsOn": [
+        "go.opentelemetry.io/otel/trace@v1.47.0",
+        "go.opentelemetry.io/otel@v1.47.0",
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@v0.69.0",
+      "dependsOn": [
+        "github.com/felixge/httpsnoop@v1.1.0",
+        "go.opentelemetry.io/otel/metric@v1.47.0",
+        "go.opentelemetry.io/otel/trace@v1.47.0",
+        "go.opentelemetry.io/otel@v1.47.0",
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "go.opentelemetry.io/otel@v1.47.0",
+      "dependsOn": [
+        "github.com/cespare/xxhash/v2@v2.3.0",
+        "github.com/go-logr/logr@v1.4.4",
+        "github.com/go-logr/stdr@v1.2.2",
+        "go.opentelemetry.io/auto/sdk@v1.2.1",
+        "go.opentelemetry.io/otel/log@v1.47.0",
+        "go.opentelemetry.io/otel/metric@v1.47.0",
+        "go.opentelemetry.io/otel/trace@v1.47.0",
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "go.opentelemetry.io/otel/log@v1.47.0",
+      "dependsOn": [
+        "go.opentelemetry.io/otel@v1.47.0",
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "go.opentelemetry.io/otel/metric@v1.47.0",
+      "dependsOn": [
+        "go.opentelemetry.io/otel@v1.47.0",
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "go.opentelemetry.io/otel/trace@v1.47.0",
+      "dependsOn": [
+        "go.opentelemetry.io/otel@v1.47.0",
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "go.uber.org/atomic@v1.11.0",
+      "dependsOn": [
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "golang.org/x/crypto@v0.61.0",
+      "dependsOn": [
+        "go@go1.26.12",
+        "golang.org/x/sys@v0.51.0"
+      ]
+    },
+    {
+      "ref": "golang.org/x/net@v0.65.0",
+      "dependsOn": [
+        "go@go1.26.12",
+        "golang.org/x/text@v0.45.0"
+      ]
+    },
+    {
+      "ref": "golang.org/x/oauth2@v0.38.0",
+      "dependsOn": [
+        "cloud.google.com/go/compute/metadata@v0.10.0",
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "golang.org/x/sys@v0.51.0",
+      "dependsOn": [
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "golang.org/x/text@v0.45.0",
+      "dependsOn": [
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "golang.org/x/xerrors@v0.0.0-20200804184101-5ec99f83aff1",
+      "dependsOn": [
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "google.golang.org/api@v0.317.0",
+      "dependsOn": [
+        "cloud.google.com/go/auth/oauth2adapt@v0.3.1",
+        "cloud.google.com/go/auth@v0.24.1-0.20261001053825-dbc26066f70a",
+        "cloud.google.com/go/compute/metadata@v0.10.0",
+        "github.com/google/s2a-go@v0.1.11",
+        "github.com/google/uuid@v1.6.0",
+        "github.com/googleapis/enterprise-certificate-proxy@v0.3.25",
+        "github.com/googleapis/gax-go/v2@v2.27.0",
+        "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@v0.69.0",
+        "go@go1.26.12",
+        "golang.org/x/net@v0.65.0",
+        "golang.org/x/oauth2@v0.38.0",
+        "google.golang.org/grpc@v1.85.0"
+      ]
+    },
+    {
+      "ref": "google.golang.org/genproto/googleapis/rpc@v0.0.0-20261118221215-c8830f628b3f",
+      "dependsOn": [
+        "go@go1.26.12",
+        "google.golang.org/protobuf@v1.36.12"
+      ]
+    },
+    {
+      "ref": "google.golang.org/grpc@v1.85.0",
+      "dependsOn": [
+        "go@go1.26.12",
+        "golang.org/x/net@v0.65.0",
+        "golang.org/x/sys@v0.51.0",
+        "google.golang.org/genproto/googleapis/rpc@v0.0.0-20261118221215-c8830f628b3f",
+        "google.golang.org/protobuf@v1.36.12"
+      ]
+    },
+    {
+      "ref": "google.golang.org/protobuf@v1.36.12",
+      "dependsOn": [
+        "go@go1.26.12"
+      ]
+    },
+    {
+      "ref": "multistream",
+      "dependsOn": [
+        "github.com/abema/go-mp4@v1.7.4",
+        "github.com/andybalholm/brotli@v1.3.0",
+        "github.com/bluenviron/gortmplib@v1.0.7",
+        "github.com/bluenviron/mediacommon/v2@v2.10.1",
+        "github.com/coder/websocket@v1.8.15",
+        "github.com/makiuchi-d/gozxing@v0.1.1",
+        "github.com/orzogc/acfundanmu@v0.0.0-20261022015900-61914a0a3099",
+        "github.com/zalando/go-keyring@v0.2.8",
+        "go@go1.26.12",
+        "golang.org/x/net@v0.65.0",
+        "golang.org/x/oauth2@v0.38.0",
+        "golang.org/x/sys@v0.51.0",
+        "google.golang.org/api@v0.317.0",
+        "google.golang.org/genproto/googleapis/rpc@v0.0.0-20261118221215-c8830f628b3f",
+        "google.golang.org/grpc@v1.85.0",
+        "google.golang.org/protobuf@v1.36.12",
+        "stream_list.proto"
+      ]
+    },
+    {
+      "ref": "stream_list.proto",
+      "dependsOn": [
+        "go@go1.26.12",
+        "google.golang.org/grpc@v1.85.0",
+        "google.golang.org/protobuf@v1.36.12"
       ]
     }
   ]

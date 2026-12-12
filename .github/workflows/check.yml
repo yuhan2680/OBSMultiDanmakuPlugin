@@ -161,14 +161,9 @@ jobs:
           npx --yes --package=typescript@5.9.3 tsc -p internal/localui/assets
           git diff --exit-code -- internal/localui/assets
           node --test extras/browser-chat/extension.test.mjs extras/huya/barrage.test.mjs extras/local-events/sender.test.mjs
-      - name: Scan reachable Go vulnerabilities
+      - name: Audit module licenses, inventory and reachable vulnerabilities on all release targets
         if: runner.os == 'Linux'
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
-      - name: Verify release license inventory
-        if: runner.os == 'Linux'
-        run: |
-          python3 scripts/notices.py
-          git diff --exit-code -- internal/localui/notices.txt internal/localui/sbom.json
+        run: bash scripts/audit-release.sh
   windows-client:
     needs: test
     if: ${{ !cancelled() }}

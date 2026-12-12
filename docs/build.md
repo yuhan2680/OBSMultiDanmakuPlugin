@@ -26,5 +26,5 @@ Windows 便携包由 `python scripts/package_portable.py` 生成。先从无本�
 
 - 修改控制台后运行 `npx --yes --package=typescript@5.9.3 tsc -p internal/localui/assets`，同时提交 TypeScript 和生成的 JavaScript。
 - 修改可选扩展后按[扩展测试说明](../extras/browser-chat/README.md)运行 Node 和浏览器样本测试。
-- 更新 Go 模块后运行 `go mod tidy`、`go mod verify` 和 `python scripts/notices.py`，核对[第三方声明](../internal/localui/notices.txt)和 [CycloneDX 组件清单](../internal/localui/sbom.json)。
+- 更新 Go 模块后运行 `go mod tidy`、`go mod verify`，复核[许可与版本](release-audit.md)后执行 `python -B scripts/notices.py --all-modules`，核对[第三方声明](../internal/localui/notices.txt)和 [CycloneDX 组件清单](../internal/localui/sbom.json)。
 - 如需更新 YouTube 消息协议，请阅读 [protobuf 生成说明](../proto/youtube/README.md)。更多本机对端、浏览器、FFmpeg 和压力测试命令见[验收记录](acceptance.md)。

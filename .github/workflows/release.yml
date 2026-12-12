@@ -67,8 +67,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 scripts/notices.py
-          git diff --exit-code -- internal/localui/notices.txt internal/localui/sbom.json
+          bash scripts/audit-release.sh
           go run ./scripts/releasebuild
           (cd dist && sha256sum -c SHA256SUMS)
           python3 scripts/package_portable.py
