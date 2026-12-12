@@ -10,7 +10,6 @@ import (
 	"mime"
 	"net"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -18,9 +17,9 @@ import (
 	"time"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/app"
-	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/desktop"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/oauth"
 )
 
 //go:embed assets/*.html assets/*.css assets/*.js assets/icon.* notices.txt privacy.md sbom.json
@@ -134,13 +133,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "GET" && (p == "/oauth/twitch" || p == "/oauth/kick" || p == "/oauth/chzzk" || p == "/oauth/youtube" || p == "/oauth/cime" || p == "/oauth/twitcasting") {
-		q, err := url.ParseQuery(r.URL.RawQuery)
-		if err != nil || len(q["state"]) != 1 || len(q["code"])+len(q["error"]) != 1 || (q.Get("code") == "" && q.Get("error") == "") {
-			fail(w, 400, "授权回调已失效")
-			return
-		}
-		c := chat.Callback{Code: q.Get("code"), State: q.Get("state")}
-		if c.State == "" || len(c.State) > 1024 || len(c.Code) > 4096 || !s.app.Callback(strings.TrimPrefix(p, "/oauth/"), c) {
+		c, valid := oauth.ParseCallback(r.URL.RawQuery)
+		if !valid || !s.app.Callback(strings.TrimPrefix(p, "/oauth/"), c) {
 			fail(w, 400, "授权回调已失效")
 			return
 		}

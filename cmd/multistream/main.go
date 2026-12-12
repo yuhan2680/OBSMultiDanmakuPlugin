@@ -138,7 +138,7 @@ func run() (resultErr error) {
 		var requested atomic.Int64
 		exit = func() { requested.CompareAndSwap(0, time.Now().UnixNano()); stop() }
 		defer func() {
-			h := handoff{Report: controller.Check.Snapshot(), UIPort: listener.Addr().(*net.TCPAddr).Port, MediaPorts: controller.Check.Ports(), ExitRequestedNS: requested.Load(), Closed: closed}
+			h := handoff{Report: controller.Check.Snapshot(), UIPort: listener.Addr().(*net.TCPAddr).Port, MediaPorts: controller.Check.Ports(), CallbackPorts: controller.Check.CallbackPorts(), ExitRequestedNS: requested.Load(), Closed: closed}
 			if err := h.write(); err != nil {
 				resultErr = errors.New("本机联调记录写入失败")
 			}

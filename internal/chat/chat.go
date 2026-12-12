@@ -35,7 +35,9 @@ type DockPorts struct {
 type Config struct {
 	// OAuthRenewal observes the final save outcome, never credential data.
 	OAuthRenewal func(saved, rotated bool)
-	Creator      CreatorReader
+	// OAuthLoopback is only used for the local live-check exit test.
+	OAuthLoopback func(port int)
+	Creator       CreatorReader
 	// Project records only the lifecycle of an authorized Bilibili project.
 	Project               func(ProjectStep)
 	Room, ClientID, AppID string

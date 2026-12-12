@@ -86,6 +86,8 @@ type Exit struct {
 	UIReleased       bool  `json:"uiPortReleased"`
 	MediaPorts       int   `json:"mediaPortsChecked"`
 	MediaReleased    int   `json:"mediaPortsReleased"`
+	CallbackPorts    int   `json:"callbackPortsChecked"`
+	CallbackReleased int   `json:"callbackPortsReleased"`
 	RemovedProfile   bool  `json:"removedTemporaryProfile"`
 	WithinBudget     bool  `json:"withinLocalBudget"`
 }
@@ -119,6 +121,7 @@ type Tracker struct {
 	interrupted map[string]bool
 	trial       recoveryTrial
 	ports       map[int]bool
+	callbacks   map[int]bool
 }
 
 func New(now time.Time) *Tracker {
@@ -176,6 +179,30 @@ func (c *Tracker) Ports() []int {
 	var ports []int
 	for n := range c.ports {
 		ports = append(ports, n)
+	}
+	return ports
+}
+
+// ListenCallback and CallbackPorts never expose loopback port numbers
+// in a report. The separate supervisor checks them after process exit.
+func (c *Tracker) ListenCallback(port int) {
+	if port <= 0 || port > 65535 {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.callbacks == nil {
+		c.callbacks = map[int]bool{}
+	}
+	c.callbacks[port] = true
+}
+
+func (c *Tracker) CallbackPorts() []int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	ports := make([]int, 0, len(c.callbacks))
+	for port := range c.callbacks {
+		ports = append(ports, port)
 	}
 	return ports
 }

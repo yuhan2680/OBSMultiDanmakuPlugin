@@ -135,6 +135,7 @@ def exercise(exe, folder, startup_only=False, live_check=False):
                 data = json.loads(raw)
                 assert data["operatorChecks"]["visibility"]
                 assert data["exit"]["withinLocalBudget"] and data["exit"]["mediaPortsReleased"] == 1
+                assert data["exit"]["callbackPortsChecked"] == data["exit"]["callbackPortsReleased"] == 0
                 assert data["threeOutputs"]["totalMs"] == data["threeOfficialChats"]["totalMs"] == 0
                 companion = report.with_suffix(".html").read_text(encoding="utf-8")
                 assert "本机退出检查" in companion and "人工确认 1 / 17" in companion

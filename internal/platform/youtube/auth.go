@@ -30,6 +30,9 @@ func Authorize(ctx context.Context, c chat.Config, _ string, launch func(string)
 		return errors.New("无法打开 Google 本机授权回调端口")
 	}
 	defer ln.Close()
+	if c.OAuthLoopback != nil {
+		c.OAuthLoopback(ln.Addr().(*net.TCPAddr).Port)
+	}
 	host := ln.Addr().String()
 	callbacks := oauth.NewCallbackReceiver()
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -40,8 +43,8 @@ func Authorize(ctx context.Context, c chat.Config, _ string, launch func(string)
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
-		q := r.URL.Query()
-		if !callbacks.Accept(chat.Callback{State: q.Get("state"), Code: q.Get("code")}) {
+		cb, valid := oauth.ParseCallback(r.URL.RawQuery)
+		if !valid || !callbacks.Accept(cb) {
 			http.Error(w, "Invalid or expired authorization request", 400)
 			return
 		}

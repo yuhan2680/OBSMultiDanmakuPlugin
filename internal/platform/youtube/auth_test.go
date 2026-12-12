@@ -6,8 +6,10 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +17,52 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/oauth"
 )
+
+func TestDesktopCallbackReleasedOnCancelAndDenial(t *testing.T) {
+	for _, test := range []string{"cancel", "denial"} {
+		t.Run(test, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+			defer cancel()
+			port := 0
+			c := chat.Config{ClientID: "fixture", Secret: func(string) string { return "" }, OAuthLoopback: func(n int) {
+				if port != 0 {
+					t.Fatal("unexpected additional listener")
+				}
+				port = n
+			}}
+			err := Authorize(ctx, c, "", func(link string) error {
+				u, _ := url.Parse(link)
+				target := "http://127.0.0.1:" + strconv.Itoa(port)
+				if u.Query().Get("redirect_uri") != target || port <= 0 {
+					t.Fatal("callback evidence did not match redirect")
+				}
+				if test == "cancel" {
+					cancel()
+					return nil
+				}
+				client := &http.Client{Timeout: time.Second, Transport: &http.Transport{}}
+				defer client.CloseIdleConnections()
+				resp, err := client.Get(target + "/?error=access_denied&state=" + url.QueryEscape(u.Query().Get("state")))
+				if err != nil {
+					return err
+				}
+				resp.Body.Close()
+				if resp.StatusCode != 200 {
+					t.Fatal("denial not consumed")
+				}
+				return nil
+			}, nil)
+			if err == nil || port == 0 {
+				t.Fatal("invalid completion")
+			}
+			l, err := net.Listen("tcp4", "127.0.0.1:"+strconv.Itoa(port))
+			if err != nil {
+				t.Fatal("callback still in use")
+			}
+			l.Close()
+		})
+	}
+}
 
 func TestDesktopCallbackConsumesStateAndClosesListener(t *testing.T) {
 	var redirect, challenge, token string

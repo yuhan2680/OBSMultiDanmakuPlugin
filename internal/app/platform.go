@@ -13,9 +13,14 @@ import (
 )
 
 func (a *App) credentials(ctx context.Context, t config.Target, temporary bool) chat.Config {
+	var callback func(int)
+	if a.Check != nil && t.ID == "youtube" {
+		callback = a.Check.ListenCallback
+	}
 	return chat.Config{Room: t.Room, ClientID: t.ClientID, AppID: t.AppID, RESTFallback: t.RESTFallback, Mode: t.Mode, SendEnabled: t.SendEnabled, PublicAPIKey: t.PublicAPIKey, IngestAccess: t.IngestAccess, DirectReadApproved: t.DirectReadApproved, TokenMutex: a.tokens[t.ID],
-		OAuthRenewal: a.observeRenewal(t.ID),
-		Secret:       func(n string) string { v, _ := a.store.Get(t.ID + "/" + n); return v },
+		OAuthRenewal:  a.observeRenewal(t.ID),
+		OAuthLoopback: callback,
+		Secret:        func(n string) string { v, _ := a.store.Get(t.ID + "/" + n); return v },
 		OptionalSecret: func(name string) (string, error) {
 			key := t.ID + "/" + name
 			value, err := a.store.Get(key)

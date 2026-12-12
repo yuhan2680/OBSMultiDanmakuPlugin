@@ -8,6 +8,20 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 )
 
+// ParseCallback accepts one state and one provider result, including an
+// explicit denial. Ambiguous input must not consume the current attempt.
+func ParseCallback(raw string) (chat.Callback, bool) {
+	q, err := url.ParseQuery(raw)
+	if err != nil || len(q["state"]) != 1 || len(q["code"])+len(q["error"]) != 1 {
+		return chat.Callback{}, false
+	}
+	state, code, denial := q.Get("state"), q.Get("code"), q.Get("error")
+	if len(state) == 0 || len(state) > 1024 || len(code) > 4096 || len(denial) > 4096 || code == "" && denial == "" {
+		return chat.Callback{}, false
+	}
+	return chat.Callback{State: state, Code: code}, true
+}
+
 // CallbackReceiver accepts only the state issued for this browser attempt.
 // Consume it at HTTP receipt, before a token exchange can block or be replayed.
 type CallbackReceiver struct {

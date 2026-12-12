@@ -117,6 +117,7 @@ footer{margin-top:22px;padding-top:13px;border-top:1px solid var(--line)}
 <dt>进程退出耗时</dt><dd>{{if .Requested}}{{.ProcessMS}} 毫秒{{else}}未测量{{end}}</dd>
 <dt>控制台端口</dt><dd>{{if .UIReleased}}已释放{{else}}未确认{{end}}</dd>
 <dt>推流端口释放</dt><dd>{{if .MediaPorts}}{{.MediaReleased}} / {{.MediaPorts}}{{else}}未检查{{end}}</dd>
+<dt>Google 回调端口释放</dt><dd>{{if .CallbackPorts}}{{.CallbackReleased}} / {{.CallbackPorts}}{{else}}未记录临时端口{{end}}</dd>
 <dt>临时方案</dt><dd>{{if .RemovedProfile}}已清理{{else}}请检查{{end}}</dd>
 <dt>控制台与进程</dt><dd>{{if and .ControllerClosed .CleanExit}}正常关闭{{else}}请检查{{end}}</dd>
 </dl>

@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -33,7 +34,8 @@ func (p *platformPeers) launch(link string) error {
 
 // Exercise both real HTTP callback handlers with two pending grants. Never
 // open the authorization page or send the simulated codes off the machine.
-func (p *platformPeers) authorize(t *testing.T, ui string) {
+func (p *platformPeers) authorize(t *testing.T, ui string) int {
+	callbackPort := 0
 	t.Helper()
 	issued := map[string]url.Values{}
 	for range 2 {
@@ -77,11 +79,17 @@ func (p *platformPeers) authorize(t *testing.T, ui string) {
 		} else if u.Hostname() != "127.0.0.1" || u.Path != "" {
 			t.Fatal("incorrect Google callback")
 		}
+		if id == "youtube" {
+			callbackPort, _ = strconv.Atoi(u.Port())
+		}
 		host := u.Host
 		u.Host = "127.0.0.1:" + u.Port()
-		send := func(state string, status int) {
+		send := func(state string, status int, extra ...string) {
 			t.Helper()
 			u.RawQuery = url.Values{"state": {state}, "code": {"code-" + id}}.Encode()
+			for _, q := range extra {
+				u.RawQuery += "&" + q
+			}
 			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, u.String(), nil)
 			if err != nil {
 				t.Fatal("invalid callback request")
@@ -101,11 +109,15 @@ func (p *platformPeers) authorize(t *testing.T, ui string) {
 		} else {
 			send(issued["twitch"].Get("state"), 400)
 		}
+		send(q.Get("state"), 400, "code=other")
+		send(q.Get("state"), 400, "error=access_denied")
+		send(q.Get("state"), 400, "state=other")
 		send(q.Get("state"), 200)
 		if id == "twitch" {
 			send(q.Get("state"), 400)
 		}
 	}
+	return callbackPort
 }
 
 func (p *platformPeers) connect(t *testing.T, controller *app.App, s *config.Store, ui string) {
@@ -140,7 +152,10 @@ func (p *platformPeers) connect(t *testing.T, controller *app.App, s *config.Sto
 			t.Fatal(err)
 		}
 	}
-	p.authorize(t, ui)
+	port := p.authorize(t, ui)
+	if recorded := controller.Check.CallbackPorts(); len(recorded) != 1 || recorded[0] != port {
+		t.Fatal("wrong temporary port recorded")
+	}
 	deadline := time.Now().Add(12 * time.Second)
 	for {
 		states := controller.Status()["chats"].(map[string]app.State)
@@ -177,6 +192,11 @@ func (p *platformPeers) connect(t *testing.T, controller *app.App, s *config.Sto
 	if !seen["youtube"] || !seen["twitch"] || !seen["bilibili"] {
 		t.Fatal("missing chat in console buffer", seen)
 	}
+	probe, err := net.Listen("tcp4", "127.0.0.1:"+strconv.Itoa(port))
+	if err != nil {
+		t.Fatal("Google callback listener not released")
+	}
+	probe.Close()
 	t.Log("local platform simulation: two PKCE callbacks and key reads, three official chat adapters, five Twitch subscriptions")
 }
 

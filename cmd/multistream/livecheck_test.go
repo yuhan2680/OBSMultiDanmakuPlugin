@@ -66,7 +66,20 @@ func TestSupervisorRequiresExplicitExitReleasedPortsAndCleanup(t *testing.T) {
 		t.Fatal(x)
 	}
 	_ = media.Close()
-	if x := check(true, true, time.Second); !x.UIReleased || x.MediaReleased != 1 || !x.WithinBudget || x.ProcessMS != 1000 {
+	pending, callback := listen()
+	defer pending.Close()
+	h.CallbackPorts = []int{callback}
+	if x := check(true, true, time.Second); x.WithinBudget || x.CallbackPorts != 1 || x.CallbackReleased != 0 {
+		t.Fatal("active callback marked released", x)
+	}
+	pending.Close()
+	h.CallbackPorts = nil
+	h.Report.Channels["youtube"] = livecheck.Channel{Grants: 1}
+	if check(true, true, time.Second).WithinBudget {
+		t.Fatal("missing callback evidence")
+	}
+	h.CallbackPorts = []int{callback}
+	if x := check(true, true, time.Second); !x.UIReleased || x.MediaReleased != 1 || !x.WithinBudget || x.ProcessMS != 1000 || x.CallbackReleased != 1 || x.CallbackPorts != 1 {
 		t.Fatal(x)
 	}
 	if check(true, true, 10001*time.Millisecond).WithinBudget || check(false, true, time.Second).WithinBudget || check(true, false, time.Second).WithinBudget || check(true, true, -time.Second).WithinBudget {

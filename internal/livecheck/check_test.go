@@ -83,6 +83,17 @@ func TestPrivacyAndFixedFields(t *testing.T) {
 	c.Listen(22443)
 	c.Listen(22443)
 	c.Listen(-1)
+	c.ListenCallback(33671)
+	c.ListenCallback(33671)
+	c.ListenCallback(0)
+	c.ListenCallback(65536)
+	if ports := c.CallbackPorts(); len(ports) != 1 || ports[0] != 33671 {
+		t.Fatal("temporary port history")
+	}
+	c.CallbackPorts()[0] = 0
+	if c.CallbackPorts()[0] != 33671 {
+		t.Fatal("callback list mutated")
+	}
 	if len(c.Ports()) != 1 || c.Ports()[0] != 22443 {
 		t.Fatal("port history")
 	}
@@ -98,7 +109,7 @@ func TestPrivacyAndFixedFields(t *testing.T) {
 	copy.Manual["visibility"] = false
 	actual := c.Snapshot()
 	raw, err := json.Marshal(actual)
-	if err != nil || !actual.Manual["visibility"] || strings.Contains(string(raw), "private-value") || strings.Contains(string(raw), `"ports"`) || len(actual.Manual) != 17 || len(actual.Channels) != 3 || actual.Project.Heartbeats != 0 {
+	if err != nil || !actual.Manual["visibility"] || strings.Contains(string(raw), "private-value") || strings.Contains(string(raw), `"ports"`) || strings.Contains(string(raw), `"CallbackPorts"`) || strings.Contains(string(raw), `[33671]`) || len(actual.Manual) != 17 || len(actual.Channels) != 3 || actual.Project.Heartbeats != 0 {
 		t.Fatal("report contained non-public metadata")
 	}
 }

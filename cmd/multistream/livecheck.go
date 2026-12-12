@@ -25,6 +25,7 @@ type handoff struct {
 	Report          livecheck.Report
 	UIPort          int
 	MediaPorts      []int
+	CallbackPorts   []int
 	ExitRequestedNS int64
 	Closed          bool
 }
@@ -64,7 +65,14 @@ func (h handoff) finish(exited time.Time, clean, removed bool) livecheck.Report 
 			x.MediaReleased++
 		}
 	}
-	x.WithinBudget = x.Requested && x.ControllerClosed && x.CleanExit && processTime >= 0 && processTime <= 10*time.Second && x.UIReleased && x.MediaPorts > 0 && x.MediaPorts == x.MediaReleased && removed
+	x.CallbackPorts = len(h.CallbackPorts)
+	for _, port := range h.CallbackPorts {
+		if checkPort(port) {
+			x.CallbackReleased++
+		}
+	}
+	callbacksOK := x.CallbackPorts == x.CallbackReleased && (x.CallbackPorts > 0 || r.Channels["youtube"].Grants == 0)
+	x.WithinBudget = x.Requested && x.ControllerClosed && x.CleanExit && processTime >= 0 && processTime <= 10*time.Second && x.UIReleased && x.MediaPorts > 0 && x.MediaPorts == x.MediaReleased && callbacksOK && removed
 	r.Exit = x
 	return r
 }
