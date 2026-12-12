@@ -4,7 +4,7 @@
 
 ## 从观看链接连接聊天
 
-AcFun、NicoNico、SHOWROOM、Kick、CHZZK、CiMe、SOOP 和斗鱼支持链接直连。ShowLive.tw、17LIVE、抖音、虎牙、快手、TikTok 和 TwitCasting 可使用浏览器扩展。[虎牙](huya.md)和 [TwitCasting](twitcasting.md) 的只读直连需在每次连接前确认本场已获书面许可。部分平台还提供授权接口或桌面工具。识别成功后可先选接收方式，再连接。[更多平台的链接、接入条件与示例](rooms.md)
+AcFun、NicoNico、SHOWROOM、Kick、CHZZK、CiMe、SOOP 和斗鱼支持链接直连。ShowLive.tw、17LIVE、抖音、虎牙、快手、TikTok 和 TwitCasting 可使用浏览器扩展。[虎牙](huya.md)、[快手](interactive.md)和 [TwitCasting](twitcasting.md) 的只读直连需在每次连接前确认本场已获书面许可。部分平台还提供授权接口或桌面工具。识别成功后可先选接收方式，再连接。[更多平台的链接、接入条件与示例](rooms.md)
 
 如果你从 AcFun 主播工具复制了 OBS 弹幕页地址，粘贴后点 **开启接收**，按[浏览器扩展说明](../extras/browser-chat/README.md)选取该页公开评论区。使用普通直播间链接可以只读直连。
 

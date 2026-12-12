@@ -1,5 +1,9 @@
 "use strict";
 const englishCatalog = {
+    "快手 · 获准的只读直连": "Kuaishou · Authorized read-only access",
+    "无法核对快手公开直播、频道或访问权限": "Could not verify the Kuaishou public broadcast, channel or access rights",
+    "快手评论未获准、已中断或场次改变，请重新核对许可": "Kuaishou comments were denied or interrupted, or the broadcast changed. Check permission again",
+    "快手本场只读评论，断开后需重新确认": "Viewing Kuaishou comments for this broadcast. Confirm again after disconnecting",
     "Twitch 联播时，合并聊天仅供自己查看": "Keep combined chat private when simulcasting on Twitch",
     "在 OBS 预览中检查浏览器、窗口和显示器采集。请将其他平台的聊天、礼物和活动排除在 Twitch 画面之外。": "Check browser, window and display capture in OBS Preview. Keep chat, gifts and activity from other services off the Twitch broadcast.",
     "为 Twitch 观众提供同等的观看和互动体验。请勿引导他们去其他平台观看同一场直播。": "Give Twitch viewers equivalent quality and interaction. Do not direct them to watch the same stream elsewhere.",

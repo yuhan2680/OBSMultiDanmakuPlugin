@@ -12,6 +12,8 @@ OBS 多平台直播台由主播在自己的设备上运行。设置、凭据引�
 
 确认撤销 Google 或 Twitch 授权时，本机会断开该路聊天、清空消息、关闭推流信息读取。成功重新授权、换应用 ID 或撤销时，旧授权取得的字段会被移除并停用使用它们的转推。手填值及旧版无来源记录的值会保留。网络失败时会保留令牌供重试，请在账号后台核对平台授权状态。要让原推流码失效，请在平台重置。
 
+虎牙、快手和 TwitCasting 的只读直连需逐次确认许可。快手会读取公开直播页，将场次编号与分页游标发送至 livev.m.chenzhongtech.com。这些直连不使用登录 Cookie 或平台应用凭据。
+
 TwitCasting 的主播授权可选。程序核对应用和频道，只为该主播读取礼物和按需取得推流信息。主播令牌、带签名的服务器和推流码仅保留在内存。清除本机授权会停止这一转推并清除该频道的聊天记录。应用凭据需另行清除。请在 TwitCasting 账户的应用设置中解除平台授权。
 
 CHZZK 公开只读连接不使用登录凭据。官方模式会核对主播所属频道并申请聊天、赞助和订阅事件。按需取得推流码后，启用内置服务器将通过明文 RTMP 发送密钥和音视频。主播令牌与推流码只在内存使用。清除本机授权会停止该路并清理本机聊天。应用凭据需另行清除，撤销平台授权请到账号后台操作。
@@ -35,6 +37,8 @@ Kick 主播取码与聊天相互独立。取码时只请求频道与推流码读
 僅在主動啟動「實播聯調」時，程式建立暫存目錄，憑證只保留在記憶體中。退出後清理暫存方案，並在啟動目錄或使用者目錄產生本機 JSON 報告與離線 HTML 摘要，包含系統和版本、開始時間、時長、連線與授權計數、核對項目及退出結果。報告不含帳戶、金鑰、房間、聊天內容或連接埠號碼，不會自動上傳。請自行刪除不再需要的報告。強制結束可能留下暫存設定。
 
 Kick 實況主取碼與聊天彼此獨立。取碼時僅請求頻道和串流金鑰讀取權限。應用程式密鑰和平台權杖僅用於本次請求。核對頻道後，串流網址和金鑰只保存在記憶體。清除串流資訊將停用該路，解除平台授權請在 Kick 帳戶中另行操作。
+
+虎牙、快手和 TwitCasting 的唯讀直連需逐次確認許可。快手會讀取公開直播頁，將場次編號與分頁游標送至 livev.m.chenzhongtech.com。這些直連不使用登入 Cookie 或平台應用程式憑證。
 
 TwitCasting 的實況主授權可選。程式核對應用程式和頻道，只為該實況主讀取禮物，並按需取得串流資訊。實況主權杖、含簽章的伺服器網址和串流金鑰僅保留在記憶體。清除本機授權會停止這一路轉推並清除該頻道的聊天記錄。應用程式憑證需另行清除。請在 TwitCasting 帳戶的應用程式設定中解除平台授權。
 
@@ -71,6 +75,8 @@ The console runs on the broadcaster’s computer. It sends OBS audio and video d
 Kick stream key lookup is independent of chat and only requests read access to the channel and stream key. The client secret and OAuth tokens are used for that lookup only. After verification, the address and key stay in memory. Forgetting the key stops that output. To revoke platform access, remove the app in your Kick account.
 
 The system keyring holds credentials unless the operator chooses session-only storage. The OBS pairing password stays in memory for the connection. Up to 5,000 chat events are retained in memory, with YouTube events removed after approximately 29 days. Exiting the app clears the session. Clearing local history leaves the original platform messages intact. The operator can explicitly export one channel’s messages and is responsible for deleting the downloaded file. Redacted diagnostics contain environment information, states and counters. Syncing emotes contacts the selected providers. Enabling release notices contacts this repository’s GitHub Releases endpoint.
+
+Authorized read-only access to Huya, Kuaishou and TwitCasting requires a fresh confirmation for each connection. Kuaishou reads the public room page and sends the broadcast ID and page cursor to livev.m.chenzhongtech.com. This mode uses no login cookies or credentials from platform applications.
 
 TwitCasting creator access is optional. We check the application and channel before reading your gifts or fetching your stream settings on request. The creator token, signed server address and stream key stay in memory. Forgetting the local grant stops this output and clears its chat. Clear app credentials separately. To revoke platform access, remove the app in your TwitCasting account settings.
 

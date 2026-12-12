@@ -9,7 +9,7 @@ import (
 )
 
 func TestWebConsentIsPerConnection(t *testing.T) {
-	for _, test := range []struct{ id, base string }{{"huya", "https://www.huya.com/"}, {"twitcasting", "https://twitcasting.tv/"}} {
+	for _, test := range []struct{ id, base string }{{"huya", "https://www.huya.com/"}, {"kuaishou", "https://live.kuaishou.com/u/"}, {"twitcasting", "https://twitcasting.tv/"}} {
 		t.Run(test.id, func(t *testing.T) { checkWebConsent(t, test.id, test.base) })
 	}
 }

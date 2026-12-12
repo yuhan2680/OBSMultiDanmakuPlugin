@@ -26,7 +26,7 @@ func TestWebPermissionDialog(t *testing.T) {
   };
   window.confirm=q=>{question=q;return allow};
   const link=find("#room-link");
-  for(const [id,base] of [["huya","https://www.huya.com/"],["twitcasting","https://twitcasting.tv/"]]){
+  for(const [id,base] of [["huya","https://www.huya.com/"],["kuaishou","https://live.kuaishou.com/u/"],["twitcasting","https://twitcasting.tv/"]]){
   grant=null;question="";allow=false;
   link.value=base+"alice";
   link.dispatchEvent(new Event("input"));

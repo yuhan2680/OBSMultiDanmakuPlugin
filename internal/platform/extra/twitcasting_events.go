@@ -5,11 +5,9 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"io"
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 )
@@ -42,61 +40,12 @@ type twitPush struct {
 	}
 }
 
-// encoding/json accepts repeated keys and merges nested objects by
-// default. A later field must not override a room or privacy decision.
-func twitDocument(raw []byte) bool {
-	if !utf8.Valid(raw) {
-		return false
-	}
-	d := json.NewDecoder(bytes.NewReader(raw))
-	d.UseNumber()
-	if !twitValue(d, 0) {
-		return false
-	}
-	_, err := d.Token()
-	return err == io.EOF
-}
-
-func twitValue(d *json.Decoder, depth int) bool {
-	token, err := d.Token()
-	if err != nil || depth > 24 {
-		return false
-	}
-	delim, ok := token.(json.Delim)
-	if !ok {
-		return true
-	}
-	if delim != '{' && delim != '[' {
-		return false
-	}
-	seen := map[string]bool{}
-	for d.More() {
-		if delim == '{' {
-			key, err := d.Token()
-			name, ok := key.(string)
-			if err != nil || !ok || len(name) > 512 || len(seen) >= 512 {
-				return false
-			}
-			name = strings.ToUpper(strings.ToLower(name))
-			if seen[name] {
-				return false
-			}
-			seen[name] = true
-		}
-		if !twitValue(d, depth+1) {
-			return false
-		}
-	}
-	_, err = d.Token()
-	return err == nil
-}
-
 func (b twitBroadcast) handle(raw []byte, emit Emit) bool {
 	if len(raw) > 512<<10 {
 		return false
 	}
 	raw = bytes.TrimSpace(raw)
-	if len(raw) == 0 || !twitDocument(raw) {
+	if len(raw) == 0 || !viewerDocument(raw) {
 		return false
 	}
 	if raw[0] == '{' {

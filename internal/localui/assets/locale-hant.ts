@@ -1,5 +1,11 @@
 // Traditional Chinese interface strings. Placeholders are filled with original values.
 const traditionalCatalog: Record<string, string> = {
+  "快手 · 获准的只读直连": "快手 · 獲准的唯讀直連",
+  "无法核对快手公开直播、频道或访问权限":
+    "無法核對快手公開直播、頻道或存取權限",
+  "快手评论未获准、已中断或场次改变，请重新核对许可":
+    "快手評論未獲准、已中斷或場次改變，請重新核對許可",
+  "快手本场只读评论，断开后需重新确认": "快手本場唯讀評論，斷開後需重新確認",
   "Twitch 联播时，合并聊天仅供自己查看": "Twitch 聯播時，合併聊天僅供自己查看",
   "在 OBS 预览中检查浏览器、窗口和显示器采集。请将其他平台的聊天、礼物和活动排除在 Twitch 画面之外。":
     "在 OBS 預覽中檢查瀏覽器、視窗和顯示器擷取。請將其他平台的聊天、禮物和活動排除在 Twitch 畫面之外。",

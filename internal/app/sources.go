@@ -41,7 +41,7 @@ var sources = map[string]map[string]source{
 	"douyu":       {"web": {label: "只读直连", run: extra.Douyu}},
 	"huya":        {"official": {label: "虎牙 · 主播小程序", run: partnerSource("huya")}, "web": {label: "虎牙 · 获准的只读直连", run: huya.Run}},
 	"douyin":      {"official": {label: "抖音 · 获批玩法互动", run: partnerSource("douyin")}},
-	"kuaishou":    {"official": {label: "快手 · 获批玩法互动", run: partnerSource("kuaishou")}},
+	"kuaishou":    {"official": {label: "快手 · 获批玩法互动", run: partnerSource("kuaishou")}, "web": {label: "快手 · 获准的只读直连", run: extra.KuaishouWeb}},
 	"twitcasting": {"official": {label: "官方 API v2", run: creatorSource(extra.TwitCasting)}, "web": {label: "TwitCasting · 获准的只读直连", run: extra.TwitCastingWeb}},
 	"youtube":     {"official": {label: "官方 YouTube Data API", run: youtube.Run}, "web": {label: "网页只读 · YouTube", run: youtube.RunWeb}},
 	"twitch":      {"official": {"官方 EventSub", twitch.Run, twitch.IsLive}, "irc": {"IRC 只读直连", twitch.RunIRC, twitch.IsLive}},

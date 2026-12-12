@@ -220,7 +220,7 @@ func (r twitReader) run(ctx context.Context, c chat.Config, emit Emit, report Re
 	}
 	raw, err := r.request(ctx, http.MethodPost, "/eventpubsuburl.php", "movie_id="+b.movie, 8192)
 	var response struct{ URL string }
-	if err != nil || !twitDocument(raw) || json.Unmarshal(raw, &response) != nil {
+	if err != nil || !viewerDocument(raw) || json.Unmarshal(raw, &response) != nil {
 		return errTwitWeb
 	}
 	endpoint, ok := twitSocket(response.URL, b.movie)
