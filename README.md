@@ -39,11 +39,14 @@ Windows 双击运行，浏览器会自动打开控制台。macOS 和 Linux 请�
 | 哔哩哔哩 | 使用开放平台身份码或获准的 Web 只读连接，支持直播间短号和分享链接。[接入说明](docs/chat-protocols.md) |
 | Twitch | 使用主播授权，或配置只读 IRC。[接入说明](docs/chat-protocols.md) |
 | Kick | 直接粘贴频道链接，也可选用自己部署的[官方事件接收服务](docs/kick-partner.md)。 |
-| AcFun、NicoNico、SHOWROOM、斗鱼 | 直接粘贴公开直播间链接。斗鱼请用数字房间号。[支持的链接和事件](docs/rooms.md) |
+| NicoNico 生放送 | 粘贴节目链接，也可以从 [N Air](docs/local-input.md) 接收评论。 |
+| AcFun、SHOWROOM、斗鱼 | 直接粘贴公开直播间链接。斗鱼请用数字房间号。[支持的链接和事件](docs/rooms.md) |
 | TwitCasting | 可选浏览器扩展，或用自己的应用接入[官方只读 API](docs/rooms.md#选择接收方式)。 |
 | 抖音、快手 | 可选浏览器扩展。已有获批直播玩法的开发者还可接收[本场互动和匹配的指令](docs/interactive.md)。 |
 | 虎牙 | 浏览器扩展，或用获准的[主播小程序](extras/huya/README.md)接收同意分享的弹幕。 |
 | ShowLive.tw、TikTok | 安装[可选浏览器扩展](extras/browser-chat/README.md)，在已获许可的公开页面选择评论区，接收新增文字。 |
+
+如果你已有获准的直播应用，以上扩展平台也可以[在本机配对接收互动](docs/local-input.md)。
 
 网页只读连接可能因站点改版、地区或登录限制而中断。请在平台许可范围内使用。浏览器扩展需要保留控制台和直播页，勿选择私聊或付费区域。
 

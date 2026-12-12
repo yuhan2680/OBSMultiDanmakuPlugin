@@ -50,6 +50,16 @@ func (s *Server) sourceCommand(w http.ResponseWriter, r *http.Request, p string)
 		if body(w, r, &in, false) {
 			reply(w, s.app.SetProtocol(r.Header.Get("X-Profile-ID"), in))
 		}
+	case "/api/rooms/local-pair":
+		var in struct{ Platform, Room, Mode string }
+		if body(w, r, &in, false) {
+			pair, err := s.app.LocalPair(r.Header.Get("X-Profile-ID"), in.Platform, in.Room, in.Mode)
+			if err != nil {
+				reply(w, err)
+			} else {
+				jsonOut(w, 200, pair)
+			}
+		}
 	case "/api/rooms/browser":
 		var in struct {
 			Platform, Room, Session string

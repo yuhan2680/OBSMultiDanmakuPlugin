@@ -28,32 +28,40 @@ type BrowserEntry struct {
 var browserDecimal = regexp.MustCompile("^[0-9]{1,32}([.][0-9]{1,16})?$")
 var errEntry = errors.New("浏览器事件的类型、金额或长度无效")
 
-func browserReference(session, ref string) string {
+func inputReference(mode, session, ref string) string {
 	if ref == "" {
 		return ""
 	}
 	// The same page ID in another tab, account or connection cannot retract
 	// an older message. Never forward the private session capability.
 	sum := sha256.Sum256([]byte(session + "\x00" + ref))
-	return "browser:" + hex.EncodeToString(sum[:16])
+	return mode + ":" + hex.EncodeToString(sum[:16])
 }
 
 func (e BrowserEntry) event(platform, room, session string) (chat.Event, error) {
+	return e.externalEvent("browser", platform, room, session)
+}
+
+func (e BrowserEntry) externalEvent(mode, platform, room, session string) (chat.Event, error) {
 	if len(e.EventID) > 256 || len(e.RelatedID) > 256 || utf8.RuneCountInString(e.Text) > 2048 || utf8.RuneCountInString(e.Author) > 160 || utf8.RuneCountInString(e.Badges) > 128 || utf8.RuneCountInString(e.Emotes) > 128 || utf8.RuneCountInString(e.SourceUnits) > 64 {
 		return chat.Event{}, errEntry
 	}
-	id := browserReference(session, strings.TrimSpace(e.EventID))
-	base := chat.Event{Platform: platform, Protocol: "browser", RoomID: room, Kind: e.Kind, EventID: id}
+	id := inputReference(mode, session, strings.TrimSpace(e.EventID))
+	base := chat.Event{Platform: platform, Protocol: mode, RoomID: room, Kind: e.Kind, EventID: id}
 	switch e.Kind {
 	case "":
 		base.Kind = "text"
 	case "text", "membership", "subscription", "gift", "super_chat", "super_sticker", "cheer":
+	case "like", "share", "follow", "raid", "promotion":
+		if mode == "browser" {
+			return chat.Event{}, errEntry
+		}
 	case "deletion":
 		if strings.TrimSpace(e.RelatedID) == "" {
 			return chat.Event{}, errEntry
 		}
 		base.EventID = ""
-		base.RelatedID = browserReference(session, strings.TrimSpace(e.RelatedID))
+		base.RelatedID = inputReference(mode, session, strings.TrimSpace(e.RelatedID))
 		base.Text = "消息已撤回"
 		return base, nil
 	default:

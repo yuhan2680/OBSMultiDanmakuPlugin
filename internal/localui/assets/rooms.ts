@@ -47,6 +47,11 @@ namespace RoomSetup {
         expected,
         mode: select.value,
       };
+      const local = ExtraRooms.localHint(select.value);
+      if (local) {
+        note.textContent = local;
+        return;
+      }
       if (select.value === "official" && site.id === "huya") {
         note.textContent = ExtraRooms.text(
           "需已获准的虎牙主播小程序和发言人授权",

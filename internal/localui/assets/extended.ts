@@ -39,6 +39,21 @@ namespace ExtraRooms {
   export function availableIDs() {
     return Array.from(sites.keys());
   }
+  export function localHint(mode: string) {
+    if (mode === "nair")
+      return text(
+        "需要在本机 N Air 里绑定本场节目",
+        "Pair this program with N Air on this computer",
+        "需在本機 N Air 綁定本場節目",
+      );
+    if (mode === "local")
+      return text(
+        "仅供你自己的授权程序推送消息，需另行配对",
+        "Pair a local app that is authorized to provide these events",
+        "僅供你自己的授權程式傳送訊息，需另行配對",
+      );
+    return "";
+  }
   export function refreshEmotes() {
     for (const card of cards.values()) if (!card.paused) redraw(card);
   }
@@ -509,6 +524,11 @@ namespace ExtraRooms {
         ? I18n.t("已保存 · 留空保留原值")
         : "";
       if (callback && !saved) account.placeholder = "https://example.org";
+      const local = localHint(select.value);
+      if (local) {
+        hint.textContent = local;
+        return;
+      }
       hint.textContent =
         official && callback
           ? text(
@@ -546,6 +566,67 @@ namespace ExtraRooms {
     content.append(select, hint, scope, inputs, save);
     panel.append(content);
     return panel;
+  }
+  function localGuide(card: Card) {
+    const nair = card.mode === "nair";
+    const root = node("div", "extra-how local-guide");
+    const info = node(
+      "p",
+      "",
+      nair
+        ? text(
+            "在 N Air 的「設定 → コメント → HTTP連携」选 POST，分别粘贴 URL 和 Body。N Air 不提供节目编号，请核对本场节目。",
+            "In N Air, choose POST under Settings → Comments → HTTP integration, then paste URL and Body. Check the program manually because N Air omits its ID.",
+            "在 N Air 的「設定 → コメント → HTTP連携」選 POST，分別貼上 URL 及 Body。N Air 不提供節目編號，請核對本場節目。",
+          )
+        : localHint(card.mode),
+    );
+    const actions = node("div", "extra-tools");
+    const send = async (field: "url" | "body" | "setup") => {
+      const result = await http<{ url: string; body: string }>(
+        "/api/rooms/local-pair",
+        "POST",
+        { platform: card.site.id, room: card.room, mode: card.mode },
+      );
+      if (cards.get(card.site.id) !== card || !card.active) return;
+      const content =
+        field === "setup"
+          ? JSON.stringify({ url: result.url, ...JSON.parse(result.body) })
+          : result[field];
+      await copy(content);
+    };
+    if (nair)
+      actions.append(
+        button(text("复制 URL", "Copy URL", "複製 URL"), () => send("url")),
+        button(text("复制 Body", "Copy Body", "複製 Body"), () => send("body")),
+      );
+    else
+      actions.append(
+        button(
+          text("复制本场配对信息", "Copy session settings", "複製本場配對資訊"),
+          () => send("setup"),
+        ),
+      );
+    actions.append(
+      link(
+        text("接入说明", "Setup", "接入說明"),
+        "https://github.com/yuhan2680/OBSMultiDanmakuPlugin/blob/main/docs/local-input.md",
+      ),
+    );
+    root.append(
+      info,
+      actions,
+      node(
+        "small",
+        "",
+        text(
+          "仅粘贴到可信的本机应用。断开后请重新配对。",
+          "Paste only into a trusted local app. Pair again after disconnecting.",
+          "僅貼至可信的本機應用程式。斷線後請重新配對。",
+        ),
+      ),
+    );
+    return root;
   }
   function create(site: Site, room: string, mode: string) {
     const id = site.id,
@@ -609,6 +690,7 @@ namespace ExtraRooms {
     head.append(node("h3", "", name(id)), link(room, url(site, room)), toggle);
     root.append(head, state);
     if (site.protocols.length > 1) root.append(protocolPanel(card));
+    if (localHint(mode)) root.append(localGuide(card));
     if (mode === "browser") {
       const hint = node(
         "p",
@@ -705,6 +787,8 @@ namespace ExtraRooms {
       follow: text("关注", "Follow", "追蹤"),
       like: text("点赞", "Like", "按讚"),
       share: text("分享", "Share", "分享"),
+      promotion: text("应援", "Promotion", "應援"),
+      raid: text("组团来访", "Raid", "組團來訪"),
     };
     return Object.hasOwnProperty.call(map, kind) ? map[kind] : "";
   }
@@ -731,6 +815,16 @@ namespace ExtraRooms {
     ]
       .filter(Boolean)
       .join(" · ");
+    if (e.protocol === "nair" || e.protocol === "local")
+      line.append(
+        node(
+          "small",
+          "extra-attribution",
+          e.protocol === "nair"
+            ? "N Air"
+            : text("自有应用", "Local app", "自有程式"),
+        ),
+      );
     if (e.badges) line.append(node("small", "", e.badges));
     if (e.authorName) line.append(node("b", "", e.authorName));
     const body = node("span");
@@ -819,6 +913,12 @@ namespace ExtraRooms {
       const chat = (s.chats as Record<string, ChatStatus>)[id],
         code = chat?.state ?? "DISCONNECTED";
       c.active = ["CONNECTED", "CONNECTING", "RETRY_WAIT"].includes(code);
+      const guide = c.root.querySelector<HTMLElement>(".local-guide");
+      if (guide)
+        guide.hidden = !(
+          code === "CONNECTED" ||
+          (code === "CONNECTING" && !!chat?.detail)
+        );
       if (!c.active) c.session = "";
       const status = [labelState(code), I18n.t(chat?.detail || "")]
         .filter(Boolean)

@@ -52,7 +52,7 @@ func TestBrowserProtocolChoice(t *testing.T) {
   const field=document.querySelector("#room-link");
   field.value="https://kick.com/channel";
   field.dispatchEvent(new Event("input"));
-  await wait(()=>document.querySelector("#room-protocol-mode")?.length===3);
+  await wait(()=>document.querySelector("#room-protocol-mode")?.querySelector('[value="web"]'));
   const protocol=document.querySelector("#room-protocol-mode");
   if(protocol.value!=="web")throw Error("Kick default");
   protocol.value="official";

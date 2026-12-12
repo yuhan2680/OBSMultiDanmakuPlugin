@@ -29,6 +29,7 @@ type State struct {
 	Detail string `json:"detail,omitempty"`
 }
 type job struct {
+	local          LocalPair
 	browserSession string
 	browserPulse   chan struct{}
 	cancelIngest   context.CancelFunc // only the setup phase; guarded by op

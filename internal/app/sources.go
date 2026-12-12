@@ -29,7 +29,7 @@ type source struct {
 // implicitly selected on authorization errors, service refusal or rate limits.
 var sources = map[string]map[string]source{
 	"acfun":       {"web": {label: "只读直连", run: extra.AcFun}},
-	"niconico":    {"web": {label: "只读直连", run: niconico.Run}},
+	"niconico":    {"web": {label: "只读直连", run: niconico.Run}, "nair": {label: "N Air · 官方工具 HTTP 联动", run: localSource("niconico")}},
 	"showroom":    {"web": {label: "实时评论与礼物", run: extra.ShowroomLive}, "poll": {label: "评论轮询", run: extra.Showroom}},
 	"kick":        {"web": {label: "只读直连", run: extra.Kick}, "official": {label: "Kick 官方事件", run: partnerSource("kick")}},
 	"douyu":       {"web": {label: "只读直连", run: extra.Douyu}},
@@ -45,6 +45,15 @@ var sources = map[string]map[string]source{
 func partnerSource(id string) sourceRun {
 	return func(ctx context.Context, c chat.Config, emit func(chat.Event), report func(string, string)) error {
 		return partner.Receive(ctx, id, c, emit, report)
+	}
+}
+
+func init() {
+	for _, site := range rooms.Sites {
+		if sources[site.ID] == nil {
+			sources[site.ID] = make(map[string]source)
+		}
+		sources[site.ID]["local"] = source{label: "本机接收 · 自有授权应用", run: localSource(site.ID)}
 	}
 }
 

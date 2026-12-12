@@ -1,4 +1,14 @@
 const englishCatalog: Record<string, string> = {
+  "本机接收 · 自有授权应用": "Local input · Your authorized app",
+  "N Air · 官方工具 HTTP 联动": "N Air · HTTP integration",
+  等待本场已配对的本机应用发送消息:
+    "Waiting for events from the paired local app",
+  已收到本机应用的消息: "Receiving local app events",
+  请先连接对应的本机接收方式: "Connect the matching local input first",
+  本机接收设置无效: "Invalid local input settings",
+  无法开启本机接收端口: "Cannot open the local input port",
+  本机接收服务已退出: "The local input has stopped",
+  "本场配对已到期，请重新连接": "Pairing expired. Please reconnect.",
   "本机表情图片合计最多 12 MiB": "Local emotes can take up to 12 MiB in total",
   适用平台: "Use on",
   "为 {1} 加载 {0} 公共表情包？有缓存时会复用本机图片。":

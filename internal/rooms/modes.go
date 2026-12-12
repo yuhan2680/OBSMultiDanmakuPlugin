@@ -11,8 +11,10 @@ func (s Site) DefaultMode() string {
 
 func (s Site) Supports(mode string) bool {
 	switch mode {
-	case "browser":
+	case "browser", "local":
 		return true
+	case "nair":
+		return s.ID == "niconico"
 	case "web":
 		return !s.Browser
 	case "poll":

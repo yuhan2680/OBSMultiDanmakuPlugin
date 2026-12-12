@@ -154,6 +154,15 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice) (RoomConnection
 		}
 	}
 	ctx, j, report := a.newJob(id, true)
+	if mode == "nair" || mode == "local" {
+		c.LocalSetup = func(url, body string) {
+			a.mu.Lock()
+			defer a.mu.Unlock()
+			if a.jobs[id] == j && ctx.Err() == nil {
+				j.local = LocalPair{URL: url, Body: body}
+			}
+		}
+	}
 	report("CONNECTING", "")
 	go func() {
 		defer a.finishJob(id, j)

@@ -23,7 +23,9 @@ type Config struct {
 	TokenMutex            *sync.Mutex
 	RESTFallback          bool
 	VerifiedYouTubeSource func(channel, video string, oauthRead bool)
-	Secret                func(string) string
+	// LocalSetup only exists on an explicitly selected on-device input.
+	LocalSetup func(endpoint, body string)
+	Secret     func(string) string
 	// OptionalSecret returns an empty value only when no credential was configured.
 	// An unavailable credential must not implicitly change the connection identity.
 	OptionalSecret func(string) (string, error)

@@ -90,6 +90,16 @@
   background: var(--accent-soft);
   font-size: 13px;
 }
+.local-guide:not([hidden]) {
+  display: grid;
+  gap: 7px;
+}
+.local-guide p {
+  margin: 0;
+}
+.local-guide small {
+  color: var(--muted);
+}
 .extra-msgs {
   border-block: 1px solid var(--line);
   min-height: 220px;
