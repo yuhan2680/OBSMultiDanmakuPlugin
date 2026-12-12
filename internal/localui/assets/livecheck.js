@@ -97,7 +97,7 @@ var LiveCheck;
         mark(manual, "revocationChecked", t("已在平台核对授权状态", "Access reviewed at providers", "已在平台核對授權狀態"));
         const end = node("div", "trial-end");
         const exit = button(t("退出并生成报告", "Exit and save report", "退出並產生報告"), async () => el("exit").click());
-        end.append(node("p", "trial-note", t("停止 OBS 后退出直播台。程序将核对端口释放情况，把计数、时长和勾选项写入本地 JSON 报告。退出后请在各平台确认停播。", "Stop OBS, then exit the console. The local JSON report includes port checks, counters, durations and your observations. Verify shutdown at each provider.", "停止 OBS 後退出直播台。程式將核對連接埠釋放情況，把計數、時長和勾選項寫入本機 JSON 報告。退出後請在各平台確認停播。")), exit);
+        end.append(node("p", "trial-note", t("停止 OBS 后退出直播台。程序将核对端口释放情况，保存本机 HTML 报告和 JSON 数据。退出后请在各平台确认停播。", "Stop OBS, then exit the console. The local HTML and JSON reports include port checks, counters, durations and your observations. Verify shutdown at each provider.", "停止 OBS 後退出直播台。程式將核對連接埠釋放情況，儲存本機 HTML 報告和 JSON 資料。退出後請在各平台確認停播。")), exit);
         area.append(intro, metrics, guide, cards, manual, end);
         root.append(summary, area);
     }

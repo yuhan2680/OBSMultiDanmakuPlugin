@@ -4,3 +4,4 @@
 node_modules/
 *.test.exe
 multistream-check-*.json
+multistream-check-*.html

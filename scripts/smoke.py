@@ -136,6 +136,10 @@ def exercise(exe, folder, startup_only=False, live_check=False):
                 assert data["operatorChecks"]["visibility"]
                 assert data["exit"]["withinLocalBudget"] and data["exit"]["mediaPortsReleased"] == 1
                 assert data["threeOutputs"]["totalMs"] == data["threeOfficialChats"]["totalMs"] == 0
+                companion = report.with_suffix(".html").read_text(encoding="utf-8")
+                assert "本机退出检查" in companion and "人工确认 1 / 17" in companion
+                assert "尚未记录到完整的三路连接" in companion and "已在 10 秒内退出" in companion
+                assert not any(v in companion for v in (key, token, csrf, "fixture-private", "rtmp://", "127.0.0.1", "<script", "<iframe"))
                 media["live_check"] = data["exit"]
             return {"sha256": hashlib.sha256(copied.read_bytes()).hexdigest(),
                     "bytes": copied.stat().st_size, "startup_seconds": round(cold, 3),

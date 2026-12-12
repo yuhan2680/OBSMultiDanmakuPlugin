@@ -1,6 +1,6 @@
 # 本机数据使用与撤销授权
 
-仅在主动启动「实播联调」时，程序新建临时目录并强制在内存中保留凭据。退出后清理临时方案，并在启动目录或用户目录生成本机 JSON 报告，包含系统与版本、开始时间、时长、连接与授权计数、核对项和退出结果。报告不包含账号、密钥、房间、聊天正文或端口号，不会自动上传。请自行删除不再需要的报告。意外断电或强制结束可能留下临时设置。
+仅在主动启动「实播联调」时，程序新建临时目录并强制在内存中保留凭据。退出后清理临时方案，并在启动目录或用户目录生成本机 JSON 报告和离线 HTML 摘要，包含系统与版本、开始时间、时长、连接与授权计数、核对项和退出结果。报告不包含账号、密钥、房间、聊天正文或端口号，不会自动上传。请自行删除不再需要的报告。意外断电或强制结束可能留下临时设置。
 
 OBS 多平台直播台由主播在自己的设备上运行。设置、凭据引用和窗口位置保存在当前用户的配置目录。平台推流地址和密钥、API Key、身份码及 OAuth 令牌由系统凭据库保存，选择「仅用于本次运行」时保存在进程内存中。OBS WebSocket 配对密码只用于当前连接。
 
@@ -32,7 +32,7 @@ Kick 主播取码与聊天相互独立。取码时只请求频道与推流码读
 
 ## 繁體中文
 
-僅在主動啟動「實播聯調」時，程式建立暫存目錄，憑證只保留在記憶體中。退出後清理暫存方案，並在啟動目錄或使用者目錄產生本機 JSON 報告，包含系統和版本、開始時間、時長、連線與授權計數、核對項目及退出結果。報告不含帳戶、金鑰、房間、聊天內容或連接埠號碼，不會自動上傳。請自行刪除不再需要的報告。強制結束可能留下暫存設定。
+僅在主動啟動「實播聯調」時，程式建立暫存目錄，憑證只保留在記憶體中。退出後清理暫存方案，並在啟動目錄或使用者目錄產生本機 JSON 報告與離線 HTML 摘要，包含系統和版本、開始時間、時長、連線與授權計數、核對項目及退出結果。報告不含帳戶、金鑰、房間、聊天內容或連接埠號碼，不會自動上傳。請自行刪除不再需要的報告。強制結束可能留下暫存設定。
 
 Kick 實況主取碼與聊天彼此獨立。取碼時僅請求頻道和串流金鑰讀取權限。應用程式密鑰和平台權杖僅用於本次請求。核對頻道後，串流網址和金鑰只保存在記憶體。清除串流資訊將停用該路，解除平台授權請在 Kick 帳戶中另行操作。
 
@@ -60,7 +60,7 @@ SOOP 公開聊天室採訪客連線，無須登入。實況主模式只將本頻
 
 ## English
 
-Only an explicitly requested live check creates an isolated profile and forces credentials to stay in memory. On exit, the supervisor removes the temporary profile and saves a JSON report in the launch folder or home directory. It contains the OS and build, start time, durations, connection and authorization counters, manual checks and shutdown results. Account and room IDs, credentials, messages and port numbers are excluded. Reports stay local until you choose to share or delete them. An abrupt termination may leave temporary settings behind.
+Only an explicitly requested live check creates an isolated profile and forces credentials to stay in memory. On exit, the supervisor removes the temporary profile and saves a JSON report and its offline HTML summary in the launch folder or home directory. It contains the OS and build, start time, durations, connection and authorization counters, manual checks and shutdown results. Account and room IDs, credentials, messages and port numbers are excluded. Reports stay local until you choose to share or delete them. An abrupt termination may leave temporary settings behind.
 
 If you select an official webhook service, the authorized platform sends chat, interactions and public user details to the server you choose. The server keeps a temporary in-memory queue for the paired desktop and the configured channel. Disconnecting clears the queue and requests removal of any subscriptions created for this connection. Use only a server you trust.
 

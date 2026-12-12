@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>试播记录 · OBS 多平台直播台</title>
+<style>
+:root{color-scheme:light;--ink:#142d40;--sub:#506272;--line:#d8e2e6;--paper:#fff;--back:#f2f6f7;--sea:#00675c;--mint:#dff4ed;--warn:#8c4a08;--sand:#fff2d9}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:36px 26px 48px;max-width:1100px;color:var(--ink);background:var(--back);font:15px/1.6 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.brand{font-size:14px;font-weight:700;color:var(--sea);letter-spacing:.04em}
+.brand:before{content:"";display:inline-block;vertical-align:-2px;border:3px solid;border-radius:50%;width:9px;height:9px;margin-right:8px}
+h1,h2,h3,p,ul,dl,dd{margin:0}
+h1{font-size:clamp(23px,3vw,33px);line-height:1.4;margin:7px 0 9px}
+h2{font-size:20px;margin:30px 0 11px}
+h3{font-size:18px}
+p,dt,small,footer{color:var(--sub)}
+small,footer{font-size:13px}
+.columns,.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.metrics{margin:24px 0 12px}
+article,.box{border:1px solid var(--line);background:var(--paper);padding:18px 20px;border-radius:15px;break-inside:avoid;min-width:0}
+article strong{font-size:clamp(19px,2.1vw,26px);display:block;color:var(--sea);line-height:1.45;margin:5px 0}
+dl{display:grid;gap:5px 12px;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;font-size:14px}
+dd{font-weight:600;text-align:right}
+article dl{margin:12px 0 16px}
+article .checks{padding-top:9px;border-top:1px solid var(--line);margin-top:auto;display:grid;grid-template-columns:1fr 1fr}
+.columns article{display:flex;flex-direction:column}
+.flags,.checks{display:flex;flex-wrap:wrap;gap:8px}
+.flags{margin:12px 0 5px}
+.badge{display:inline-block;font-size:13px;font-weight:600;border-radius:7px;padding:4px 8px;text-align:center}
+.yes{color:var(--sea);background:var(--mint)}
+.pending{color:var(--warn);background:var(--sand)}
+.block{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}
+.block h2{margin-top:0;font-size:18px}
+.box p,ul{margin-top:10px}
+ul{padding-left:1.4em}
+li+li{margin-top:6px}
+li::marker{color:var(--sea)}
+footer{margin-top:22px;padding-top:13px;border-top:1px solid var(--line)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#eef6fa;--sub:#b4c5d1;--line:#334a59;--paper:#182c39;--back:#0d1e29;--sea:#83e4ce;--mint:#16483f;--warn:#ffd490;--sand:#4a361d}}
+@media screen and (max-width:830px){body{padding:22px 15px}.metrics,.columns,.block{grid-template-columns:1fr}.metrics{gap:8px}.metrics article{display:grid;grid-template-columns:1fr auto;align-items:center}.metrics small{grid-column:1/-1}article,.box{padding:14px 16px}h2{margin-top:22px}}
+@media screen and (max-width:360px){.metrics article{display:block}.checks .badge{padding-inline:3px}dl{font-size:13px}}
+@page{size:A4;margin:12mm}
+@media print{
+ :root{color-scheme:light;--ink:#122433;--paper:white;--sub:#364d5d;--line:#b2c3c8;--sea:#005948;--warn:#693500;--mint:white;--sand:white}
+ body{background:white;font-size:9.5pt;line-height:1.45;padding:0}
+ article,.box{padding:9px 10px;border-radius:6px}
+ .metrics,.columns,.block{gap:7px}
+ .metrics,.block{margin-top:12px}
+ h2{break-after:avoid;margin:14px 0 8px;font-size:13pt}
+ .block h2,h3{font-size:12pt;margin-bottom:5px}
+ dl,.badge,small,footer{font-size:8.5pt}
+ dl{gap:3px 6px}
+ article dl{margin:5px 0 8px}
+ .badge{padding:1px 0}
+ .flags,.checks{gap:2px 9px}
+ .pending{font-weight:400}
+ h1{font-size:17pt}
+ article strong{font-size:14pt}
+ footer{padding-top:9px;margin-top:14px}
+ ul, .box p{margin-top:5px}
+ li+li{margin-top:3px}
+}
+</style>
+</head>
+<body>
+<header>
+<div class="brand">OBS 多平台直播台　/　试播记录</div>
+<h1>{{.Summary}}</h1>
+<p>开始于 {{.Started}}　·　采样时长 {{duration .ElapsedMS}}　·　{{.Samples}} 次采样　·　{{.Gaps}} 处采样空白</p>
+</header>
+<main>
+<section aria-label="同时在线时间">
+<div class="metrics">{{range .Metrics}}
+<article><p>{{.Name}}</p><strong>{{duration .Span.LongestMS}}</strong><small>最长连续　·　合计 {{duration .Span.TotalMS}}</small></article>
+{{end}}</div>
+<p>只累计相邻两次采样都符合条件的时段。数据写出表示本机正在发送，收看效果请以各平台播放器为准。</p>
+</section>
+<section>
+<h2>三个频道的记录</h2>
+<div class="columns">{{range .Channels}}
+<article>
+<h3>{{.Name}}</h3>
+<dl>
+<dt>写出时长</dt><dd>{{duration .Stats.Media.TotalMS}}</dd>
+<dt>写出数据量</dt><dd>{{bytes .Stats.WrittenBytes}}</dd>
+<dt>写出延迟 P95 峰值</dt><dd>{{if .Stats.WrittenBytes}}{{.Stats.PeakP95MS}} 毫秒{{else}}未观测{{end}}</dd>
+<dt>重试/恢复/队列重置</dt><dd>{{.Stats.Reconnects}} / {{.Stats.Resumptions}} / {{.Stats.QueueResets}}</dd>
+<dt>授权聊天时长</dt><dd>{{duration .Stats.Chat.TotalMS}}</dd>
+<dt>官方互动事件</dt><dd>{{.Stats.OfficialEvents}}</dd>
+{{if .OwnerOAuth}}<dt>授权/取码/撤权确认</dt><dd>{{.Stats.Grants}} / {{.Stats.IngestReads}} / {{.Stats.Revocations}}</dd>{{end}}
+</dl>
+<div class="checks" aria-label="人工观察">{{range .Checks}}{{template "flag" .}}{{end}}</div>
+</article>{{end}}
+</div>
+<div class="flags">{{range .Checks}}{{template "flag" .}}{{end}}</div>
+<small>人工确认 {{.Checked}} / {{.Count}} 项。未勾选表示尚未核对。延迟是本机写出的采样值，不能用来判断观众端延迟。</small>
+</section>
+<div class="block">
+<section class="box"><h2>哔哩哔哩项目场次</h2>
+<dl><dt>启动</dt><dd>{{.Project.Starts}}</dd><dt>心跳</dt><dd>{{.Project.Heartbeats}}</dd><dt>确认结束</dt><dd>{{.Project.EndConfirmed}}</dd><dt>未确认结束</dt><dd>{{.Project.EndUnconfirmed}}</dd></dl>
+<p>{{if not .Project.Starts}}本次未记录到开放平台项目启动。{{else if or .Project.EndUnconfirmed (gt .Project.Starts .Project.EndConfirmed)}}仍需在开放平台核对结束结果。{{else}}已记录项目结束确认。{{end}}</p>
+</section>
+<section class="box"><h2>本机退出检查</h2>
+{{with .Exit}}
+<dl>
+<dt>主动退出</dt><dd>{{if .Requested}}已请求{{else}}未请求{{end}}</dd>
+<dt>进程退出耗时</dt><dd>{{if .Requested}}{{.ProcessMS}} 毫秒{{else}}未测量{{end}}</dd>
+<dt>控制台端口</dt><dd>{{if .UIReleased}}已释放{{else}}未确认{{end}}</dd>
+<dt>推流端口释放</dt><dd>{{if .MediaPorts}}{{.MediaReleased}} / {{.MediaPorts}}{{else}}未检查{{end}}</dd>
+<dt>临时方案</dt><dd>{{if .RemovedProfile}}已清理{{else}}请检查{{end}}</dd>
+<dt>控制台与进程</dt><dd>{{if and .ControllerClosed .CleanExit}}正常关闭{{else}}请检查{{end}}</dd>
+</dl>
+<p>{{if .WithinBudget}}已在 10 秒内退出并通过本机清理检查。{{else}}未满足本机退出检查的全部条件。{{end}}</p>
+{{else}}<p>尚无进程退出记录。</p>{{end}}
+</section>
+</div>
+<section><h2>接下来核对什么</h2>
+<ul>{{range .Next}}<li>{{.}}</li>{{end}}</ul>
+</section>
+</main>
+<footer>本机离线记录　·　{{.Platform}}{{if .Build}}　·　版本 {{.Build}}{{end}}　·　仅含运行统计和人工勾选项</footer>
+</body>
+</html>
+{{define "flag"}}<span class="badge {{if .Checked}}yes{{else}}pending{{end}}">{{.Text}} · {{if .Checked}}已核对{{else}}待核对{{end}}</span>{{end}}

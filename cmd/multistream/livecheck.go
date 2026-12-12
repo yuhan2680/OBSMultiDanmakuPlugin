@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
@@ -124,7 +125,12 @@ func superviseCheck() error {
 		return errors.New("联调报告写入失败")
 	}
 	path, _ := filepath.Abs(out.Name())
-	fmt.Println("本机联调报告已保存到", path)
+	fmt.Println("联调数据已保存到", path)
+	if page, err := saveCheckPage(path, report); err == nil {
+		fmt.Println("用浏览器打开试播记录", page)
+	} else {
+		fmt.Fprintln(os.Stderr, "无法写入离线试播记录，已保留 JSON 数据。")
+	}
 	if !report.Exit.WithinBudget {
 		fmt.Println("未完成本机退出验收，请检查是否启动过转推并在控制台显式退出。")
 	}
@@ -132,6 +138,24 @@ func superviseCheck() error {
 		return errors.New("联调程序异常结束，请核对平台状态")
 	}
 	return nil
+}
+
+// Keep the portable JSON available even if there is no space for the
+// companion report. Never replace an existing file beside the JSON.
+func saveCheckPage(path string, report livecheck.Report) (string, error) {
+	if !strings.HasSuffix(path, ".json") {
+		return "", errors.New("无效的报告路径")
+	}
+	page := strings.TrimSuffix(path, ".json") + ".html"
+	out, err := os.OpenFile(page, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return "", err
+	}
+	if err = errors.Join(report.WriteHTML(out), out.Close()); err != nil {
+		_ = os.Remove(page)
+		return "", err
+	}
+	return page, nil
 }
 
 func checkStore() (*config.Store, error) {

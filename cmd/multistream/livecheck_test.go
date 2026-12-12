@@ -2,11 +2,44 @@ package main
 
 import (
 	"net"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/livecheck"
 )
+
+func TestCheckPageDoesNotReplaceFiles(t *testing.T) {
+	dir := t.TempDir()
+	jsonPath := filepath.Join(dir, "multistream-check-123.json")
+	if err := os.WriteFile(jsonPath, []byte("preserve-json"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	r := livecheck.New(time.Now()).Snapshot()
+	page, err := saveCheckPage(jsonPath, r)
+	if err != nil || page != filepath.Join(dir, "multistream-check-123.html") {
+		t.Fatal(page, err)
+	}
+	if raw, err := os.ReadFile(page); err != nil || !strings.Contains(string(raw), "试播记录") {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(page, []byte("preserve-html"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := saveCheckPage(jsonPath, r); err == nil {
+		t.Fatal("overwrote existing report")
+	}
+	if _, err := saveCheckPage(page, r); err == nil {
+		t.Fatal("accepted unexpected input path")
+	}
+	for file, want := range map[string]string{page: "preserve-html", jsonPath: "preserve-json"} {
+		if raw, err := os.ReadFile(file); err != nil || string(raw) != want {
+			t.Fatal(file, err)
+		}
+	}
+}
 
 func TestSupervisorRequiresExplicitExitReleasedPortsAndCleanup(t *testing.T) {
 	listen := func() (net.Listener, int) {

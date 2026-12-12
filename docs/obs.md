@@ -53,6 +53,8 @@ go test -count=1 -v -tags obscheck -run '^TestInstalledStudio$' -timeout 4m ./sc
 
 每五分钟输出音视频时间戳、最长收包停顿、队列重置和延迟。失败时按平台列出每段连接的起止、读端错误类型和音视频最大间隔。缺少任一路结果、测试跳过、额外重连及同步超出阈值都会判失败。
 
+[四小时实测](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/48903613293/job/150400707502)使用 OBS Studio 33.0.3，单路在 1.243 秒内恢复，另两路全程未重连。共解码 140 对闪光和提示音，最大偏差 110.5 毫秒。[逐路数据和测试范围](acceptance.md#2026-12-12-真实-obs-连续转推四小时)
+
 ## 与其他多路推流插件共存
 
 OBS WebSocket 的 `SetStreamServiceSettings` 操作针对 OBS 当前主直播服务。`obs-multi-rtmp` 另外维护自己的推流目标与 `obs-multi-rtmp.json`。迁移某个目标时可在直播台设置中手动配置该平台，然后停止插件中的相同目标，避免两个发布者同时占用平台串流密钥。读取第三方配置可能涉及明文凭据，不应上传到问题单或公开日志。
