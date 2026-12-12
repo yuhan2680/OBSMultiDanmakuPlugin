@@ -84,6 +84,7 @@ const [fixtureURL, expectedRoom] = {
   picarto: ["https://picarto.tv/chatpopout/264381", "Picarto / 264381"],
   rumble: ["https://rumble.com/chat/popup/264381", "Rumble / 264381"],
   altstream: ["https://altstream.online/264381/chat", "Altstream / 264381"],
+  owncast: ["https://stream.example.org/embed/chat/readonly", "Owncast / stream.example.org"],
 }[platform];
 const fixtureHTML =
   '<!doctype html><meta charset="utf-8"><section id="public"><article class="row"><b>Old</b><span>fixture-history</span></article></section>';

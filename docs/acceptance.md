@@ -27,7 +27,7 @@
 
 ### Owncast
 
-[签名回调与访客直连](owncast.md)共用消息解析。回环 HTTP、WebSocket 和权限测试连续三轮通过。验证过重复签名、过期、乱序撤回、域名不符、旧密钥和访客停用。Chrome 和 Edge 均通过本场密钥按需复制、断开、换密钥、访客取消及逐次确认。未向公网服务器注册访客。
+[签名回调与访客直连](owncast.md)共用消息解析。回环 HTTP、WebSocket 和权限测试连续三轮通过。验证过重复签名、过期、乱序撤回、域名不符、旧密钥和访客停用。Chrome 和 Edge 均通过本场密钥按需复制、断开、换密钥、访客取消及逐次确认。Chrome for Testing 159 实际加载了扩展，依次在 ShowLive.tw、AcFun 弹幕页、Picarto、Altstream、Rumble 和 Owncast 的合成页面上，核对房间、可见消息、金额、撤回和旧配对失效。没有向公网服务器注册访客。
 
 ### Rumble
 

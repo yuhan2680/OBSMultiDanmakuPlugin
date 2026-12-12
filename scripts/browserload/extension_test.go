@@ -23,7 +23,7 @@ func TestInstalledBrowserExtension(t *testing.T) {
 	if os.Getenv("CHAT_TEST_CFT") == "" {
 		t.Skip("set CHAT_TEST_CFT to Chrome for Testing")
 	}
-	for _, id := range []string{"showlive", "acfun", "picarto", "altstream", "rumble"} {
+	for _, id := range []string{"showlive", "acfun", "picarto", "altstream", "rumble", "owncast"} {
 		t.Run(id, func(t *testing.T) { exerciseInstalled(t, id) })
 	}
 }
@@ -34,9 +34,13 @@ func exerciseInstalled(t *testing.T, platform string) {
 		t.Fatal(err)
 	}
 	s := store.Settings()
+	room := "264381"
+	if platform == "owncast" {
+		room = "stream.example.org"
+	}
 	s.Extra = map[string]string{"showlive": "264381"}
-	if platform == "picarto" || platform == "altstream" || platform == "rumble" {
-		s.Extra = map[string]string{platform: "264381"}
+	if platform == "owncast" || platform == "picarto" || platform == "altstream" || platform == "rumble" {
+		s.Extra = map[string]string{platform: room}
 		s.ExtraModes = map[string]string{platform: "browser"}
 	}
 	if err := store.Update(&s, nil, true); err != nil {
@@ -63,7 +67,7 @@ func exerciseInstalled(t *testing.T, platform string) {
 	}
 	t.Log(strings.TrimSpace(string(out)))
 	got := controller.Events.Snapshot(platform)
-	if len(got) != 2 || got[1].Kind != "deletion" || got[1].RelatedID == "" || got[0].RoomID != "264381" || got[0].Protocol != "browser" || got[0].Kind != "gift" || got[0].Amount == nil || got[0].Amount.Decimal != "12.50" || got[0].Amount.Currency != "TWD" || got[0].Text != "fixture-gift" {
+	if len(got) != 2 || got[1].Kind != "deletion" || got[1].RelatedID == "" || got[0].RoomID != room || got[0].Protocol != "browser" || got[0].Kind != "gift" || got[0].Amount == nil || got[0].Amount.Decimal != "12.50" || got[0].Amount.Currency != "TWD" || got[0].Text != "fixture-gift" {
 		t.Fatal("unexpected final history after deletion and stop")
 	}
 }
