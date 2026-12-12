@@ -50,6 +50,12 @@ func Extra(platform, room string) (Room, error) {
 	if !ok || !s.pattern.MatchString(room) {
 		return Room{}, errLink
 	}
+	if platform == "huya" {
+		switch strings.ToLower(room) {
+		case "g", "l", "u", "search", "download", "login", "register", "category", "directory", "activity", "help", "about", "0":
+			return Room{}, errLink
+		}
+	}
 	if platform == "kick" {
 		switch room {
 		case "categories", "directory", "browse", "following", "search", "video", "settings", "dashboard", "auth", "login", "signup", "account", "subscriptions", "clips", "popout", "store", "terms-of-service", "creator-dashboard":

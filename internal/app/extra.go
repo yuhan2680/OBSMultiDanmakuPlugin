@@ -167,8 +167,12 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice, desktopConfirme
 		a.mu.Unlock()
 		return RoomConnection{Room: r, Next: "browser"}, nil
 	}
-	if mode == "obs17" || mode == "tikfinity" && !desktopConfirmed {
+	huyaWeb := id == "huya" && mode == "web"
+	if huyaWeb || mode == "obs17" || mode == "tikfinity" && !desktopConfirmed {
 		detail := "请在 TikFinity 核对频道，再点击房间旁的「核对并连接」"
+		if huyaWeb {
+			detail = "请在虎牙房间旁点击「核对并连接」，确认本场已获平台书面许可"
+		}
 		if mode == "obs17" {
 			detail = "请在房间内粘贴本场 17LIVE 插件的 Chat URL，核对后连接"
 		}
@@ -220,6 +224,18 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice, desktopConfirme
 // Nothing is persisted or retried. Caller must have selected this room
 // and mode in the current profile before starting the local connection.
 func (a *App) ConfirmOBS17(profile, revision, room string, ports chat.DockPorts) error {
+	return a.confirmExtra(profile, revision, "live17", chat.Config{Room: room, Mode: "obs17", Dock: ports})
+}
+
+// ConfirmHuya grants one read-only session, never a saved profile preference.
+func (a *App) ConfirmHuya(profile, revision, room string, permitted bool) error {
+	if !permitted {
+		return errors.New("虎牙只读直连须先确认本场已获平台书面许可")
+	}
+	return a.confirmExtra(profile, revision, "huya", chat.Config{Room: room, Mode: "web", DirectReadApproved: true})
+}
+
+func (a *App) confirmExtra(profile, revision, id string, session chat.Config) error {
 	a.op.Lock()
 	defer a.op.Unlock()
 	if err := a.checkProfile(profile); err != nil {
@@ -229,17 +245,17 @@ func (a *App) ConfirmOBS17(profile, revision, room string, ports chat.DockPorts)
 		return err
 	}
 	cfg := a.store.Settings()
-	t := config.Target{ID: "live17", Room: room, Mode: "obs17"}
+	t := config.Target{ID: id, Room: session.Room, Mode: session.Mode}
 	adapter, ok := sourceFor(t)
-	if !ok || revision == "" || room == "" || cfg.Extra[t.ID] != room || cfg.ExtraMode(t.ID) != t.Mode {
+	if !ok || profile == "" || revision == "" || t.Room == "" || cfg.Extra[t.ID] != t.Room || cfg.ExtraMode(t.ID) != t.Mode {
 		return errors.New("直播间或协议已更改，请重新打开设置")
 	}
-	if !extra.ValidOBS17Ports(ports) || int(ports.HTTP) == a.uiPort || int(ports.Socket) == a.uiPort {
+	if ports := session.Dock; id == "live17" && (!extra.ValidOBS17Ports(ports) || int(ports.HTTP) == a.uiPort || int(ports.Socket) == a.uiPort) {
 		return errors.New("请检查 17LIVE 官方插件的本机 Chat URL")
 	}
 	a.stopJob(t.ID)
 	a.Events.ForgetSource(t.ID)
-	a.startExtra(t, chat.Config{Room: room, Mode: t.Mode, Dock: ports}, adapter)
+	a.startExtra(t, session, adapter)
 	return nil
 }
 

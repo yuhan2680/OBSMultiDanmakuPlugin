@@ -11,7 +11,7 @@ import (
 
 func TestExtraRoomLifecycle(t *testing.T) {
 	for _, s := range rooms.Sites {
-		if s.Browser == (sources[s.ID]["web"].run != nil) {
+		if s.Supports("web") != (sources[s.ID]["web"].run != nil) || s.Browser != (s.DefaultMode() == "browser") || !s.Supports(s.DefaultMode()) {
 			t.Fatal(s.ID)
 		}
 	}

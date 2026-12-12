@@ -39,7 +39,7 @@ func TestPlatformPicker(t *testing.T) {
     filter("desktop");
     check(sites()==="live17,niconico,tiktok","desktop integration filter");
     filter("web");
-    check(sites()==="acfun,chzzk,cime,douyu,kick,niconico,showroom,soop","direct filter");
+    check(sites()==="acfun,chzzk,cime,douyu,huya,kick,niconico,showroom,soop","direct filter");
     find("show");
     check(sites()==="showroom","site + capability filter");
     filter("all");

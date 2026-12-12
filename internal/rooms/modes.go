@@ -20,7 +20,7 @@ func (s Site) Supports(mode string) bool {
 	case "obs17":
 		return s.ID == "live17"
 	case "web":
-		return !s.Browser
+		return !s.Browser || s.ID == "huya"
 	case "poll":
 		return s.ID == "showroom"
 	case "official":

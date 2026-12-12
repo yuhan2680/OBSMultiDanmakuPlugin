@@ -12,6 +12,7 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/partner"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/bilibili"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/extra"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/extra/huya"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/niconico"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/twitch"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/youtube"
@@ -38,7 +39,7 @@ var sources = map[string]map[string]source{
 	"cime":        {"web": {label: "只读直连", run: extra.CiMeWeb}, "official": {label: "CiMe 官方事件", run: creatorSource(nil)}},
 	"chzzk":       {"web": {label: "只读直连", run: extra.ChzzkWeb}, "official": {label: "CHZZK 官方事件", run: creatorSource(nil)}},
 	"douyu":       {"web": {label: "只读直连", run: extra.Douyu}},
-	"huya":        {"official": {label: "虎牙 · 主播小程序", run: partnerSource("huya")}},
+	"huya":        {"official": {label: "虎牙 · 主播小程序", run: partnerSource("huya")}, "web": {label: "虎牙 · 获准的只读直连", run: huya.Run}},
 	"douyin":      {"official": {label: "抖音 · 获批玩法互动", run: partnerSource("douyin")}},
 	"kuaishou":    {"official": {label: "快手 · 获批玩法互动", run: partnerSource("kuaishou")}},
 	"twitcasting": {"official": {label: "官方 API v2", run: creatorSource(extra.TwitCasting)}},

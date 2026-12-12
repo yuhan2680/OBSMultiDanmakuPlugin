@@ -21,6 +21,14 @@ func (s *Server) sourceCommand(w http.ResponseWriter, r *http.Request, p string)
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
 	switch p {
+	case "/api/rooms/huya":
+		var in struct {
+			Room              string `json:"room"`
+			WrittenPermission bool   `json:"writtenPermission"`
+		}
+		if body(w, r, &in, false) {
+			reply(w, s.app.ConfirmHuya(r.Header.Get("X-Profile-ID"), r.Header.Get("X-Config-Revision"), in.Room, in.WrittenPermission))
+		}
 	case "/api/rooms/obs17":
 		var in struct {
 			Room  string         `json:"room"`

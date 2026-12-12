@@ -137,6 +137,10 @@ namespace RoomSetup {
         );
         return;
       }
+      if (site.id === "huya" && select.value === "web") {
+        note.textContent = ExtraRooms.huyaHint();
+        return;
+      }
       if (select.value === "official" && site.id === "huya") {
         note.textContent = ExtraRooms.text(
           "需已获准的虎牙主播小程序和发言人授权",

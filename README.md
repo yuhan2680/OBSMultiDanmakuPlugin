@@ -50,7 +50,7 @@ Windows 双击运行，浏览器会自动打开控制台。macOS 和 Linux 请�
 | CiMe（씨미） | 粘贴频道或直播链接。主播可[授权接收打赏、订阅并读取推流码](docs/cime.md)。服务器地址从 CiMe 工作室复制。 |
 | SOOP（숲） | 粘贴频道或场次链接，接收聊天和气球。已有授权的主播可接入[官方聊天室](docs/soop.md)。 |
 | 抖音、快手 | 可选浏览器扩展。已有获批直播玩法的开发者还可接收[本场互动和匹配的指令](docs/interactive.md)。 |
-| 虎牙 | 浏览器扩展，或用获准的[主播小程序](extras/huya/README.md)接收同意分享的弹幕。 |
+| [虎牙](docs/huya.md) | 默认用浏览器扩展。可选获批的主播小程序，取得平台书面许可后也可直连本场弹幕和礼物。 |
 | TikTok | 浏览器扩展，或在同一台电脑用 [TikFinity 桌面版](docs/tikfinity.md)接收互动。 |
 | 17LIVE | 主播可与[官方 OBS 插件联动](docs/17live.md)，接收评论、礼物、进房和点赞。也可选浏览器扩展。 |
 | ShowLive.tw | 安装[可选浏览器扩展](extras/browser-chat/README.md)，在已获许可的公开页面选择评论区，接收新增文字。 |
