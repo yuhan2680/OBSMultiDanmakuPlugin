@@ -135,7 +135,7 @@ namespace RoomSetup {
       const local =
         select.value === "tikfinity"
           ? ExtraRooms.tikHint()
-          : ExtraRooms.localHint(select.value);
+          : ExtraRooms.localHint(select.value, site.id);
       if (local) {
         note.textContent = local;
         return;
@@ -168,7 +168,7 @@ namespace RoomSetup {
         return;
       }
       if (site.webApproval && select.value === "web") {
-        note.textContent = ExtraRooms.approvedWebHint();
+        note.textContent = ExtraRooms.approvedWebHint(site.id);
         return;
       }
       if (select.value === "official" && site.id === "huya") {

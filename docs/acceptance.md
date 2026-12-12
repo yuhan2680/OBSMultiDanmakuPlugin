@@ -25,6 +25,10 @@
 - NicoNico 公开节目通过访客连接在 2.46 秒内进入，持续 83.54 秒，收到 35 条带时间的评论，其中 29 条带徽章。没有操作真实直播间的屏蔽设置。[N Air 用户屏蔽事件](https://github.com/n-air-app/nicolive-comment-protobuf/blob/ce9ba3c2fcbe4b775247c358dff0d1385b944d2e/proto/dwango/nicolive/chat/data/atoms/moderator.proto)使用本机样本验证。仅处理可核实节目、时间和用户标识的新增规则，忽略关键词、命令、移除规则和缺少用户标识的通知。保留赠礼和较新的消息，不尝试识别匿名用户。
 - 可在本机设置 `MULTISTREAM_TEST_SHOWROOM_ROOM`（别名或 `id_数字`）或 `MULTISTREAM_TEST_NICONICO_PROGRAM`（`lv数字`），对获准访问的公开直播运行 `go test -count=1 -v -run "TestShowroomLiveRead|TestNicoPublicProgram" ./internal/platform/extra ./internal/platform/niconico`。没有指定房间时会跳过。测试只输出耗时和各类消息数量，不上传内容。
 
+### Owncast
+
+[签名回调与访客直连](owncast.md)共用消息解析。回环 HTTP、WebSocket 和权限测试连续三轮通过。验证过重复签名、过期、乱序撤回、域名不符、旧密钥和访客停用。Chrome 和 Edge 均通过本场密钥按需复制、断开、换密钥、访客取消及逐次确认。未向公网服务器注册访客。
+
 ### Rumble
 
 使用平台发布的两条公开教程核对观看页与弹出聊天室编号。程序经嵌入信息接口得到 `60729383` 和 `297068996`，与页面对应。开发环境可设置 `MULTISTREAM_TEST_RUMBLE_PREVIEW=1` 单独运行 `TestRumblePublicPreview`。无需账号，不连接聊天室。

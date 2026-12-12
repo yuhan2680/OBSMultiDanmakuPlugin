@@ -180,6 +180,9 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice, desktopConfirme
 		detail := "请在 TikFinity 核对频道，再点击房间旁的「核对并连接」"
 		if requiresGrant {
 			detail = "请在房间旁点击「核对并连接」，确认本场已获平台书面许可"
+			if id == "owncast" {
+				detail = "请核对 Owncast 域名，确认允许创建匿名访客并显示进出房提示"
+			}
 		}
 		if mode == "obs17" {
 			detail = "请在房间内粘贴本场 17LIVE 插件的 Chat URL，核对后连接"
@@ -271,7 +274,7 @@ func (a *App) confirmExtra(profile, revision, id string, session chat.Config) er
 func (a *App) startExtra(target config.Target, c chat.Config, adapter source) {
 	id, mode := target.ID, target.Mode
 	ctx, j, report := a.newJob(id, true)
-	if mode == "nair" || mode == "local" {
+	if localReceiver(id, mode) {
 		c.LocalSetup = func(url, body string) {
 			a.mu.Lock()
 			defer a.mu.Unlock()

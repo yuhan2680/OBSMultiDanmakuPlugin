@@ -27,6 +27,7 @@ var Sites = []Site{
 	{"picarto", "Picarto", "https://picarto.tv/", "Artist", false, regexp.MustCompile("^[A-Za-z0-9_][A-Za-z0-9_-]{0,39}$")},
 	{"rumble", "Rumble", "https://rumble.com/chat/popup/", "60729383", false, regexp.MustCompile("^[1-9][0-9]{0,15}$")},
 	{"altstream", "Altstream", "https://altstream.online/", "channel", false, regexp.MustCompile("^[a-z0-9_-]{1,64}$")},
+	{"owncast", "Owncast", "https://", "stream.example.org", false, regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)},
 	{"chzzk", "CHZZK · 치지직", "https://chzzk.naver.com/live/", "0123456789abcdef0123456789abcdef", false, regexp.MustCompile("^[a-f0-9]{32}$")},
 	{"cime", "CiMe · 씨미", "https://ci.me/@", "channel", false, regexp.MustCompile("^[a-zA-Z0-9_][a-zA-Z0-9_-]{0,63}$")},
 	{"live17", "17LIVE", "https://17.live/en/live/", "12345678", true, regexp.MustCompile("^[1-9][0-9]{0,17}$")},
@@ -88,6 +89,14 @@ func Extra(platform, room string) (Room, error) {
 		}
 	}
 	address := s.Prefix + room
+	if platform == "owncast" {
+		// A server is the room. Never reuse a query, path, port or IP
+		// supplied by a link as a destination or as a credential.
+		if len(room) > 96 || strings.HasSuffix(room, ".local") || strings.HasSuffix(room, ".localhost") || strings.HasSuffix(room, ".onion") || strings.HasSuffix(room, ".internal") || strings.HasSuffix(room, ".home.arpa") || strings.HasSuffix(room, ".lan") {
+			return Room{}, errLink
+		}
+		address += "/embed/chat/readonly"
+	}
 	switch platform {
 	case "showlive":
 		address += "&webhost=showlive"
@@ -198,6 +207,12 @@ func extraURL(u *url.URL, path string, parts []string) (Room, error) {
 			return Room{}, errLink
 		}
 		return Extra("douyu", linkID(u, "rid", path))
+	default:
+		// Only the dedicated Owncast chat embed identifies this self-hosted
+		// service. An arbitrary website or video page never selects it.
+		if (u.EscapedPath() == "/embed/chat/readonly" || u.EscapedPath() == "/embed/chat/readonly/") && u.RawQuery == "" && !u.ForceQuery && u.Fragment == "" {
+			return Extra("owncast", u.Host)
+		}
 	}
 	return Room{}, errLink
 }

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/bluenviron/gortmplib/pkg/handshake"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/publicnet"
 )
 
 const customFixture = "rtmp-Qwe123456789"
@@ -66,7 +67,7 @@ func TestCustomRejectPrivateWithoutDial(t *testing.T) {
 			t.Fatal("accepted", host)
 		}
 	}
-	if !publicIP(netip.MustParseAddr("8.8.8.8")) {
+	if !publicnet.IsPublic(netip.MustParseAddr("8.8.8.8")) {
 		t.Fatal("public IPv4 rejected")
 	}
 }

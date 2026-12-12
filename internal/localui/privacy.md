@@ -30,6 +30,8 @@ Altstream 使用公开接口读取频道状态和近期消息，默认只显示�
 
 Rumble 观看页会把公开路径发给 Rumble 的嵌入信息接口，弹出聊天室和嵌入链接可在本机解析。主播直播 API 网址含私密密钥，仅在本次运行的内存中使用，切换场次或退出即清除。请勿分享网址或代理记录。只解读所选场次的公开聊天，忽略返回的推流码和账号动态。获准直连不使用 API 网址。
 
+Owncast 仅保存公开域名和所选协议。签名回调密钥由本机生成，复制后会进入系统剪贴板，填入 Owncast 后由该站点保存。每次确认访客直连都会向指定站点注册匿名访客，可能公开显示进出房提示。访客令牌只在当前连接中使用，不读取浏览器的登录状态。
+
 17LIVE 官方插件联动只连接你逐场确认的本机聊天端口。另选访客直连时，需先取得平台书面许可。直播台会向 17LIVE 核对当前场次并获取匿名访客凭据，仅用于本次 Ably 加密连接。请勿分享连接网址或代理日志。
 
 Kick 主播取码与聊天相互独立。取码时只请求频道与推流码读取权限。应用密钥和平台令牌只用于本次请求。核对频道后，推流地址和密钥仅保存在内存。清除推流信息将停用该路，解除平台授权需在 Kick 账号中另行操作。
@@ -63,6 +65,8 @@ Picarto 使用公開頻道介面核對直播狀態。機器人模式依平台要
 Altstream 以公開介面讀取頻道狀態與近期訊息，預設只顯示連線後的新事件。無須登入。僅在手動載入頻道表情時查詢你指定的公開頻道與貼圖，圖片保留於記憶體。
 
 Rumble 觀看頁會將公開路徑傳給 Rumble 的嵌入資訊介面，彈出聊天室和嵌入連結可在本機解析。實況主直播 API 網址含私密金鑰，僅供本次執行使用，切換場次或結束程式即清除。請勿分享網址或代理伺服器記錄。只讀取所選場次的公開聊天，忽略回傳的串流金鑰與帳號動態。獲准直連不使用 API 網址。
+
+Owncast 僅儲存公開網域及所選協定。簽章回呼密鑰由本機產生，複製後會進入系統剪貼簿，填入 Owncast 後由該站點儲存。每次確認訪客直連都會向指定站點註冊匿名訪客，可能公開顯示進出房提示。訪客權杖僅用於目前連線，不讀取瀏覽器登入狀態。
 
 17LIVE 官方外掛程式連動只連接你逐場確認的本機聊天連接埠。另選訪客直連時，須先取得平台書面許可。直播台會向 17LIVE 核對目前場次並取得匿名訪客憑證，僅用於本次 Ably 加密連線。請勿分享連線網址或代理伺服器記錄。
 
@@ -109,6 +113,8 @@ Picarto uses its public channel API to check live status. The bot protocol puts 
 Altstream reads public channel status and recent events without signing in. Only new events are shown. Channel emotes use the public channel you enter and are loaded only on request. Images stay in memory.
 
 Rumble watch links send only the public path to Rumble’s embed metadata service. Popup and embed links resolve locally. Your private Live Stream API URL is kept in memory until you change broadcasts or exit. Do not share it or proxy logs. Only the selected public chat is processed. Stream keys and account activity are ignored. The separately approved viewer connection does not use your API URL.
+
+For Owncast, we save the public domain and selected connection method. Copying a locally generated webhook secret puts it on the system clipboard. Owncast stores it when you configure the webhook. Each approved guest connection registers an anonymous visitor on that server and may show public join and leave notices. Guest tokens are used only for that connection. The app does not read browser logins.
 
 17LIVE OBS integration connects only to the local chat ports you confirm. The separate guest reader requires written permission for this broadcast. It checks the session with 17LIVE and obtains an anonymous guest token for this encrypted Ably connection only. Do not share connection URLs or proxy logs.
 

@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/publicnet"
 )
 
 // ChzzkServer is the default from OBS's rtmp-services list. The API only
@@ -135,7 +136,7 @@ func targetURL(id, base, key string) (*url.URL, error) {
 		return nil, errPrivate
 	}
 	if ip, err := netip.ParseAddr(host); err == nil {
-		if !publicIP(ip) {
+		if !publicnet.IsPublic(ip) {
 			return nil, errPrivate
 		}
 		if ip.Is6() && u.Port() == "" {
@@ -175,62 +176,10 @@ func targetURL(id, base, key string) (*url.URL, error) {
 	return u, nil
 }
 
-func publicIP(ip netip.Addr) bool {
-	ip = ip.Unmap()
-	if !ip.IsGlobalUnicast() || ip.IsPrivate() {
-		return false
-	}
-	for _, network := range nonPublic {
-		if network.Contains(ip) {
-			return false
-		}
-	}
-	return true
-}
-
-// IsGlobalUnicast also includes shared, reserved, documentation and transition
-// ranges. Restrict operator-supplied destinations to native public addresses.
-var nonPublic = func() []netip.Prefix {
-	var out []netip.Prefix
-	for _, s := range []string{"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4", "::/96", "64:ff9b::/96", "64:ff9b:1::/48", "100::/64", "2001::/32", "2001:db8::/32", "2002::/16"} {
-		out = append(out, netip.MustParsePrefix(s))
-	}
-	return out
-}()
-
 func dialPublic(ctx context.Context, network, address string) (net.Conn, error) {
-	host, port, err := net.SplitHostPort(address)
-	if err != nil {
-		return nil, errEndpoint
+	conn, err := publicnet.DialContext(ctx, network, address)
+	if errors.Is(err, publicnet.ErrAddress) {
+		return nil, errPrivate
 	}
-	ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
-	if err != nil {
-		return nil, err
-	}
-	local, err := net.InterfaceAddrs()
-	if err != nil {
-		return nil, err
-	}
-	machine := make(map[netip.Addr]bool)
-	for _, a := range local {
-		if prefix, err := netip.ParsePrefix(a.String()); err == nil {
-			machine[prefix.Addr().Unmap()] = true
-		}
-	}
-	// Pin each dial to a checked answer; do not ask a second resolver to dial the hostname.
-	for _, ip := range ips {
-		if !publicIP(ip) || machine[ip.Unmap()] {
-			return nil, errPrivate
-		}
-	}
-	var dialer net.Dialer
-	last := errors.New("没有可用的推流地址")
-	for _, ip := range ips {
-		conn, err := dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
-		if err == nil {
-			return conn, nil
-		}
-		last = err
-	}
-	return nil, last
+	return conn, err
 }

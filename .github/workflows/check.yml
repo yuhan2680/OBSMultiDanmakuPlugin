@@ -162,7 +162,10 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get -qq update
-          sudo apt-get -qq install --yes --no-install-recommends dbus-daemon gnome-keyring iproute2 util-linux xdg-utils xvfb xauth
+          sudo apt-get -qq install --yes --no-install-recommends dbus-daemon gnome-keyring iproute2 util-linux xdg-utils xvfb xauth ffmpeg
+      - name: Compare signed Owncast events with its guest socket in an isolated network
+        if: runner.os == 'Linux'
+        run: bash scripts/verify_owncast.sh
       - name: Verify desktop activation and isolated system credentials
         if: runner.os != 'Windows'
         run: |

@@ -11,7 +11,7 @@ import (
 )
 
 func TestViewerDropNeverReusesConsent(t *testing.T) {
-	for _, id := range []string{"huya", "kuaishou", "twitcasting", "live17", "rumble", "picarto"} {
+	for _, id := range []string{"huya", "kuaishou", "twitcasting", "live17", "rumble", "picarto", "owncast"} {
 		t.Run(id, func(t *testing.T) {
 			a := &App{Events: chat.NewBuffer()}
 			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
@@ -36,7 +36,7 @@ func TestViewerDropNeverReusesConsent(t *testing.T) {
 }
 
 func TestWebConsentIsPerConnection(t *testing.T) {
-	for _, test := range []struct{ id, base string }{{"huya", "https://www.huya.com/"}, {"kuaishou", "https://live.kuaishou.com/u/"}, {"live17", "https://17.live/en/live/"}, {"twitcasting", "https://twitcasting.tv/"}, {"rumble", "https://rumble.com/chat/popup/"}, {"picarto", "https://picarto.tv/"}} {
+	for _, test := range []struct{ id, base string }{{"owncast", "https://"}, {"huya", "https://www.huya.com/"}, {"kuaishou", "https://live.kuaishou.com/u/"}, {"live17", "https://17.live/en/live/"}, {"twitcasting", "https://twitcasting.tv/"}, {"rumble", "https://rumble.com/chat/popup/"}, {"picarto", "https://picarto.tv/"}} {
 		t.Run(test.id, func(t *testing.T) { checkWebConsent(t, test.id, test.base) })
 	}
 }
@@ -63,12 +63,16 @@ func checkWebConsent(t *testing.T, id, base string) {
 	if id == "live17" {
 		room, other = "123", "124"
 	}
-	link := base + room
+	suffix := ""
+	if id == "owncast" {
+		room, other, initial, suffix = "one.example.org", "two.example.org", "official", "/embed/chat/readonly"
+	}
+	link := base + room + suffix
 	const profile = "default"
 	err := a.store.Update(nil, map[string]string{id + "/account": "https://app.example.org", id + "/credential": "unused-fixture"}, true)
-	if id == "live17" {
+	if id == "live17" || id == "owncast" {
 		if err == nil {
-			t.Fatal("17LIVE cannot store credentials")
+			t.Fatal("guest service cannot store credentials")
 		}
 	} else if err != nil {
 		t.Fatal(err)
@@ -114,7 +118,7 @@ func checkWebConsent(t *testing.T, id, base string) {
 	if r, err = a.ConnectRoom(t.Context(), profile, link, true); err != nil || r.Next != "desktop" || len(opened) != 0 {
 		t.Fatal("reused consent on reconnect", r, err)
 	}
-	if r, err = a.ConnectRoom(t.Context(), profile, base+other, true); err != nil || r.Next != "desktop" || a.ConfirmWeb(profile, current, id, room, true) == nil || len(opened) != 0 {
+	if r, err = a.ConnectRoom(t.Context(), profile, base+other+suffix, true); err != nil || r.Next != "desktop" || a.ConfirmWeb(profile, current, id, room, true) == nil || len(opened) != 0 {
 		t.Fatal("reused consent after room change", r, err)
 	}
 	if err = a.SetProtocol(profile, ProtocolEdit{Revision: a.store.Revision(), Platform: id, Room: other, Expected: "web", Mode: "browser"}); err != nil {

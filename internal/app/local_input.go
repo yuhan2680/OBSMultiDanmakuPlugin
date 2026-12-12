@@ -36,7 +36,7 @@ func (a *App) LocalPair(profile, id, room, mode string) (LocalPair, error) {
 		return LocalPair{}, err
 	}
 	cfg := a.store.Settings()
-	if (mode == "nair" || mode == "local") && cfg.Extra[id] == room && cfg.ExtraMode(id) == mode {
+	if localReceiver(id, mode) && cfg.Extra[id] == room && cfg.ExtraMode(id) == mode {
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		if j := a.jobs[id]; j != nil && j.local.Body != "" {
@@ -58,6 +58,7 @@ type localInput struct {
 	host, mode string
 	key        localBatch
 	queue      chan []chat.Event
+	owncast    owncastDelivery
 }
 
 // N Air substitutes percent-encoded URL arguments. Body placeholders only
@@ -66,9 +67,13 @@ type localInput struct {
 // https://github.com/n-air-app/n-air-app/wiki/http_relation
 const nairQuery = "?id={id}&type={type}&owner={isOwner}&premium={isPremium}&anonymous={isAnonymous}&name={name}&text={comment}"
 
+func localReceiver(id, mode string) bool {
+	return mode == "local" || id == "niconico" && mode == "nair" || id == "owncast" && mode == "official"
+}
+
 func localSource(id string) sourceRun {
 	return func(ctx context.Context, c chat.Config, emit func(chat.Event), report func(string, string)) error {
-		if _, err := rooms.Extra(id, c.Room); err != nil || c.LocalSetup == nil || c.Mode != "local" && !(id == "niconico" && c.Mode == "nair") {
+		if _, err := rooms.Extra(id, c.Room); err != nil || c.LocalSetup == nil || !localReceiver(id, c.Mode) {
 			return fmt.Errorf("本机接收设置无效：%w", chat.ErrAction)
 		}
 		ln, err := net.Listen("tcp4", "127.0.0.1:0")
@@ -92,6 +97,11 @@ func localSource(id string) sourceRun {
 			target += nairQuery
 		}
 		body, _ := json.Marshal(receiver.key)
+		if c.Mode == "official" {
+			// Owncast creates the JSON body. Pair using its per-webhook
+			// signing secret, never part of the endpoint or request logs.
+			body = []byte(receiver.key.Session)
+		}
 		c.LocalSetup(target, string(body))
 		const waiting = "等待本场已配对的本机应用发送消息"
 		report("CONNECTING", waiting)
@@ -166,6 +176,14 @@ func (in *localInput) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
 	if err != nil {
 		w.WriteHeader(413)
+		return
+	}
+	if in.mode == "official" {
+		if r.URL.RawQuery != "" || r.URL.ForceQuery || in.key.Platform != "owncast" {
+			w.WriteHeader(400)
+			return
+		}
+		w.WriteHeader(in.owncast.deliver(in.key, r.Header.Values("Owncast-Signature"), data, in.queue, time.Now().Unix()))
 		return
 	}
 	var b localBatch

@@ -92,6 +92,12 @@ export function sourceRoom(raw) {
       return {platform:"showroom", room:"id_"+ids[0]};
     return null;
   }
+  if (/^\/embed\/chat\/readonly\/?$/.test(u.pathname) && !/[?#]/.test(u.href) && !Object.hasOwn(sources, u.hostname)) {
+    const room = u.hostname;
+    if (room.length > 96 || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(room) ||
+        /\.(?:local|localhost|onion|internal|home\.arpa|lan)$/.test(room)) return null;
+    return {platform:"owncast",room};
+  }
   if (!Object.hasOwn(sources, u.hostname)) return null;
   const [platform, pattern] = sources[u.hostname];
   const match = pattern.exec(u.pathname);

@@ -28,6 +28,7 @@
 - **Picarto 官方机器人** 需要用自己的频道账号[生成令牌](picarto.md)。仅连接无年龄限制的公开直播，聊天约五分钟后清除。 已获本场书面许可时，也可手动切到访客只读模式。
 - **Altstream** 使用免登录的官方实时接口。连接不稳定时，可改用官方轮询，每三秒查看一次近期评论。[接入说明](altstream.md)
 - **[Rumble](rumble.md)** 默认用主播的直播 API，每 10 秒检查新留言。带密钥的网址只填到「接入协议」。只读直连需要逐场核对书面许可。
+- **[Owncast](owncast.md)** 默认接收同机服务器的签名回调。也可以逐次确认，以匿名访客接入自己管理或已获站主许可的公开聊天室。
 - **SHOWROOM** 默认接收实时评论和礼物。可在 **接入协议** 中改成仅轮询近期评论。
 - **虎牙** 可用浏览器扩展，或通过自己获准的[主播小程序](../extras/huya/README.md)接收发言人同意分享的弹幕、徽章和等级。已获平台书面许可的场次也可[只读直连](huya.md)。
 
@@ -65,6 +66,7 @@
 | [Picarto](picarto.md) | `picarto.tv/Artist` 或 `picarto.tv/chatpopout/Artist`，使用扩展时请先切换接入协议 |
 | [Altstream](altstream.md) | `altstream.online/channel` 或 `altstream.online/channel/chat`，默认使用官方实时接口 |
 | [Rumble](rumble.md) | 观看页、`rumble.com/embed/v…/` 或 `rumble.com/chat/popup/数字`。扩展只用弹出聊天室 |
+| [Owncast](owncast.md) | `https://stream.example.org/embed/chat/readonly`，只替换域名，不加参数 |
 | 抖音 | `live.douyin.com/123456` |
 | [快手](interactive.md) | `live.kuaishou.com/u/channel` |
 | TikTok | `www.tiktok.com/@channel/live` |

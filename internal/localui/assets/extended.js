@@ -32,11 +32,15 @@ var ExtraRooms;
             : text("免登录。实时接收本频道的新消息和互动。首次连接可能需等待一次心跳。", "No sign-in. Receive new chat and events from this channel. The first connection may wait for a heartbeat.", "免登入。即時接收本頻道的新訊息與互動。首次連線可能需等候一次心跳。");
     }
     ExtraRooms.altstreamHint = altstreamHint;
-    function approvedWebHint() {
+    function approvedWebHint(id) {
+        if (id === "owncast")
+            return text("仅连接自己管理或已获站主书面许可的公开聊天室。每次确认后创建一个匿名访客，可能显示进出房提示。", "For your own public chat or with written permission from its owner. Each connection creates an anonymous guest and may show join and leave notices.", "僅連線至自己管理或已獲站主書面許可的公開聊天室。每次確認後建立一名匿名訪客，可能顯示進出房提示。");
         return text("非官方只读直连。仅用于平台已书面许可的本场公开直播，平台规则或协议变化可能导致中断。", "Unofficial read-only connection. Requires the platform’s written permission for this public broadcast. Platform rules or protocol changes may interrupt it.", "非官方唯讀直連。僅用於平台已書面許可的本場公開直播，平台規則或協定變更可能導致中斷。");
     }
     ExtraRooms.approvedWebHint = approvedWebHint;
-    function localHint(mode) {
+    function localHint(mode, id) {
+        if (id === "owncast" && mode === "official")
+            return text("Owncast 0.3.0 起支持签名回调。在同一台电脑运行服务，连接后复制本场回调地址和密钥。", "Signed webhooks require Owncast 0.3.0 or later on this computer. Connect to copy the callback URL and secret.", "Owncast 0.3.0 起支援簽章回呼。請在同一台電腦執行服務，連線後複製本場回呼網址及密鑰。");
         if (mode === "obs17")
             return text("需在同一台电脑打开 17LIVE 官方 OBS 插件 1.3.1 的聊天窗口，再核对本场地址。", "Open chat in the official 17LIVE OBS plugin 1.3.1 on this computer and verify this session’s address.", "需在同一台電腦開啟 17LIVE 官方 OBS 外掛程式 1.3.1 的聊天室，再確認本場網址。");
         if (mode === "nair")
@@ -57,6 +61,8 @@ var ExtraRooms;
     }
     ExtraRooms.name = name;
     function url(site, room) {
+        if (site.id === "owncast")
+            return site.prefix + room + "/embed/chat/readonly";
         if (site.id === "showroom" && /^id_[0-9]+$/.test(room))
             return ("https://www.showroom-live.com/room/profile?room_id=" + room.slice(3));
         return (site.prefix +
@@ -123,6 +129,7 @@ var ExtraRooms;
             live17: "17直播 17live OBS",
             soop: "afreecatv",
             picarto: "PMI",
+            owncast: "自托管 自架 自建 self hosted webhook",
             rumble: "Rants",
             tiktok: "抖音国际版",
             twitcasting: "ツイキャス",
@@ -707,9 +714,11 @@ var ExtraRooms;
                 : "";
             if (callback && !saved)
                 account.placeholder = "https://example.org";
-            const local = select.value === "tikfinity" ? tikHint() : localHint(select.value);
+            const local = select.value === "tikfinity"
+                ? tikHint()
+                : localHint(select.value, site.id);
             if (site.webApproval && select.value === "web") {
-                hint.textContent = approvedWebHint();
+                hint.textContent = approvedWebHint(site.id);
                 return;
             }
             if (local) {
@@ -767,10 +776,13 @@ var ExtraRooms;
     }
     function localGuide(card) {
         const nair = card.mode === "nair";
+        const owncast = card.site.id === "owncast" && card.mode === "official";
         const root = node("div", "extra-how local-guide");
-        const info = node("p", "", nair
-            ? text("在 N Air 的「設定 → コメント → HTTP連携」选 POST，分别粘贴 URL 和 Body。N Air 不提供节目编号，请核对本场节目。", "In N Air, choose POST under Settings → Comments → HTTP integration, then paste URL and Body. Check the program manually because N Air omits its ID.", "在 N Air 的「設定 → コメント → HTTP連携」選 POST，分別貼上 URL 及 Body。N Air 不提供節目編號，請核對本場節目。")
-            : localHint(card.mode));
+        const info = node("p", "", owncast
+            ? text("在 Owncast 后台添加 Webhook。服务器公开地址须与上方域名一致，选择 CHAT 和 VISIBILITY-UPDATE，分别粘贴 URL 和 Secret。", "Add an Owncast webhook. Match the server URL to the domain above, enable CHAT and VISIBILITY-UPDATE, then paste URL and Secret.", "在 Owncast 後台新增 Webhook。伺服器公開網址須與上方網域一致，選擇 CHAT 及 VISIBILITY-UPDATE，分別貼上 URL 及 Secret。")
+            : nair
+                ? text("在 N Air 的「設定 → コメント → HTTP連携」选 POST，分别粘贴 URL 和 Body。N Air 不提供节目编号，请核对本场节目。", "In N Air, choose POST under Settings → Comments → HTTP integration, then paste URL and Body. Check the program manually because N Air omits its ID.", "在 N Air 的「設定 → コメント → HTTP連携」選 POST，分別貼上 URL 及 Body。N Air 不提供節目編號，請核對本場節目。")
+                : localHint(card.mode));
         const actions = node("div", "extra-tools");
         const send = async (field) => {
             const result = await http("/api/rooms/local-pair", "POST", { platform: card.site.id, room: card.room, mode: card.mode });
@@ -779,14 +791,25 @@ var ExtraRooms;
             const content = field === "setup"
                 ? JSON.stringify({ url: result.url, ...JSON.parse(result.body) })
                 : result[field];
-            await copy(content);
+            try {
+                await copy(content);
+            }
+            catch {
+                throw new Error(text("未能复制配对信息。请允许此页面访问剪贴板，再次点击复制。", "Could not copy pairing details. Allow clipboard access on this page and try again.", "無法複製配對資訊。請允許這個頁面存取剪貼簿，再次點選複製。"));
+            }
         };
-        if (nair)
-            actions.append(button(text("复制 URL", "Copy URL", "複製 URL"), () => send("url")), button(text("复制 Body", "Copy Body", "複製 Body"), () => send("body")));
+        if (nair || owncast)
+            actions.append(button(text("复制 URL", "Copy URL", "複製 URL"), () => send("url")), button(owncast
+                ? text("复制本场密钥", "Copy secret", "複製本場密鑰")
+                : text("复制 Body", "Copy Body", "複製 Body"), () => send("body")));
         else
             actions.append(button(text("复制本场配对信息", "Copy session settings", "複製本場配對資訊"), () => send("setup")));
-        actions.append(link(text("接入说明", "Setup", "接入說明"), "https://github.com/yuhan2680/OBSMultiDanmakuPlugin/blob/main/docs/local-input.md"));
-        root.append(info, actions, node("small", "", text("仅粘贴到可信的本机应用。断开后请重新配对。", "Paste only into a trusted local app. Pair again after disconnecting.", "僅貼至可信的本機應用程式。斷線後請重新配對。")));
+        actions.append(link(text("接入说明", "Setup", "接入說明"), owncast
+            ? "https://github.com/yuhan2680/OBSMultiDanmakuPlugin/blob/main/docs/owncast.md"
+            : "https://github.com/yuhan2680/OBSMultiDanmakuPlugin/blob/main/docs/local-input.md"));
+        root.append(info, actions, node("small", "", owncast
+            ? text("请勿分享密钥。断开后删除旧回调，重新连接时更换 URL 和密钥。", "Keep the secret private. Remove the webhook when you disconnect. Each new connection uses a new URL and secret.", "請勿分享密鑰。中斷後刪除舊回呼，重新連線時更換 URL 及密鑰。")
+            : text("仅粘贴到可信的本机应用。断开后请重新配对。", "Paste only into a trusted local app. Pair again after disconnecting.", "僅貼至可信的本機應用程式。斷線後請重新配對。")));
         return root;
     }
     // Keep the local Chat URL and the OBS plugin's user ID out of HTTP
@@ -931,7 +954,15 @@ var ExtraRooms;
                     cfg.revision !== revision ||
                     (latest?.configRevision && latest.configRevision !== revision))
                     throw new Error(I18n.t("直播间或协议已更改，请重新打开设置"));
-                if (!confirm(I18n.f("已获得 {0} 的书面许可，允许本工具直连房间 {1}，读取本场公开弹幕和礼物？没有许可请取消。", name(id), room)))
+                if (!confirm(id === "owncast"
+                    ? text("你管理 " +
+                        room +
+                        " 或已获站主书面许可，允许创建匿名访客并读取公开聊天？站点可能显示进出房提示。", "Do you manage " +
+                        room +
+                        " or have written permission to create an anonymous guest and read its public chat? The site may show join and leave notices.", "你管理 " +
+                        room +
+                        " 或已獲站主書面許可，允許建立匿名訪客並讀取公開聊天？站點可能顯示進出房提示。")
+                    : I18n.f("已获得 {0} 的书面许可，允许本工具直连房间 {1}，读取本场公开弹幕和礼物？没有许可请取消。", name(id), room)))
                     return;
                 await http("/api/rooms/approved-web", "POST", {
                     platform: id,
@@ -1005,10 +1036,10 @@ var ExtraRooms;
             card.dock = dockPanel(card);
             root.append(card.dock.root);
         }
-        else if (localHint(mode))
+        else if (localHint(mode, id))
             root.append(localGuide(card));
         if (mode === "tikfinity" || (site.webApproval && mode === "web")) {
-            const how = node("div", "extra-how", mode === "tikfinity" ? tikHint() : approvedWebHint());
+            const how = node("div", "extra-how", mode === "tikfinity" ? tikHint() : approvedWebHint(id));
             how.append(" ", link(text("接入说明", "Setup", "接入說明"), "https://github.com/yuhan2680/OBSMultiDanmakuPlugin/blob/main/docs/" +
                 (mode === "tikfinity"
                     ? "tikfinity"
@@ -1291,7 +1322,7 @@ var ExtraRooms;
                     ? I18n.t("核对并连接")
                     : c.mode === "browser"
                         ? text("开启接收", "Enable", "開啟接收")
-                        : c.mode === "official" && !s.extraReady?.[id]
+                        : c.mode === "official" && c.site.accountKind && !s.extraReady?.[id]
                             ? I18n.t("设置")
                             : I18n.t("连接");
             if (c.toggle.textContent !== label)
