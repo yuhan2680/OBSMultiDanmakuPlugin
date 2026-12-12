@@ -50,7 +50,7 @@ go test -count=1 -v -tags obscheck -run '^TestInstalledStudio$' -timeout 4m ./sc
 
 第二次启动 OBS 推流后，测试会等三路音画均稳定，再通过工作台的目标启停接口单独停用、恢复 Twitch 模拟目标。检查另外两路接收端连续收到音画，核对[联调报告](live-acceptance.md)里的单路恢复次数，区分自动重连和手动操作。
 
-可选设置 `$env:MULTISTREAM_OBS_SYNC_CARD = '1'`，改用[便携包测试片](media/sync.mp4)。接收端将同一批样本无重编码转为 MP4，再调用[录屏检查](live-acceptance.md#检查播放器录屏的音画同步)。需要 Windows 媒体组件和 PATH 中的 FFmpeg。没有系统媒体组件时可将值改为 `'ffmpeg'`，只运行 FFmpeg 检查。完成后执行 `Remove-Item Env:MULTISTREAM_OBS_SYNC_CARD`。
+可选设置 `$env:MULTISTREAM_OBS_SYNC_CARD = '1'`，改用[便携包测试片](media/sync.mp4)。接收端将同一批样本无重编码转为 MP4，再调用[录屏检查](live-acceptance.md#检查播放器录屏的音画同步)。需要 Windows 媒体组件和 PATH 中的 FFmpeg。没有系统媒体组件时可将值改为 `'ffmpeg'`，只运行 FFmpeg 检查。完成后执行 `Remove-Item Env:MULTISTREAM_OBS_SYNC_CARD`。 同时取三路不同时段的接收片段，与原版测试片进行[四段比对](live-acceptance.md#并排比对三个播放器)。
 
 ### 同时检查授权和聊天
 

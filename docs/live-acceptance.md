@@ -44,6 +44,14 @@
 
 最少需要 4 对完整信号。检查器按不同间隔识别本版测试片，只分析不超过 512 MiB 的文件开头约 30 秒。静音、遮挡、旧版等间隔测试片和不能可靠配对的信号都会提示无法判断。每轮长 10 秒，不能识别相差整轮的情况，请另外核对画面里的秒数和平台播放情况。结果不会自动勾选实播清单。
 
+### 并排比对三个播放器
+
+Windows 便携包中双击 **播放器比对.cmd**，依次选择 **本机对照、YouTube、哔哩哔哩、Twitch** 四段独立录屏。窗口标题会指明顺序。中途取消不会写入文件。若只想检查一个播放器，请用上面的单段检查。
+
+打开生成的 `multistream-players-*.html`。每一行的圆点表示声音相对画面的中位数，向左为早，向右为晚。表中 **相对本机** 的数值会扣除本机对照的中位差，帮助区分录制环境和播放器的影响。是否超过参考上限仍看原始最大偏差。对照缺失时，其他录屏仍能单独检查。
+
+比对时会在本机读取每个文件并检查是否重复，只解码开头约 30 秒。相同内容即使改名也会提示重选。HTML 和同名 JSON 只包含测量时间、固定来源标签、结果和提示，不含录像、文件名、路径或文件摘要。可离线查看或打印。来源需按实际录屏核对，程序无法证明样本来自哪一场直播。
+
 <details>
 <summary>单文件程序、批量检查和 FFmpeg</summary>
 
@@ -52,11 +60,12 @@
 ```powershell
 .\multistream-windows-amd64.exe -sync-check ".\本机.mp4" ".\播放器.mp4"
 .\multistream-windows-amd64.exe -sync-check -ffmpeg -json ".\播放器.mkv"
+.\multistream-windows-amd64.exe -sync-check -players ".\本机.mp4" ".\YouTube.mp4" ".\B站.mp4" ".\Twitch.mp4"
 ```
 
 Windows 使用 `-ffmpeg` 时，以及 Linux、macOS 上，需先将自己安装的可信 [FFmpeg](https://ffmpeg.org/download.html) 加入 PATH。支持 MP4、MOV、M4V、MKV、WebM、FLV。文件只应来自自己的录屏。处理录屏不需要 FFprobe。其他系统与架构请替换程序文件名。
 
-`-json` 只向标准输出写入数字和状态。`medianMs` 为声音相对画面的中位差，正值表示声音晚，负值表示声音早。`peakMs` 是最大绝对差。无法判断时给出 `problem`。全部样本都在参考范围内时返回 0，超限或无法判断时返回非零状态。
+`-json` 只向标准输出写入数字和状态。`medianMs` 为声音相对画面的中位差，正值表示声音晚，负值表示声音早。`peakMs` 是最大绝对差。无法判断时给出 `problem`。全部样本都在参考范围内时返回 0，超限或无法判断时返回非零状态。 与 `-players` 同用时只输出 JSON，不写文件。字段 `differenceFromLocalMs` 为相对本机中位差，`duplicateOf` 为首次选中该录像的位置。
 
 </details>
 

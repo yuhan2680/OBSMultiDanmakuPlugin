@@ -32,7 +32,7 @@ func demuxer(path string) string {
 func decodeFFmpeg(ctx context.Context, path string, v, a *track) error {
 	format := demuxer(path)
 	if format == "" {
-		return errors.New("FFmpeg 模式支持 MP4、MOV、M4V、MKV、WebM 或 FLV 录像")
+		return errFFmpegFormat
 	}
 	exe, err := exec.LookPath("ffmpeg")
 	if err != nil || !filepath.IsAbs(exe) || !localVolume(exe) {

@@ -27,7 +27,7 @@ type openFileName struct {
 	reservedFlags, flagsEx         uint32
 }
 
-func chooseRecording(ffmpeg bool) (string, error) {
+func chooseRecording(ffmpeg bool, prompt string) (string, error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	dlg := windows.NewLazySystemDLL("comdlg32.dll")
@@ -36,7 +36,7 @@ func chooseRecording(ffmpeg bool) (string, error) {
 		pattern += ";*.mkv;*.webm;*.flv"
 	}
 	filter := utf16.Encode([]rune("本地录屏\x00" + pattern + "\x00\x00"))
-	title, _ := windows.UTF16PtrFromString("选择同步测试片的播放器录像")
+	title, _ := windows.UTF16PtrFromString(prompt)
 	name := make([]uint16, 32768)
 	opts := openFileName{
 		filter: &filter[0], filterIndex: 1, title: title, file: &name[0], maxFile: uint32(len(name)),

@@ -490,6 +490,7 @@ func (f *fanout) verify(t *testing.T) {
 	if f == nil {
 		return
 	}
+	var recordings [4]string
 	for i, s := range f.sinks {
 		deadline := time.Now().Add(5 * time.Second)
 		s.mu.Lock()
@@ -534,12 +535,19 @@ func (f *fanout) verify(t *testing.T) {
 		clips = append(clips, parts[len(parts)-1].end)
 		var worst time.Duration
 		pairs := 0
-		for _, c := range clips {
-			n, skew := checkPulses(t, f.ffmpeg, c)
+		for nclip, c := range clips {
+			n, skew, path := checkPulses(t, f.ffmpeg, c)
+			// Separate time windows of the three real sinks. Simultaneous
+			// segments can be byte-identical because we reuse the input.
+			if i == 0 && nclip == 0 || i == 1 && c == parts[1].first || i == 2 && nclip == len(clips)-1 {
+				recordings[1+i] = path
+			}
 			t.Logf("%s clip at %s: %d pulse pairs, peak offset %s", s.id, c.origin, n, skew)
 			pairs += n
 			worst = max(worst, skew)
 		}
 		t.Logf("%s sessions=%d video=%d audio=%d max packet gaps %s/%s, %d decoded flash/tone pairs worst offset %s", s.id, len(parts), frames, samples, videoGap, audioGap, pairs, worst)
 	}
+
+	checkThreeRecordings(t, recordings)
 }

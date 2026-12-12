@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -118,21 +119,10 @@ func superviseCheck() error {
 		return errors.New("本次联调未完成，未生成有效记录")
 	}
 	report := h.finish(exited, err == nil, removed)
-	out, openErr := os.CreateTemp(".", "multistream-check-*.json")
-	if openErr != nil {
-		if home, e := os.UserHomeDir(); e == nil {
-			out, openErr = os.CreateTemp(home, "multistream-check-*.json")
-		}
+	path, saveErr := saveReportData("multistream-check-*.json", report)
+	if saveErr != nil {
+		return saveErr
 	}
-	if openErr != nil {
-		return errors.New("联调报告无法保存，请在可写的文件夹启动")
-	}
-	enc := json.NewEncoder(out)
-	enc.SetIndent("", "  ")
-	if errors.Join(enc.Encode(report), out.Close()) != nil {
-		return errors.New("联调报告写入失败")
-	}
-	path, _ := filepath.Abs(out.Name())
 	fmt.Println("联调数据已保存到", path)
 	if page, err := saveCheckPage(path, report); err == nil {
 		fmt.Println("用浏览器打开试播记录", page)
@@ -148,9 +138,34 @@ func superviseCheck() error {
 	return nil
 }
 
+type offlineReport interface{ WriteHTML(io.Writer) error }
+
+func saveReportData(pattern string, report offlineReport) (string, error) {
+	out, err := os.CreateTemp(".", pattern)
+	if err != nil {
+		if home, e := os.UserHomeDir(); e == nil {
+			out, err = os.CreateTemp(home, pattern)
+		}
+	}
+	if err != nil {
+		return "", errors.New("报告无法保存，请在可写的文件夹启动")
+	}
+	enc := json.NewEncoder(out)
+	enc.SetIndent("", "  ")
+	if errors.Join(enc.Encode(report), out.Close()) != nil {
+		_ = os.Remove(out.Name())
+		return "", errors.New("报告写入失败")
+	}
+	path, err := filepath.Abs(out.Name())
+	if err != nil {
+		return out.Name(), nil
+	}
+	return path, nil
+}
+
 // Keep the portable JSON available even if there is no space for the
 // companion report. Never replace an existing file beside the JSON.
-func saveCheckPage(path string, report livecheck.Report) (string, error) {
+func saveCheckPage(path string, report offlineReport) (string, error) {
 	if !strings.HasSuffix(path, ".json") {
 		return "", errors.New("无效的报告路径")
 	}

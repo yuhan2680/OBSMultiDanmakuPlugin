@@ -2,6 +2,6 @@
 
 package main
 
-func chooseRecording(bool) (string, error) {
+func chooseRecording(bool, string) (string, error) {
 	return "", errSelectRecording
 }

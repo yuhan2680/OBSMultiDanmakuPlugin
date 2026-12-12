@@ -22,7 +22,7 @@ type measurement struct {
 
 func syncCommand(paths []string, ffmpeg, jsonResult bool) error {
 	if len(paths) == 0 && !jsonResult {
-		path, err := chooseRecording(ffmpeg)
+		path, err := chooseRecording(ffmpeg, "选择同步测试片的播放器录像")
 		if err != nil || path == "" {
 			return err
 		}
@@ -54,13 +54,7 @@ func checkRecordings(ctx context.Context, w io.Writer, paths []string, ffmpeg, j
 		m := measurement{Sample: i + 1}
 		if err != nil {
 			ok = false
-			m.Problem = err.Error()
-			if errors.Is(err, context.DeadlineExceeded) {
-				m.Problem = "检查超时，请使用更短的录像"
-			}
-			if errors.Is(err, context.Canceled) {
-				m.Problem = "检查已取消"
-			}
+			m.Problem = synccheck.Problem(err)
 			if !jsonResult {
 				fmt.Fprintln(w, "无法判断。"+m.Problem)
 			}

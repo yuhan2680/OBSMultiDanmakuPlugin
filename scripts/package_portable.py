@@ -133,6 +133,7 @@ def main() -> None:
 使用说明见 README.md，更多平台的接入方法见 docs\\rooms.md。
 如需独立联调，双击「实播联调.cmd」。试播前核对平台可见范围和 OBS 场景。详见 docs\\live-acceptance.md。
 如需检查同步，录下测试片在播放器中的画面和声音，双击「音画检查.cmd」选择本机 MP4。
+双击「播放器比对.cmd」，分别选择本机、YouTube、哔哩哔哩和 Twitch 的录屏，生成离线比对报告。
 可选浏览器扩展在 extras\\browser-chat。普通使用无需执行 scripts 内的测试脚本。
 本地测试只需在程序里填写凭据。请勿在 Issues 中发送 Cookie、密钥或带有登录信息的截图。
 
@@ -148,7 +149,8 @@ https://github.com/yuhan2680/OBSMultiDanmakuPlugin/tree/{commit}
         )
         bundle = {**files, name: program, meta: metadata, "使用说明.txt": windows_text(help_text),
                   "实播联调.cmd": launch.encode("ascii"),
-                  "音画检查.cmd": launch.replace(" -live-check", " -sync-check").encode("ascii")}
+                  "音画检查.cmd": launch.replace(" -live-check", " -sync-check").encode("ascii"),
+                  "播放器比对.cmd": launch.replace(" -live-check", " -sync-check -players").encode("ascii")}
         write_bundle(bundle, DIST / f"MultiDanmaku-{commit[:7]}-windows-{label.lower()}.zip")
 
 

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>播放器音画比对 · OBS 多平台直播台</title>
+<style>
+:root{color-scheme:light;--ink:#142d40;--muted:#536777;--line:#d8e2e6;--paper:#fff;--bg:#f2f6f7;--sea:#00675c;--mint:#dff4ed;--amber:#894004;--cream:#fff0d7;--gray:#edf1f4}
+*{box-sizing:border-box}
+body{max-width:1080px;margin:0 auto;padding:36px 28px 42px;font:15px/1.58 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums}
+p,h1,h2,h3,dl,dd{margin:0}
+header>div,.stats,.axis,.name{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header strong{color:var(--sea);font-size:14px;letter-spacing:.04em}
+header strong::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;border:3px solid;vertical-align:-2px;margin-right:8px}
+h1{font-size:clamp(24px,3vw,34px);margin:14px 0 6px}
+header small,footer,.axis,dt,section>p{color:var(--muted);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin:22px 0 14px;gap:12px}
+.stats div,section{background:var(--paper);border:1px solid var(--line);border-radius:15px}
+.stats div{padding:13px 20px;font-weight:600}
+.stats b{font-size:26px;margin-right:10px}
+.stats div:first-child{color:var(--sea)}
+.stats .over{color:var(--amber)}
+section{padding:20px 24px}
+h2{font-size:19px;margin-bottom:3px}
+article{display:grid;grid-template-columns:148px minmax(210px,1fr) minmax(238px,.86fr);gap:28px;border-top:1px solid var(--line);padding:19px 0;align-items:center;break-inside:avoid}
+article:first-of-type{margin-top:17px}
+article:last-child{padding-bottom:0}
+h3{font-size:17px}
+.name{display:block}
+.name span{display:inline-block;color:var(--sea);background:var(--mint);padding:2px 10px;border-radius:7px;margin-top:7px;font-size:13px;font-weight:650}
+.over .name span{color:var(--amber);background:var(--cream)}
+.missing .name span{color:var(--muted);background:var(--gray)}
+.missing p{grid-column:2/-1}
+dl{display:grid;grid-template-columns:auto auto;gap:2px 16px;align-items:center}
+dd{text-align:right;font-weight:600}
+.plot{font-weight:650;text-align:center}
+svg{display:block;width:100%;height:27px;overflow:visible}
+.axis{font-size:12px;font-weight:400}
+.track{fill:var(--gray)}
+.band{fill:var(--mint)}
+.zero{stroke:var(--muted);stroke-width:1.5}
+circle{fill:var(--sea);stroke:var(--paper);stroke-width:2px}
+.over circle{fill:var(--amber)}
+footer{margin-top:18px}
+footer p+p{margin-top:5px}
+@media(max-width:820px){
+body{padding:22px 14px}
+section{padding:17px}
+article{display:block;padding:17px 0}
+.name{display:flex;margin-bottom:9px}
+.name span{margin:0}
+.plot{margin:4px 3px 12px}
+.stats{gap:6px}
+.stats div{padding:9px 4px;text-align:center;font-size:13px}
+.stats b{display:block;font-size:22px;margin:0}
+}
+@media(prefers-color-scheme:dark){
+:root{color-scheme:dark;--ink:#eff6f8;--muted:#b6c7d2;--line:#3a5261;--paper:#192e3b;--bg:#10212c;--sea:#86e7cf;--mint:#174b45;--amber:#ffca8b;--cream:#513621;--gray:#304654}
+}
+@media print{
+:root{color-scheme:light;--ink:#172632;--muted:#405058;--line:#bbc9d1;--paper:#fff;--bg:#fff;--sea:#00584e;--mint:#d6eee8;--amber:#733702;--cream:#fff2dc;--gray:#eef1f4}
+body{padding:0;font-size:12px;print-color-adjust:exact}
+.stats{display:flex;margin:12px 0}
+.stats div{flex:1;padding:5px}
+.stats b{display:inline-block;margin-right:8px;font-size:18px}
+article{display:grid;grid-template-columns:100px minmax(160px,1fr) 173px;gap:18px;padding:14px 0}
+.name{display:block;margin:0}
+.name span{margin-top:6px}
+.plot{margin:0}
+h3{font-size:14px}
+}
+</style>
+</head>
+<body>
+<header>
+<div><strong>OBS 多平台直播台　/　播放器比对</strong><small>{{.Date}}</small></div>
+<h1>{{.Title}}</h1>
+<p>{{.Advice}}</p>
+</header>
+<main>
+<div class="stats">
+<div><b>{{.Good}}</b>范围内</div>
+<div{{if .Over}} class="over"{{end}}><b>{{.Over}}</b>超过上限</div>
+<div><b>{{.Unknown}}</b>需重测</div>
+</div>
+<section>
+<h2>声音相对画面的时间差</h2>
+<p>圆点表示中位数，左侧声音早，右侧声音晚。绿色区域为 ±{{.Limit}} 毫秒。是否超限按每段录屏的最大偏差判断。</p>
+{{range .Rows}}
+<article{{if not .Valid}} class="missing"{{else if .Over}} class="over"{{end}}>
+<div class="name"><h3>{{.Label}}</h3><span>{{.Status}}</span></div>
+{{if .Valid}}
+<div class="plot">{{.Offset}}
+<svg aria-hidden="true">
+<rect class="track" width="100%" y="8" height="11" rx="5.5"/>
+<rect class="band" x="{{$.Left}}%" width="{{$.Band}}%" y="8" height="11"/>
+<line x1="50%" x2="50%" y1="3" y2="24" class="zero"/>
+<circle cx="{{.Position}}%" cy="13.5" r="6.5"/>
+</svg>
+<div class="axis" aria-hidden="true"><span>−{{$.Scale}} ms</span><span>+{{$.Scale}} ms</span></div>
+</div>
+<dl>
+<dt>最大偏差</dt><dd>{{.Peak}}</dd>
+<dt>相对本机</dt><dd>{{.Delta}}</dd>
+<dt>有效信号</dt><dd>{{.Pairs}} 组</dd>
+</dl>
+{{else}}<p>{{.Note}}</p>{{end}}
+</article>
+{{end}}
+</section>
+</main>
+<footer>
+<p>相对本机为该段中位数减去本机中位数。正值表示声音相对更晚。录屏设备的延迟可能影响测量，差值仅供排查。</p>
+<p>来源由操作者按顺序指定。每段分析开头约 30 秒，测试片每 10 秒循环，无法识别相差整轮的情况。此页不能证明真实平台开播、同播时长或端到端延迟。</p>
+</footer>
+</body>
+</html>

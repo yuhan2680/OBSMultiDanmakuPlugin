@@ -144,7 +144,7 @@ func pulseTimes(t *testing.T, ffmpeg, file string, audio bool) []float64 {
 	return starts
 }
 
-func checkPulses(t *testing.T, ffmpeg string, c *clip) (int, time.Duration) {
+func checkPulses(t *testing.T, ffmpeg string, c *clip) (int, time.Duration, string) {
 	t.Helper()
 	if c == nil || c.duration < clipSpan {
 		t.Fatal("incomplete sample")
@@ -153,8 +153,9 @@ func checkPulses(t *testing.T, ffmpeg string, c *clip) (int, time.Duration) {
 	if err := os.WriteFile(path, c.data.Bytes(), 0600); err != nil {
 		t.Fatal(err)
 	}
+	var sample string
 	if useCard() {
-		checkRecordedCard(t, ffmpeg, path)
+		sample = checkRecordedCard(t, ffmpeg, path)
 	}
 	flash := pulseTimes(t, ffmpeg, path, false)
 	sound := pulseTimes(t, ffmpeg, path, true)
@@ -177,7 +178,7 @@ func checkPulses(t *testing.T, ffmpeg string, c *clip) (int, time.Duration) {
 	if pairs < 4 || len(flash) > 7 || len(sound) > 7 {
 		t.Fatalf("unexpected decoded flash/tone counts: %v, %v", flash, sound)
 	}
-	return pairs, worst
+	return pairs, worst, sample
 }
 
 func useCard() bool {
@@ -187,7 +188,7 @@ func useCard() bool {
 
 // Exercise the end-user check independently from the historical FLV probe.
 // Remux without re-encoding to retain each received timestamp.
-func checkRecordedCard(t *testing.T, ffmpeg, path string) {
+func checkRecordedCard(t *testing.T, ffmpeg, path string) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
@@ -206,6 +207,38 @@ func checkRecordedCard(t *testing.T, ffmpeg, path string) {
 		t.Logf("recording check ffmpeg=%v pairs=%d median=%.1fms peak=%.1fms", cli, r.Pairs, r.MedianMS, r.PeakMS)
 		if err != nil || !r.WithinBudget {
 			t.Fatalf("recording check: %+v %v", r, err)
+		}
+	}
+
+	return mp4file
+}
+
+func checkThreeRecordings(t *testing.T, paths [4]string) {
+	t.Helper()
+	if !useCard() {
+		return
+	}
+	paths[0] = "../../docs/media/sync.mp4"
+	for _, cli := range []bool{false, true} {
+		if !cli && os.Getenv("MULTISTREAM_OBS_SYNC_CARD") == "ffmpeg" {
+			continue
+		}
+		r, err := synccheck.ComparePlayers(t.Context(), paths, cli)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for index, sample := range r.Samples {
+			if sample.Result == nil || index > 0 && sample.DifferenceMS == nil {
+				t.Fatal("missing player sample", index, sample.Problem)
+			}
+			diff := 0.0
+			if sample.DifferenceMS != nil {
+				diff = *sample.DifferenceMS
+			}
+			t.Logf("player comparison ffmpeg=%v source=%s pairs=%d peak=%.1fms relative=%+.1fms", cli, sample.Source, sample.Pairs, sample.PeakMS, diff)
+		}
+		if !r.WithinBudget() {
+			t.Fatal("combined player check outside reference range")
 		}
 	}
 }

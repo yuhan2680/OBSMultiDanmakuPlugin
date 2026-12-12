@@ -3,7 +3,6 @@ package synccheck
 import (
 	"context"
 	"encoding/binary"
-	"errors"
 	"math"
 	"os"
 	"path/filepath"
@@ -44,7 +43,7 @@ var (
 // read-only by MFCreateFile, never by a URL resolver or a capture device.
 func decodeNative(ctx context.Context, path string, v, a *track) error {
 	if demuxer(path) != "mov" {
-		return errors.New("请选用新版测试片的 MP4 录屏，其他格式请使用 -ffmpeg 模式")
+		return errNativeFormat
 	}
 	f, err := os.Open(path)
 	if err != nil {

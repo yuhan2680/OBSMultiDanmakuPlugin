@@ -20,6 +20,8 @@ const (
 )
 
 var (
+	errNativeFormat  = errors.New("请选用新版测试片的 MP4 录屏，其他格式请使用 -ffmpeg 模式")
+	errFFmpegFormat  = errors.New("FFmpeg 模式支持 MP4、MOV、M4V、MKV、WebM 或 FLV 录像")
 	errMFUnavailable = errors.New("Windows 媒体组件不可用，请安装媒体功能包或改用 -ffmpeg 模式")
 	errFile          = errors.New("请选择本机普通录像文件，大小不超过 512 MiB")
 	errPattern       = errors.New("没有识别出连续的新版测试片节奏，请检查卡顿、杂音或遮挡，重新录制 10 至 20 秒")
