@@ -140,6 +140,8 @@ var Destinations;
                 r.elapsedMs +
                 " ms。", true);
         }));
+        if (id === "twitcasting")
+            article.querySelector("button")?.remove();
         charts.append(article);
         const c = { canvas, legend, detail, samples: [], stamp: 0, alerted: 0 };
         history.set(id, c);
@@ -149,6 +151,9 @@ var Destinations;
         const list = [
             ...platforms.map((id) => ({ id, label: names[id] })),
             ...targets,
+            ...(statusData?.twitcasting?.ready
+                ? [{ id: "twitcasting", label: "TwitCasting" }]
+                : []),
         ];
         for (const [id, c] of history) {
             if (!list.some((t) => t.id === id)) {
@@ -213,6 +218,8 @@ var Destinations;
         latest = outputs;
         if (!listing)
             return;
+        if (!!statusData?.twitcasting?.ready !== history.has("twitcasting"))
+            syncCharts();
         for (const badge of listing.querySelectorAll("[data-custom-state]")) {
             const s = outputs[badge.dataset.customState];
             badge.textContent = [

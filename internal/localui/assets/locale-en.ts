@@ -1,4 +1,46 @@
 const englishCatalog: Record<string, string> = {
+  "请先停用 TwitCasting 转推，再更换频道、协议或推流信息。":
+    "Disable the TwitCasting output before changing the channel, protocol or ingest details.",
+  "TwitCasting 频道或授权已更改，请刷新后重试。":
+    "TwitCasting channel or access changed. Refresh and try again.",
+  "请先读取 TwitCasting 推流信息并确认传输方式。":
+    "Fetch the TwitCasting ingest details and confirm the transport first.",
+  "TwitCasting 主播授权已到期，请重新授权":
+    "Your TwitCasting creator grant expired. Authorize again.",
+  "TwitCasting 主播授权已到期，请重新授权：operator action required":
+    "Your TwitCasting creator grant expired. Authorize again.",
+  "TwitCasting · 主播授权评论和礼物":
+    "TwitCasting · Authorized comments and gifts",
+  无法在系统浏览器中打开授权页:
+    "Could not open authorization in your system browser.",
+  "无法在系统浏览器中打开授权页：operator action required":
+    "Could not open authorization in your system browser.",
+  "请先保存 TwitCasting 应用凭据和频道：operator action required":
+    "Save your TwitCasting app credentials and channel first.",
+  "TwitCasting 未完成授权，请重新发起：operator action required":
+    "TwitCasting access was not granted. Try again.",
+  "TwitCasting 授权服务暂不可用：operator action required":
+    "TwitCasting authorization is temporarily unavailable.",
+  "TwitCasting 换取令牌失败，请核对应用密钥和回调地址：operator action required":
+    "TwitCasting could not issue a token. Verify the app secret and callback URL.",
+  "TwitCasting 授权账号或应用与当前频道不一致，请核对后重试：operator action required":
+    "Check that your TwitCasting account and registered app match the selected channel.",
+  "TwitCasting 无法获取推流信息，请检查 Broadcast 权限和直播资格：operator action required":
+    "TwitCasting ingest unavailable. Check Broadcast permission and streaming eligibility.",
+  "TwitCasting 没有返回可用的推流地址和密钥：operator action required":
+    "TwitCasting did not return a usable ingest URL and key.",
+  "TwitCasting 推流频道与当前授权不一致：operator action required":
+    "TwitCasting returned a different channel from the one authorized.",
+  "TwitCasting 未找到对应的授权资源，请核对权限：operator action required":
+    "The authorized TwitCasting resource was not found. Check access.",
+  "TwitCasting 配额已用尽，请稍后重试或手动选择浏览器扩展：operator action required":
+    "TwitCasting quota reached. Retry later or choose the browser extension.",
+  "请核对 TwitCasting 应用凭据和读取权限：operator action required":
+    "Verify the TwitCasting app credentials and Read permission.",
+  "仅支持公开的 TwitCasting 直播间：operator action required":
+    "Only public TwitCasting broadcasts are supported.",
+  "请配置 TwitCasting 只读应用：operator action required":
+    "Configure a TwitCasting app with Read permission.",
   载入最新设置: "Reload settings",
   "设置已更新，请载入最新设置后再操作。":
     "Settings changed. Reload them before continuing.",

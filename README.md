@@ -43,7 +43,7 @@ Windows 双击运行，浏览器会自动打开控制台。macOS 和 Linux 请�
 | Kick | 直接粘贴频道链接，也可选用自己部署的[官方事件接收服务](docs/kick-partner.md)。 |
 | NicoNico 生放送 | 粘贴节目链接，也可以从 [N Air](docs/local-input.md) 接收评论。 |
 | AcFun、SHOWROOM、斗鱼 | 直接粘贴公开直播间链接。斗鱼请用数字房间号。[支持的链接和事件](docs/rooms.md) |
-| TwitCasting | 可选浏览器扩展，或用自己的应用接入[官方只读 API](docs/rooms.md#选择接收方式)。 |
+| TwitCasting | 浏览器扩展或官方公开评论。主播可[授权收礼物并取推流码](docs/twitcasting.md)。 |
 | 抖音、快手 | 可选浏览器扩展。已有获批直播玩法的开发者还可接收[本场互动和匹配的指令](docs/interactive.md)。 |
 | 虎牙 | 浏览器扩展，或用获准的[主播小程序](extras/huya/README.md)接收同意分享的弹幕。 |
 | TikTok | 浏览器扩展，或在同一台电脑用 [TikFinity 桌面版](docs/tikfinity.md)接收互动。 |
@@ -55,7 +55,7 @@ Windows 双击运行，浏览器会自动打开控制台。macOS 和 Linux 请�
 
 ## 我想同时开播
 
-1. 在 **推流目标** 里填写各站的服务器地址和推流密钥，启用要直播的平台。YouTube 和 Twitch 可配置应用后通过浏览器授权取码。B 站通常从直播中心复制本场凭据，[获批合作应用](docs/bilibili-partner.md)也可扫码确认开播并取码。其他平台提供公网 RTMP 或 RTMPS 地址时，可用 **添加推流目标**，最多添加 8 个。[授权和取码](docs/quick-connect.md)
+1. 在 **推流目标** 里填写各站的服务器地址和推流密钥，启用要直播的平台。YouTube 和 Twitch 可配置应用后通过浏览器授权取码。B 站通常从直播中心复制本场凭据，[获批合作应用](docs/bilibili-partner.md)也可扫码确认开播并取码。TwitCasting 主播还可[授权取得临时推流码](docs/twitcasting.md#读取推流信息)。其他平台提供公网 RTMP 或 RTMPS 地址时，可用 **添加推流目标**，最多添加 8 个。[授权和取码](docs/quick-connect.md)
 2. 打开工作台的 **OBS 输入** 设置，生成本机密钥。在 OBS 的 **设置 → 直播 → 自定义** 填入本机服务器地址和本机密钥。默认地址是 `rtmp://127.0.0.1:1935/live`。也可以使用 [OBS 联动](docs/obs.md) 自动填写。
 3. 编码选择 H.264 视频和 AAC-LC 音频。先在直播台点击 **启动转推**，再在 OBS 点击 **开始直播**。到各平台的创作后台核对画面、声音和直播可见范围。
 

@@ -20,6 +20,11 @@ func (s *Server) sourceCommand(w http.ResponseWriter, r *http.Request, p string)
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
 	switch p {
+	case "/api/rooms/twitcasting":
+		var cmd app.TwitCommand
+		if body(w, r, &cmd, false) {
+			reply(w, s.app.TwitAction(ctx, r.Header.Get("X-Profile-ID"), r.Header.Get("X-Config-Revision"), cmd))
+		}
 	case "/api/rooms/resolve", "/api/rooms/connect":
 		var in struct {
 			Link        string              `json:"link"`

@@ -104,6 +104,9 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice, desktopConfirme
 		return RoomConnection{}, errors.New("未找到可用的聊天源")
 	}
 	if settings.Extra[id] != r.Room || mode != settings.ExtraMode(id) {
+		if id == twitID && a.twit != nil && a.twit.status.Enabled {
+			return RoomConnection{}, errTwitStop
+		}
 		replacing := settings.Extra[id] != ""
 		if mode != settings.ExtraMode(id) {
 			if settings.ExtraModes == nil {
@@ -153,6 +156,9 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice, desktopConfirme
 			return RoomConnection{Room: r, Next: "credentials", Detail: detail}, nil
 		}
 		c.ClientID = account
+		if id == twitID && a.twit != nil {
+			adapter.run = a.twit.grant.Read
+		}
 		c.Secret = func(name string) string {
 			if name == "credential" {
 				return cred
@@ -180,6 +186,9 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice, desktopConfirme
 
 func (a *App) closeExtra(id string) {
 	a.stopJob(id)
+	if id == twitID {
+		a.forgetTwit()
+	}
 	a.Events.ForgetSource(id)
 	if a.Overlay.Status().Windows[id].Open {
 		_ = a.Overlay.Set(id, overlay.Options{})
@@ -219,6 +228,9 @@ func (a *App) ExtraAction(profile, id, room, action string) error {
 	case "clear":
 		a.Events.Clear(id)
 	case "remove":
+		if id == twitID && a.twit != nil && a.twit.status.Enabled {
+			return errTwitStop
+		}
 		delete(s.Extra, id)
 		delete(s.ExtraModes, id)
 		changes := map[string]string{}

@@ -106,7 +106,8 @@ async function http(path, method = "GET", payload) {
             (inSettings ||
                 path.startsWith("/api/targets/") ||
                 path === "/api/platform/setup" ||
-                path === "/api/session/start"))
+                path === "/api/session/start" ||
+                path === "/api/rooms/twitcasting"))
             headers["X-Config-Revision"] = revision;
     }
     let resp;
@@ -320,7 +321,7 @@ function render(s) {
     el("session-label").textContent = s.armed
         ? I18n.t("停止转推")
         : I18n.t("启动转推");
-    let enabled = Destinations.enabledCount();
+    let enabled = Destinations.enabledCount() + Number(!!s.twitcasting?.enabled);
     for (const t of cfg.targets) {
         const p = t.id;
         if (!platforms.includes(p))
@@ -406,6 +407,7 @@ function render(s) {
     RoomSetup.update(s);
     BiliLive.update(s.biliLive);
     ExtraRooms.update(s);
+    TwitCasting.update(s);
 }
 async function refresh() {
     const [c, s] = await Promise.all([

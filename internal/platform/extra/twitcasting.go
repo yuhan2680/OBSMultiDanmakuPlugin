@@ -22,6 +22,9 @@ var tcID = regexp.MustCompile("^[1-9][0-9]{0,31}$")
 type tcReader struct {
 	http                            *http.Client
 	id, secret, room, movie, cursor string
+	grant                           *TwitGrant
+	giftCursor                      string
+	recentGifts                     map[string]struct{}
 }
 
 func (t *tcReader) get(ctx context.Context, path string, v any) error {
@@ -31,7 +34,14 @@ func (t *tcReader) get(ctx context.Context, path string, v any) error {
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("X-Api-Version", "2.0")
-	req.SetBasicAuth(t.id, t.secret)
+	if t.grant != nil {
+		if !time.Now().Before(t.grant.expires) {
+			return fmt.Errorf("TwitCasting 主播授权已到期，请重新授权：%w", chat.ErrAction)
+		}
+		req.Header.Set("Authorization", "Bearer "+t.grant.token)
+	} else {
+		req.SetBasicAuth(t.id, t.secret)
+	}
 	res, err := t.http.Do(req)
 	if err != nil {
 		return errors.New("TwitCasting 暂时无法连接")
@@ -39,6 +49,9 @@ func (t *tcReader) get(ctx context.Context, path string, v any) error {
 	defer res.Body.Close()
 	switch {
 	case res.StatusCode == 404:
+		if path == "/gifts" || strings.HasPrefix(path, "/gifts?") || path == "/verify_credentials" || path == "/rtmp_url" {
+			return fmt.Errorf("TwitCasting 未找到对应的授权资源，请核对权限：%w", chat.ErrAction)
+		}
 		if t.movie != "" {
 			return chat.ErrEnded
 		}
@@ -63,8 +76,9 @@ func (t *tcReader) status(ctx context.Context) error {
 	var reply struct {
 		Movie struct {
 			ID        string
-			Live      bool `json:"is_live"`
-			Protected bool `json:"is_protected"`
+			Owner     string `json:"user_id"`
+			Live      bool   `json:"is_live"`
+			Protected bool   `json:"is_protected"`
 		}
 	}
 	if err := t.get(ctx, "/users/"+url.PathEscape(t.room)+"/current_live", &reply); err != nil {
@@ -72,6 +86,9 @@ func (t *tcReader) status(ctx context.Context) error {
 	}
 	if reply.Movie.Protected {
 		return fmt.Errorf("仅支持公开的 TwitCasting 直播间：%w", chat.ErrAction)
+	}
+	if t.grant != nil && reply.Movie.Live && reply.Movie.Owner != t.grant.owner {
+		return fmt.Errorf("TwitCasting 授权账号或应用与当前频道不一致，请核对后重试：%w", chat.ErrAction)
 	}
 	if t.movie != "" && (!reply.Movie.Live || t.movie != reply.Movie.ID) {
 		return chat.ErrEnded
@@ -110,7 +127,7 @@ func (t *tcReader) comments(ctx context.Context, emit Emit) error {
 	// exceed JavaScript's integer precision. Never infer a deletion from absence.
 	for i := len(page) - 1; i >= 0; i-- {
 		c := page[i]
-		if !tcID.MatchString(c.ID) || c.ID == t.cursor {
+		if !tcID.MatchString(c.ID) || !tcNewer(c.ID, t.cursor) {
 			continue
 		}
 		t.cursor = c.ID
@@ -133,7 +150,17 @@ func TwitCasting(ctx context.Context, c chat.Config, emit Emit, report Report) e
 		return fmt.Errorf("请配置 TwitCasting 只读应用：%w", chat.ErrAction)
 	}
 	t := tcReader{http: client, id: c.ClientID, secret: c.Secret("credential"), room: c.Room}
-	// Poll below the documented 60 requests/minute limit, including live checks.
+	return t.poll(ctx, emit, report)
+}
+
+func tcNewer(id, previous string) bool {
+	return len(id) > len(previous) || len(id) == len(previous) && id > previous
+}
+
+// Authorization is optional and separate from the Basic application read.
+// 30 comment, 15 gift and 3 live-status requests per minute, before
+// accounting for network time. Stop on 429 instead of retrying aggressively.
+func (t *tcReader) poll(ctx context.Context, emit Emit, report Report) error {
 	for n := 0; ; n++ {
 		if n%10 == 0 {
 			if err := t.status(ctx); err != nil {
@@ -143,8 +170,17 @@ func TwitCasting(ctx context.Context, c chat.Config, emit Emit, report Report) e
 		if err := t.comments(ctx, emit); err != nil {
 			return err
 		}
+		if t.grant != nil && n%2 == 0 {
+			if err := t.gifts(ctx, emit); err != nil {
+				return err
+			}
+		}
 		if n == 0 {
-			report("CONNECTED", "")
+			detail := ""
+			if t.grant != nil {
+				detail = "TwitCasting · 主播授权评论和礼物"
+			}
+			report("CONNECTED", detail)
 		}
 		select {
 		case <-ctx.Done():

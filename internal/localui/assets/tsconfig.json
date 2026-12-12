@@ -19,6 +19,7 @@
     "controls.ts",
     "rooms.ts",
     "extended.ts",
+    "twitcasting.ts",
     "destinations.ts"
   ]
 }

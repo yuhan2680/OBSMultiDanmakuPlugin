@@ -196,6 +196,7 @@ namespace Destinations {
         );
       }),
     );
+    if (id === "twitcasting") article.querySelector("button")?.remove();
     charts.append(article);
     const c = { canvas, legend, detail, samples: [], stamp: 0, alerted: 0 };
     history.set(id, c);
@@ -205,6 +206,9 @@ namespace Destinations {
     const list = [
       ...platforms.map((id) => ({ id, label: names[id] })),
       ...targets,
+      ...(statusData?.twitcasting?.ready
+        ? [{ id: "twitcasting", label: "TwitCasting" }]
+        : []),
     ];
     for (const [id, c] of history) {
       if (!list.some((t) => t.id === id)) {
@@ -268,6 +272,8 @@ namespace Destinations {
   export function status(outputs: Partial<Record<string, Health>>) {
     latest = outputs;
     if (!listing) return;
+    if (!!statusData?.twitcasting?.ready !== history.has("twitcasting"))
+      syncCharts();
     for (const badge of listing.querySelectorAll<HTMLElement>(
       "[data-custom-state]",
     )) {

@@ -48,6 +48,7 @@ type Output = {
 };
 type ChatStatus = { state: string; detail?: string };
 type Status = {
+  twitcasting?: TwitCasting.State;
   liveCheck?: LiveCheck.Report;
   configRevision?: string;
   extraRooms?: Record<string, string>;
@@ -203,7 +204,8 @@ async function http<T>(
       (inSettings ||
         path.startsWith("/api/targets/") ||
         path === "/api/platform/setup" ||
-        path === "/api/session/start")
+        path === "/api/session/start" ||
+        path === "/api/rooms/twitcasting")
     )
       headers["X-Config-Revision"] = revision;
   }
@@ -442,7 +444,7 @@ function render(s: Status) {
   el("session-label").textContent = s.armed
     ? I18n.t("停止转推")
     : I18n.t("启动转推");
-  let enabled = Destinations.enabledCount();
+  let enabled = Destinations.enabledCount() + Number(!!s.twitcasting?.enabled);
   for (const t of cfg.targets) {
     const p = t.id;
     if (!platforms.includes(p)) continue;
@@ -539,6 +541,7 @@ function render(s: Status) {
   RoomSetup.update(s);
   BiliLive.update(s.biliLive);
   ExtraRooms.update(s);
+  TwitCasting.update(s);
 }
 async function refresh() {
   const [c, s] = await Promise.all([

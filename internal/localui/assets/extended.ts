@@ -488,6 +488,7 @@ namespace ExtraRooms {
       } finally {
         panel.removeAttribute("aria-busy");
         for (const c of controls) c.disabled = false;
+        if (statusData?.liveCheck) temporary.disabled = true;
         sync();
       }
     };
@@ -550,9 +551,9 @@ namespace ExtraRooms {
             )
           : official
             ? text(
-                "仅填写自己注册的只读应用，切勿使用账号密码。",
-                "Enter credentials for your own read-only app. Never use your login password.",
-                "僅填寫自己註冊的唯讀應用，切勿使用帳號密碼。",
+                "填写自己注册的应用，读取评论需要 Read 权限。切勿填写账号密码。",
+                "Enter your registered application's details. Comments need Read access. Never use your login password.",
+                "填寫自己註冊的應用程式，讀取留言需要 Read 權限。切勿填寫帳戶密碼。",
               )
             : select.value === "browser"
               ? text(
@@ -714,6 +715,8 @@ namespace ExtraRooms {
     head.append(node("h3", "", name(id)), link(room, url(site, room)), toggle);
     root.append(head, state);
     if (site.protocols.length > 1) root.append(protocolPanel(card));
+    if (id === "twitcasting" && mode === "official")
+      root.append(TwitCasting.panel(room));
     if (localHint(mode)) root.append(localGuide(card));
     if (mode === "tikfinity") {
       const how = node("div", "extra-how", tikHint());
@@ -951,7 +954,12 @@ namespace ExtraRooms {
         create(site, room, s.extraModes?.[id] || site.defaultMode);
       const chat = (s.chats as Record<string, ChatStatus>)[id],
         code = chat?.state ?? "DISCONNECTED";
-      c.active = ["CONNECTED", "CONNECTING", "RETRY_WAIT"].includes(code);
+      c.active = [
+        "CONNECTED",
+        "CONNECTING",
+        "RETRY_WAIT",
+        "AUTHORIZING",
+      ].includes(code);
       const guide = c.root.querySelector<HTMLElement>(".local-guide");
       if (guide)
         guide.hidden = !(

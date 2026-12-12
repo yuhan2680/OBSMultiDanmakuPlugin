@@ -33,6 +33,10 @@ AcFun、NicoNico、SHOWROOM、Kick 和斗鱼支持链接直连。ShowLive.tw、�
 2. 使用主播自己的频道链接，勾选允许读取推流信息。系统浏览器会请主播授权。官方聊天使用 `user:read:chat`，读取推流密钥另需 `channel:read:stream_key`。已授权聊天后才增加取码权限时，需要重新同意授权。[Twitch scopes](https://dev.twitch.tv/docs/authentication/scopes/)
 3. 程序用 Helix 核对账号和目标频道，获取主播自己的串流密钥，并从接入点列表选择可用 RTMPS 地址。完成后可在本机启用这个推流目标。[Twitch Get Stream Key](https://dev.twitch.tv/docs/api/reference/#get-stream-key) · [Twitch 接入点](https://dev.twitch.tv/docs/video-broadcast/reference/ingest/)
 
+## TwitCasting
+
+粘贴频道链接并选择官方 API，填写你自己的应用凭据即可接收公开评论。主播可在房间卡片里登录授权、收礼物、获取临时推流码。平台返回的推流地址也包含签名，请勿分享。开启前先核对码率和平台提供的传输方式。[TwitCasting 主播工具](twitcasting.md)
+
 ## 哔哩哔哩
 
 使用官方聊天时，配置获批互动应用的凭据和主播身份码。使用 Web 模式时，先核对该模式的接入条件。[聊天协议与准入条件](chat-protocols.md)

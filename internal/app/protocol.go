@@ -83,6 +83,9 @@ func (a *App) SetProtocol(profile string, in ProtocolEdit) error {
 	if in.Mode == in.Expected && len(changes) == 0 {
 		return nil
 	}
+	if id == twitID && a.twit != nil && a.twit.status.Enabled {
+		return errTwitStop
+	}
 	if cfg.ExtraModes == nil {
 		cfg.ExtraModes = make(map[string]string)
 	}
@@ -91,6 +94,9 @@ func (a *App) SetProtocol(profile string, in ProtocolEdit) error {
 		return err
 	}
 	a.stopJob(id)
+	if id == twitID {
+		a.forgetTwit()
+	}
 	a.Events.ForgetSource(id)
 	a.resetEmotes()
 	return nil

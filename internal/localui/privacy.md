@@ -12,6 +12,8 @@ OBS 多平台直播台由主播在自己的设备上运行。设置、凭据引�
 
 确认撤销 Google 或 Twitch 授权时，本机会断开该路聊天、清空消息、关闭推流信息读取。成功重新授权、换应用 ID 或撤销时，旧授权取得的字段会被移除并停用使用它们的转推。手填值及旧版无来源记录的值会保留。网络失败时会保留令牌供重试，请在账号后台核对平台授权状态。要让原推流码失效，请在平台重置。
 
+TwitCasting 的主播授权可选。程序核对应用和频道，只为该主播读取礼物和按需取得推流信息。主播令牌、带签名的服务器和推流码仅保留在内存。清除本机授权会停止这一转推并清除该频道的聊天记录。应用凭据需另行清除。请在 TwitCasting 账户的应用设置中解除平台授权。
+
 选用 N Air 或本机接收时，只有掌握本次配对信息的程序才能提交事件。选用 TikFinity 时会连接本机运行的第三方应用。请核对账号和来源，并在使用前了解该应用与平台共享的数据。停止本机接收后，请按需另行关闭外部工具。
 
 可选的哔哩哔哩 Web 登录凭据与推流凭据采用相同的存储方式。AcFun 的访客连接使用独立子进程。扩展房间标识和协议选择随直播方案保存和导出，官方接口凭据默认只在本次运行中保留。可选浏览器扩展只在手动开启后转发选定公开区域的新增作者、评论文字和主动选择的互动类型、消息编号、徽章、表情文字、金额、单位及撤回标记，不读取 Cookie。请勿选择私聊、付费区或个人资料。关闭接收或切换方案会使该接收会话失效。
@@ -23,6 +25,8 @@ OBS 多平台直播台由主播在自己的设备上运行。设置、凭据引�
 ## 繁體中文
 
 僅在主動啟動「實播聯調」時，程式建立暫存目錄，憑證只保留在記憶體中。退出後清理暫存方案，並在啟動目錄或使用者目錄產生本機 JSON 報告，包含系統和版本、開始時間、時長、連線與授權計數、核對項目及退出結果。報告不含帳戶、金鑰、房間、聊天內容或連接埠號碼，不會自動上傳。請自行刪除不再需要的報告。強制結束可能留下暫存設定。
+
+TwitCasting 的實況主授權可選。程式核對應用程式和頻道，只為該實況主讀取禮物，並按需取得串流資訊。實況主權杖、含簽章的伺服器網址和串流金鑰僅保留在記憶體。清除本機授權會停止這一路轉推並清除該頻道的聊天記錄。應用程式憑證需另行清除。請在 TwitCasting 帳戶的應用程式設定中解除平台授權。
 
 確認撤銷 Google 或 Twitch 授權時，本機會中斷該路聊天、清除訊息、關閉串流資訊讀取。成功重新授權、更換應用程式 ID 或撤銷時，會移除舊授權取得的欄位並停用使用這些欄位的轉推。手填值及舊版無來源紀錄的值會保留。網路失敗時會保留權杖供重試，請在帳戶後台核對授權狀態。如要讓原串流金鑰失效，請在平台重設。
 
@@ -49,6 +53,8 @@ Optional Bilibili partner broadcasts send authorization data, display name, acco
 The console runs on the broadcaster’s computer. It sends OBS audio and video directly to selected stream endpoints. When a chat connection is enabled, it retrieves the channel, broadcast and chat data needed for that connection, including message text, names and provider events. Optional live detection queries the selected service in the background. Reading an ingest key and sending a message require separate operator actions. The broadcaster controls visibility in the platform’s own dashboard.
 
 The system keyring holds credentials unless the operator chooses session-only storage. The OBS pairing password stays in memory for the connection. Up to 5,000 chat events are retained in memory, with YouTube events removed after approximately 29 days. Exiting the app clears the session. Clearing local history leaves the original platform messages intact. The operator can explicitly export one channel’s messages and is responsible for deleting the downloaded file. Redacted diagnostics contain environment information, states and counters. Syncing emotes contacts the selected providers. Enabling release notices contacts this repository’s GitHub Releases endpoint.
+
+TwitCasting creator access is optional. We check the application and channel before reading your gifts or fetching your stream settings on request. The creator token, signed server address and stream key stay in memory. Forgetting the local grant stops this output and clears its chat. Clear app credentials separately. To revoke platform access, remove the app in your TwitCasting account settings.
 
 Disconnect a source, revoke its OAuth access, and clear its stored credentials in the platform settings. You can also review and revoke access directly with the provider. YouTube features are subject to YouTube’s Terms of Service and Google’s Privacy Policy.
 

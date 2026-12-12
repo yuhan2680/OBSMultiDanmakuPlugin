@@ -56,6 +56,7 @@ new MutationObserver((changes) => {
 `
 
 type browserFixture struct {
+	host       string
 	app        *app.App
 	store      *config.Store
 	subscribed <-chan struct{}
@@ -79,17 +80,21 @@ func startBrowserAtSize(t *testing.T, script, size string) browserFixture {
 
 func startWithStore(t *testing.T, script, size string, store *config.Store) browserFixture {
 	t.Helper()
+	return startWithLaunch(t, script, size, store, func(string) error { return nil })
+}
+func startWithLaunch(t *testing.T, script, size string, store *config.Store, launch func(string) error) browserFixture {
+	t.Helper()
 	chrome := os.Getenv("MULTISTREAM_TEST_CHROME")
 	if chrome == "" {
 		t.Skip("set MULTISTREAM_TEST_CHROME to run the optional browser benchmark")
 	}
-	controller := app.New(store, func(string) error { return nil })
-	t.Cleanup(controller.Close)
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	host := ln.Addr().String()
+	controller := app.NewAtPort(store, launch, ln.Addr().(*net.TCPAddr).Port)
+	t.Cleanup(controller.Close)
 	console := localui.New(controller, host, func() {})
 	subscribed := make(chan struct{}, 1)
 	result := make(chan json.RawMessage, 1)
@@ -175,7 +180,7 @@ func startWithStore(t *testing.T, script, size string, store *config.Store) brow
 			time.Sleep(100 * time.Millisecond)
 		}
 	})
-	return browserFixture{controller, store, subscribed, result, ctx}
+	return browserFixture{host, controller, store, subscribed, result, ctx}
 }
 
 func TestBrowserChatLoad(t *testing.T) {

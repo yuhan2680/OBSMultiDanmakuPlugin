@@ -338,6 +338,8 @@ var ExtraRooms;
                 panel.removeAttribute("aria-busy");
                 for (const c of controls)
                     c.disabled = false;
+                if (statusData?.liveCheck)
+                    temporary.disabled = true;
                 sync();
             }
         };
@@ -372,7 +374,7 @@ var ExtraRooms;
                 official && callback
                     ? text("仅使用已登记平台回调的可信 HTTPS 服务器。请勿填写应用密钥或登录密码。", "Use a trusted HTTPS server registered for platform events. Never enter an app secret or login password.", "僅使用已登記平台回呼的可信 HTTPS 伺服器。請勿填寫應用金鑰或登入密碼。")
                     : official
-                        ? text("仅填写自己注册的只读应用，切勿使用账号密码。", "Enter credentials for your own read-only app. Never use your login password.", "僅填寫自己註冊的唯讀應用，切勿使用帳號密碼。")
+                        ? text("填写自己注册的应用，读取评论需要 Read 权限。切勿填写账号密码。", "Enter your registered application's details. Comments need Read access. Never use your login password.", "填寫自己註冊的應用程式，讀取留言需要 Read 權限。切勿填寫帳戶密碼。")
                         : select.value === "browser"
                             ? text("需要浏览器扩展。接收范围由你在直播页选择。", "Requires the browser extension. Select a public area on the live page.", "需要瀏覽器擴充功能。請在直播頁選取公開區域。")
                             : text("非官方只读连接，可能受平台规则、风控或协议变化影响。请先确认读取权限。", "Unofficial read-only access. Check platform rules and permission. Site changes or limits may interrupt it.", "非官方唯讀連線，可能受平台規則、風控或協定變更影響。請先確認讀取權限。");
@@ -473,6 +475,8 @@ var ExtraRooms;
         root.append(head, state);
         if (site.protocols.length > 1)
             root.append(protocolPanel(card));
+        if (id === "twitcasting" && mode === "official")
+            root.append(TwitCasting.panel(room));
         if (localHint(mode))
             root.append(localGuide(card));
         if (mode === "tikfinity") {
@@ -665,7 +669,12 @@ var ExtraRooms;
             const c = cards.get(id) ??
                 create(site, room, s.extraModes?.[id] || site.defaultMode);
             const chat = s.chats[id], code = chat?.state ?? "DISCONNECTED";
-            c.active = ["CONNECTED", "CONNECTING", "RETRY_WAIT"].includes(code);
+            c.active = [
+                "CONNECTED",
+                "CONNECTING",
+                "RETRY_WAIT",
+                "AUTHORIZING",
+            ].includes(code);
             const guide = c.root.querySelector(".local-guide");
             if (guide)
                 guide.hidden = !(code === "CONNECTED" ||

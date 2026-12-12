@@ -79,6 +79,10 @@ func targetURL(id, base, key string) (*url.URL, error) {
 	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
 	domain := func(s string) bool { return host == s || strings.HasSuffix(host, "."+s) }
 	switch id {
+	case "twitcasting":
+		if !strings.HasSuffix(host, ".twitcasting.tv") {
+			return nil, errEndpoint
+		}
 	case "youtube":
 		if !domain("rtmp.youtube.com") && !domain("rtmps.youtube.com") {
 			return nil, errEndpoint

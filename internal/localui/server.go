@@ -36,6 +36,7 @@ var staticFiles = map[string]string{
 	"/controls.js":      "assets/controls.js",
 	"/rooms.js":         "assets/rooms.js",
 	"/extended.js":      "assets/extended.js",
+	"/twitcasting.js":   "assets/twitcasting.js",
 	"/extended.css":     "assets/extended.css",
 	"/destinations.js":  "assets/destinations.js",
 	"/destinations.css": "assets/destinations.css",
@@ -128,8 +129,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 403, "仅接受本机控制台请求")
 		return
 	}
-	if r.Method == "GET" && (p == "/oauth/twitch" || p == "/oauth/youtube") {
+	if r.Method == "GET" && (p == "/oauth/twitch" || p == "/oauth/youtube" || p == "/oauth/twitcasting") {
 		q := r.URL.Query()
+		if len(q["state"]) != 1 || len(q["code"]) > 1 || (q.Get("error") != "" && q.Get("code") != "") {
+			fail(w, 400, "授权回调已失效")
+			return
+		}
 		c := chat.Callback{Code: q.Get("code"), State: q.Get("state")}
 		if c.State == "" || len(c.State) > 1024 || len(c.Code) > 4096 || !s.app.Callback(strings.TrimPrefix(p, "/oauth/"), c) {
 			fail(w, 400, "授权回调已失效")
