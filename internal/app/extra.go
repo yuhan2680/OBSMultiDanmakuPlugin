@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
@@ -18,7 +19,17 @@ func (a *App) BrowserChat(profile, id, room, session string, entries []BrowserEn
 	}
 	_, ok := rooms.Lookup(id)
 	settings := a.store.Settings()
-	if !ok || settings.ExtraMode(id) != "browser" || room == "" || settings.Extra[id] != room || len(entries) > 24 {
+	configured := settings.Extra[id]
+	if id == "soop" && configured != room {
+		// The player may append the live broadcast ID after opening a channel.
+		// Bind this browser session to that exact tab's broadcast below.
+		channel, _, _ := strings.Cut(room, "/")
+		_, err := rooms.Extra(id, room)
+		ok = ok && err == nil && configured == channel
+	} else {
+		ok = ok && configured == room
+	}
+	if !ok || settings.ExtraMode(id) != "browser" || room == "" || len(entries) > 24 {
 		return "", errors.New("请先选择对应的浏览器聊天室")
 	}
 	if session == "" && entries == nil {
@@ -28,6 +39,7 @@ func (a *App) BrowserChat(profile, id, room, session string, entries []BrowserEn
 		pulse := make(chan struct{}, 1)
 		a.mu.Lock()
 		j.browserSession = key
+		j.browserRoom = room
 		j.browserPulse = pulse
 		a.mu.Unlock()
 		report("CONNECTING", "等待扩展发送公开评论")
@@ -51,10 +63,12 @@ func (a *App) BrowserChat(profile, id, room, session string, entries []BrowserEn
 	}
 	a.mu.Lock()
 	j := a.jobs[id]
-	if j == nil || session == "" || j.browserSession != session {
+	if j == nil || session == "" || j.browserSession != session ||
+		j.browserRoom != room && !(id == "soop" && j.browserRoom == configured) {
 		a.mu.Unlock()
 		return "", errors.New("浏览器接收已结束，请重新开启")
 	}
+	j.browserRoom = room
 	select {
 	case j.browserPulse <- struct{}{}:
 	default:
@@ -62,7 +76,7 @@ func (a *App) BrowserChat(profile, id, room, session string, entries []BrowserEn
 	a.mu.Unlock()
 	batch := make([]chat.Event, 0, len(entries))
 	for _, entry := range entries {
-		event, err := entry.event(id, room, session)
+		event, err := entry.event(id, configured, session)
 		if err != nil {
 			return "", err
 		}
@@ -89,11 +103,14 @@ func (a *App) BrowserChat(profile, id, room, session string, entries []BrowserEn
 // selected official source can read its own credentials. Caller holds op.
 func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice, desktopConfirmed bool) (RoomConnection, error) {
 	id := r.Platform
+	site, ok := rooms.Lookup(id)
+	if !ok {
+		return RoomConnection{}, errors.New("未找到可用的聊天源")
+	}
 	settings := a.store.Settings()
 	mode := settings.ExtraMode(id)
 	if choice != nil {
-		site, ok := rooms.Lookup(id)
-		if !ok || choice.Platform != id || choice.Room != r.Room || choice.Expected != mode || !site.Supports(choice.Mode) {
+		if choice.Platform != id || choice.Room != r.Room || choice.Expected != mode || !site.Supports(choice.Mode) {
 			return RoomConnection{}, errors.New("直播间或协议已更改，请重新打开设置")
 		}
 		mode = choice.Mode
@@ -121,8 +138,16 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice, desktopConfirme
 		if settings.Extra == nil {
 			settings.Extra = make(map[string]string)
 		}
+		var discard map[string]string
+		if site.AccountKind() == "token" && changedRoom {
+			old, _, _ := strings.Cut(settings.Extra[id], "/")
+			next, _, _ := strings.Cut(r.Room, "/")
+			if old != next {
+				discard = map[string]string{id + "/account": "", id + "/credential": ""}
+			}
+		}
 		settings.Extra[id] = r.Room
-		if err := a.store.Update(&settings, nil, false); err != nil {
+		if err := a.store.Update(&settings, discard, false); err != nil {
 			return RoomConnection{}, err
 		}
 		if changedRoom && id == kickID {
@@ -152,6 +177,9 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice, desktopConfirme
 	if mode == "official" {
 		account, errA := a.store.Get(id + "/account")
 		cred, errC := a.store.Get(id + "/credential")
+		if channel, _, _ := strings.Cut(r.Room, "/"); site.AccountKind() == "token" && channel != account {
+			account = ""
+		}
 		if errA != nil || errC != nil || account == "" || cred == "" {
 			detail := "请配置本平台的官方接口凭据"
 			if errors.Is(errA, config.ErrVault) || errors.Is(errC, config.ErrVault) {

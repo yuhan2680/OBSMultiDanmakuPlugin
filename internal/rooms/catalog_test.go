@@ -22,10 +22,13 @@ func TestCatalogRoundTrip(t *testing.T) {
 		}
 	}
 	cases := map[string][2]string{
-		"https://ci.me/@example_2/live?ref=list":    {"cime", "example_2"},
-		"ci.me/@lyn":                                {"cime", "lyn"},
-		"https://17.live/ja/live/27080104":          {"live17", "27080104"},
-		"https://17.live/zh-Hant/live/2941?ref=foo": {"live17", "2941"},
+		"https://play.sooplive.com/Example/123?from=live":                         {"soop", "example/123"},
+		"play.sooplive.co.kr/abc1":                                                {"soop", "abc1"},
+		"https://play.afreecatv.com/user_3/":                                      {"soop", "user_3"},
+		"https://ci.me/@example_2/live?ref=list":                                  {"cime", "example_2"},
+		"ci.me/@lyn":                                                              {"cime", "lyn"},
+		"https://17.live/ja/live/27080104":                                        {"live17", "27080104"},
+		"https://17.live/zh-Hant/live/2941?ref=foo":                               {"live17", "2941"},
 		"https://chzzk.naver.com/live/abcDEF1234567890abcDEF1234567890?from=home": {"chzzk", "abcdef1234567890abcdef1234567890"},
 		"https://m.chzzk.naver.com/live/0123456789abcdef0123456789abcdef/":        {"chzzk", "0123456789abcdef0123456789abcdef"},
 		"https://www.youtube.com/@Example/live?ref=1":                             {"youtube", "@Example"},
@@ -53,6 +56,14 @@ func TestCatalogRoundTrip(t *testing.T) {
 	for _, bad := range []string{"ci.me/@channel/private", "ci.me/lyn", "ci.me.invalid/@lyn/live", "ci.me/@../live", "17.live/ja/live/0", "17.live/en/profile/123", "17.live/ja/live/123/videos", "17.live.invalid/zh-Hant/live/123", "youtube.com/c/..", "www.showroom-live.com/r/../../", "kick.com/clips", "kick.com/abc/videos", "kick.com.evil.test/name", "nico.ms/sm123", "live.acfun.cn/live/0", "douyu.com/abc", "showlive.tw/2024/viewfile.php?id=foo", "showlive.tw/2024/viewfile.php?id=2&webhost=other", "www.tiktok.com/@user/private", "live.douyin.com/room", "www.huya.com/abc%2Fdef"} {
 		if _, err := Resolve(t.Context(), bad); err == nil {
 			t.Fatal("accepted", bad)
+		}
+	}
+}
+
+func TestSoopInvalidRooms(t *testing.T) {
+	for _, s := range []string{"play.sooplive.com.evil/abc", "play.sooplive.com/abc/0", "play.sooplive.com/abc/123/extra", "play.sooplive.com/abc/clip", "play.sooplive.com/ab%2F12", "play.sooplive.com/abc./123"} {
+		if _, err := Resolve(t.Context(), s); err == nil {
+			t.Fatal(s)
 		}
 	}
 }

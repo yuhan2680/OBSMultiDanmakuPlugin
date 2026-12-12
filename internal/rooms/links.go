@@ -42,6 +42,10 @@ func parse(raw string) (*url.URL, error) {
 	if err != nil || u.User != nil || (u.Scheme != "https" && u.Scheme != "http") || (u.Port() != "" && u.Port() != "443") || u.Opaque != "" || strings.Contains(u.Path, "\\") {
 		return nil, errLink
 	}
+	// A room ID must never introduce new path segments after URL decoding.
+	if strings.Contains(strings.ToLower(u.EscapedPath()), "%2f") {
+		return nil, errLink
+	}
 	u.Scheme = "https"
 	u.Host = strings.ToLower(u.Hostname())
 	return u, nil

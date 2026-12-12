@@ -159,6 +159,67 @@ func TestProtocolBeforeConnection(t *testing.T) {
 	}
 }
 
+func TestSoopChannelTokenAndBrowserPinning(t *testing.T) {
+	store, err := config.Open(t.TempDir(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := New(store, nil)
+	defer a.Close()
+	open := func(room, expected, mode string) {
+		t.Helper()
+		choice := ProtocolChoice{Platform: "soop", Room: room, Mode: mode, Expected: expected}
+		r, err := a.ConnectSelectedRoom(t.Context(), "default", "https://play.sooplive.com/"+room, true, false, &choice)
+		if err != nil || mode == "official" && r.Next != "credentials" {
+			t.Fatal(r, err)
+		}
+	}
+	open("owner/123", "web", "official")
+	in := ProtocolEdit{Platform: "soop", Room: "owner/123", Expected: "official", Mode: "official", Account: "other", Credential: "session-fixture"}
+	if a.SetProtocol("default", in) == nil {
+		t.Fatal("accepted a different account")
+	}
+	in.Account = ""
+	if err := a.SetProtocol("default", in); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := store.Get("soop/account"); err != nil || s != "owner" || !a.extraReady(store.Settings())["soop"] {
+		t.Fatal("credential not scoped to owner")
+	}
+	if b, err := json.Marshal(a.Status()); err != nil || strings.Contains(string(b), in.Credential) {
+		t.Fatal("token echoed in status")
+	}
+	open("other", "official", "official")
+	if store.Has("soop/account") || store.Has("soop/credential") {
+		t.Fatal("owner token survived channel change")
+	}
+	open("other", "official", "browser")
+	session, err := a.BrowserChat("default", "soop", "other", "", nil)
+	if err != nil || session == "" {
+		t.Fatal(err)
+	}
+	if _, err := a.BrowserChat("default", "soop", "other/234", session, []BrowserEntry{}); err != nil {
+		t.Fatal("failed to bind current broadcast", err)
+	}
+	for _, room := range []string{"other/567", "owner/234", "other", "other/0"} {
+		if _, err := a.BrowserChat("default", "soop", room, session, []BrowserEntry{}); err == nil {
+			t.Fatal("unexpected room change", room)
+		}
+	}
+	if _, err := a.BrowserChat("default", "soop", "other/234", session, []BrowserEntry{{Author: "name", Text: "hello"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.Events.Snapshot("soop"); len(got) != 1 || got[0].RoomID != "other" {
+		t.Fatal("browser event not routed to configured room")
+	}
+	open("other/567", "browser", "browser")
+	for _, room := range []string{"other/234", "other", "owner/567"} {
+		if _, err := a.BrowserChat("default", "soop", room, "", nil); err == nil {
+			t.Fatal("accepted an unpinned broadcast")
+		}
+	}
+}
+
 func TestBrowserEventsBoundedAndRetractable(t *testing.T) {
 	store, err := config.Open(t.TempDir(), false)
 	if err != nil {

@@ -64,6 +64,16 @@ func (a *App) SetProtocol(profile string, in ProtocolEdit) error {
 		return errors.New("该平台不支持所选聊天协议")
 	}
 	account, credential := strings.TrimSpace(in.Account), strings.TrimSpace(in.Credential)
+	if site.AccountKind() == "token" {
+		// An owner token is bound to the pasted channel and stays in memory.
+		if account != "" {
+			return errors.New("平台接口凭据格式无效")
+		}
+		if credential != "" {
+			account, _, _ = strings.Cut(in.Room, "/")
+		}
+		in.SessionOnly = true
+	}
 	changes := map[string]string{}
 	supplied := account != "" || credential != ""
 	if supplied || in.Clear {
@@ -116,7 +126,7 @@ func validateAccount(id, account, credential string) error {
 			return nil
 		}
 		return errors.New("请填写合作服务器生成的配对密钥")
-	case "app":
+	case "app", "token":
 		if !strings.Contains(account, ":") && strings.IndexFunc(account+credential, unicode.IsSpace) < 0 {
 			return nil
 		}

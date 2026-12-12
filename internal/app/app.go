@@ -32,6 +32,7 @@ type State struct {
 type job struct {
 	local          LocalPair
 	browserSession string
+	browserRoom    string
 	browserPulse   chan struct{}
 	cancelIngest   context.CancelFunc // only the setup phase; guarded by op
 	chat           bool               // an active chat, or one to restore after ingest-only setup; guarded by mu

@@ -1,5 +1,12 @@
 // Traditional Chinese interface strings. Placeholders are filled with original values.
 const traditionalCatalog: Record<string, string> = {
+  赠送订阅: "贈送訂閱",
+  "SOOP 官方聊天室": "SOOP 官方聊天室",
+  "SOOP 未开放此房间或授权已失效，请核对频道与访问权限":
+    "SOOP 未開放此房間或授權已失效，請核對頻道與存取權限",
+  送出星气球: "送出星氣球",
+  送出视频星气球: "送出影片星氣球",
+  送出广告气球: "送出廣告氣球",
   "CiMe 官方事件": "CiMe 官方事件",
   "CiMe 授权未完成，请核对应用和回调地址":
     "CiMe 授權未完成，請核對應用程式和回呼網址",

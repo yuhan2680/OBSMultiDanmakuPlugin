@@ -64,6 +64,7 @@
 | TwitCasting | `https://twitcasting.tv/MyChannel` |
 | CHZZK | `https://chzzk.naver.com/live/0123456789abcdef0123456789abcdef` |
 | CiMe | `https://ci.me/@channel/live` |
+| SOOP | `https://play.sooplive.com/channel/123456789` 或频道链接，配对后锁定当前场次 |
 | 17LIVE | `https://17.live/ja/live/27080104`、`https://17.live/zh-Hant/live/12345678` |
 | 快手 | `https://live.kuaishou.com/u/MyChannel` |
 

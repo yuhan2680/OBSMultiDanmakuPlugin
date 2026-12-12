@@ -1,5 +1,11 @@
 "use strict";
 const englishCatalog = {
+    赠送订阅: "Gifted a subscription",
+    "SOOP 官方聊天室": "SOOP broadcaster chat",
+    "SOOP 未开放此房间或授权已失效，请核对频道与访问权限": "SOOP denied access or the grant expired. Check the channel and permissions.",
+    送出星气球: "Sent Star Balloons",
+    送出视频星气球: "Sent video Star Balloons",
+    送出广告气球: "Sent Ad Balloons",
     "CiMe 官方事件": "CiMe official events",
     "CiMe 授权未完成，请核对应用和回调地址": "CiMe authorization was not completed. Check the app and callback URL.",
     "CiMe 权限不足，请核对应用的读取权限并重新授权": "Check your CiMe app’s read permissions and authorize again.",

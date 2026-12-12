@@ -36,6 +36,10 @@ var RoomSetup;
                 note.textContent = local;
                 return;
             }
+            if (select.value === "official" && site.accountKind === "token") {
+                note.textContent = ExtraRooms.text("仅限主播，需要本频道的访问令牌。切换频道后会清除令牌。", "Channel owners only. This access token is cleared on channel change.", "僅限實況主，需要本頻道的存取權杖。切換頻道後會清除權杖。");
+                return;
+            }
             if (select.value === "official" && site.id === "huya") {
                 note.textContent = ExtraRooms.text("需已获准的虎牙主播小程序和发言人授权", "Requires an approved broadcaster mini app and viewer consent", "需已核准的虎牙主播小程式和發言人授權");
                 return;

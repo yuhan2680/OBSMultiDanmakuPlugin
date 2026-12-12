@@ -1,6 +1,12 @@
 "use strict";
 // Traditional Chinese interface strings. Placeholders are filled with original values.
 const traditionalCatalog = {
+    赠送订阅: "贈送訂閱",
+    "SOOP 官方聊天室": "SOOP 官方聊天室",
+    "SOOP 未开放此房间或授权已失效，请核对频道与访问权限": "SOOP 未開放此房間或授權已失效，請核對頻道與存取權限",
+    送出星气球: "送出星氣球",
+    送出视频星气球: "送出影片星氣球",
+    送出广告气球: "送出廣告氣球",
     "CiMe 官方事件": "CiMe 官方事件",
     "CiMe 授权未完成，请核对应用和回调地址": "CiMe 授權未完成，請核對應用程式和回呼網址",
     "CiMe 权限不足，请核对应用的读取权限并重新授权": "CiMe 權限不足，請確認應用程式的讀取權限並重新授權",

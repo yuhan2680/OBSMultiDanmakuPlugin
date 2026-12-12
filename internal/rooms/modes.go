@@ -33,6 +33,8 @@ func (s Site) AccountKind() string {
 		return "partner"
 	case "twitcasting", "chzzk", "cime":
 		return "app"
+	case "soop":
+		return "token"
 	default:
 		return ""
 	}

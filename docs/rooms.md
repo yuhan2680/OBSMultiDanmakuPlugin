@@ -19,6 +19,7 @@
 - **TwitCasting 官方 API v2** 支持使用应用凭据读取公开评论。主播可追加浏览器授权，用自己的频道接收礼物或取得临时推流信息。应用须有对应权限。[设置、码率和授权说明](twitcasting.md)
 - **CHZZK 官方事件** 需要主播授权，可读本频道的聊天、赞助和订阅。获取推流码需另申请权限。[设置和明文传输提示](chzzk.md)
 - **CiMe 官方事件** 按应用的读取权限接收聊天、打赏、周边购买、奖励与订阅。可单独撤销应用授权。[权限说明](cime.md)
+- **SOOP 官方聊天室** 需要主播自己的应用签发的访问令牌。仅本次运行使用，切换主播或退出会清除。[操作步骤](soop.md)
 - **SHOWROOM** 默认接收实时评论和礼物。可在 **接入协议** 中改成仅轮询近期评论。
 - **虎牙** 可用浏览器扩展，或通过自己获准的[主播小程序](../extras/huya/README.md)接收发言人同意分享的弹幕、徽章和等级。
 
@@ -34,6 +35,7 @@
 | Kick | `kick.com/channel` 或 `kick.com/popout/channel/chat` | 公开聊天、徽章、原生表情、撤回、清屏、订阅、赠订、频道奖励及 KICKs 礼物。礼物依赖平台提供对应的附加频道。 |
 | CHZZK（치지직） | `chzzk.naver.com/live/0123456789abcdef0123456789abcdef` | 使用完整频道标识。支持公开聊天、徽章、表情标识、赞助、订阅和可匹配的撤回。 |
 | CiMe（씨미） | `ci.me/@channel/live` 或 `ci.me/@channel` | 公开直播中的昵称、文字、徽章、打赏、订阅、赠订和撤回。[主播事件和自动取码](cime.md) |
+| SOOP（숲） | `play.sooplive.com/channel` 或 `play.sooplive.com/channel/123456789` | 文字、星气球、视频和广告气球、订阅、赠订及 OGQ 表情标识。带编号的链接只连指定场次。[接入条件](soop.md) |
 | 斗鱼 | `www.douyu.com/123456` | 文字、徽章、礼物、酬勤、进房和开关播事件。按数字房间号查询礼物名称。名称未查到时显示编号。数量、连击与平台原单位的单件标价分开显示，标价不能用来判断实付金额。 |
 
 这些站点使用各自的公开网页协议，随站点变更可能失效。协议线索与依赖包括 [AcFun danmu](https://github.com/orzogc/acfundanmu)、[NicoNico 消息定义](https://github.com/n-air-app/nicolive-comment-protobuf)、[NDGRClient](https://github.com/tsukumijima/NDGRClient)、[SHOWROOM 评论](https://github.com/wlerin/showroom/blob/master/showroom/api/endpoints/live.py)、[实时订阅格式](https://qiita.com/TYoichiro/items/535137094d6ca413b10f)、[Kick 消息](https://github.com/malithedeveloper/streamer-bot-kick-socket/blob/main/docs/WEBSOCKET-EVENTS.md)、[Kick 的分频道事件记录](https://github.com/AnisAbdellatif/kicksdk/blob/main/docs/KICK.md)、[CHZZK 客户端](https://github.com/kimcore/chzzk)、[CHZZK 消息格式](https://github.com/hypn4/chzzk-python/blob/main/docs/unofficial-chat-websocket-protocol.md)、[斗鱼弹幕](https://github.com/Kexiii/pydouyu)、[房间礼物目录](https://gift.douyucdn.cn/api/gift/v3/web/list?rid=9999)和[全站道具目录](https://webconf.douyucdn.cn/resource/common/prop_gift_list/prop_gift_config.json)。

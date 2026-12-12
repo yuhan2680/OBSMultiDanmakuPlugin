@@ -6,7 +6,7 @@ namespace ExtraRooms {
     example: string;
     browser?: boolean;
     defaultMode: string;
-    accountKind?: "partner" | "app";
+    accountKind?: "partner" | "app" | "token";
     protocols: { id: string; label: string }[];
   };
   type Card = {
@@ -21,6 +21,7 @@ namespace ExtraRooms {
     session: string;
     // Public binding for the extension. Never pass the HTTP session to a content script.
     binding?: string;
+    browserRoom?: string;
     active: boolean;
     paused?: Set<string>;
     show: HTMLSelectElement;
@@ -216,15 +217,34 @@ namespace ExtraRooms {
           location.origin,
         );
     };
+    const pairing = e.data.type === "multistream-public-chat-pair";
+    // SOOP appends the current broadcast number after a channel page loads.
+    // Only a fresh pairing can pin it. A new broadcast needs a new session.
+    const pinBroadcast =
+      pairing &&
+      platform === "soop" &&
+      card &&
+      !card.browserRoom &&
+      typeof room === "string" &&
+      !card.room.includes("/") &&
+      room.startsWith(card.room + "/") &&
+      /^[1-9][0-9]{0,17}$/.test(room.slice(card.room.length + 1));
     if (
       card?.mode !== "browser" ||
       !card.session ||
-      room !== card.room ||
+      (!pinBroadcast && room !== (card.browserRoom || card.room)) ||
       !card.binding
     )
       return respond(false);
-    if (e.data.type === "multistream-public-chat-pair")
+    if (pairing) {
+      if (
+        pinBroadcast &&
+        typeof ticket === "string" &&
+        /^[a-f0-9-]{36}$/.test(ticket)
+      )
+        card.browserRoom = room;
       return respond(true, card.binding);
+    }
     // Older extensions sent no delivery ticket. All acknowledged batches
     // must match the exact receiver instance established at startup.
     if (
@@ -321,7 +341,7 @@ namespace ExtraRooms {
           return false;
         await http("/api/rooms/browser", "POST", {
           platform: card.site.id,
-          room: card.room,
+          room: card.browserRoom || card.room,
           session,
           entries: entries.slice(i, i + 4),
         });
@@ -509,6 +529,7 @@ namespace ExtraRooms {
     const hint = node("p", "help");
     const inputs = node("div", "source-inputs");
     const callback = site.accountKind === "partner";
+    const tokenOnly = site.accountKind === "token";
     const account = field(
       inputs,
       site.id + "-account",
@@ -518,12 +539,15 @@ namespace ExtraRooms {
     );
     account.autocomplete = "off";
     account.maxLength = 300;
+    if (tokenOnly) account.closest("label")?.remove();
     const credential = field(
       inputs,
       site.id + "-credential",
       callback
         ? text("服务器配对密钥", "Server pairing key", "伺服器配對金鑰")
-        : "Client Secret",
+        : tokenOnly
+          ? "Access Token"
+          : "Client Secret",
       "",
       "",
       "password",
@@ -535,7 +559,7 @@ namespace ExtraRooms {
       text("仅用于本次运行", "Only for this session", "僅用於本次執行"),
       true,
     );
-    if (statusData?.liveCheck) {
+    if (statusData?.liveCheck || tokenOnly) {
       temporary.checked = true;
       temporary.disabled = true;
     }
@@ -601,7 +625,7 @@ namespace ExtraRooms {
       } finally {
         panel.removeAttribute("aria-busy");
         for (const c of controls) c.disabled = false;
-        if (statusData?.liveCheck) temporary.disabled = true;
+        if (statusData?.liveCheck || tokenOnly) temporary.disabled = true;
         sync();
       }
     };
@@ -675,35 +699,41 @@ namespace ExtraRooms {
               "Use a trusted HTTPS server registered for platform events. Never enter an app secret or login password.",
               "僅使用已登記平台回呼的可信 HTTPS 伺服器。請勿填寫應用金鑰或登入密碼。",
             )
-          : official && site.id === "cime"
+          : official && tokenOnly
             ? text(
-                "使用自己的 CiMe 应用，至少需要 READ:USER 和 READ:LIVE_CHAT。请用本频道主播账号授权。",
-                "Use your own CiMe app with READ:USER and READ:LIVE_CHAT. Sign in as the channel owner.",
-                "使用自己的 CiMe 應用程式，至少需要 READ:USER 和 READ:LIVE_CHAT。請用本頻道實況主帳號授權。",
+                "仅限主播。填入自己的 SOOP 应用为本频道取得的访问令牌。令牌仅在本次运行有效，切换频道后清除。请勿填写登录密码或 Cookie。",
+                "Channel owners only. Use the access token issued to your SOOP app for this channel. It is kept in memory until exit or channel change. Never enter passwords or cookies.",
+                "僅限實況主。請填入自己的 SOOP 應用程式為本頻道取得的存取權杖。權杖僅在本次執行有效，切換頻道後清除。請勿填寫登入密碼或 Cookie。",
               )
-            : official && site.id === "chzzk"
+            : official && site.id === "cime"
               ? text(
-                  "需要自己的 CHZZK 应用、用户信息和聊天读取权限。请用对应频道的主播账号授权。",
-                  "Use your own CHZZK app with user info and chat read access. Authorize as the channel owner.",
-                  "需要自己的 CHZZK 應用程式、使用者資訊及聊天讀取權限。請用對應頻道的實況主帳戶授權。",
+                  "使用自己的 CiMe 应用，至少需要 READ:USER 和 READ:LIVE_CHAT。请用本频道主播账号授权。",
+                  "Use your own CiMe app with READ:USER and READ:LIVE_CHAT. Sign in as the channel owner.",
+                  "使用自己的 CiMe 應用程式，至少需要 READ:USER 和 READ:LIVE_CHAT。請用本頻道實況主帳號授權。",
                 )
-              : official
+              : official && site.id === "chzzk"
                 ? text(
-                    "填写自己注册的应用，读取评论需要 Read 权限。切勿填写账号密码。",
-                    "Enter your registered application's details. Comments need Read access. Never use your login password.",
-                    "填寫自己註冊的應用程式，讀取留言需要 Read 權限。切勿填寫帳戶密碼。",
+                    "需要自己的 CHZZK 应用、用户信息和聊天读取权限。请用对应频道的主播账号授权。",
+                    "Use your own CHZZK app with user info and chat read access. Authorize as the channel owner.",
+                    "需要自己的 CHZZK 應用程式、使用者資訊及聊天讀取權限。請用對應頻道的實況主帳戶授權。",
                   )
-                : select.value === "browser"
+                : official
                   ? text(
-                      "需要浏览器扩展。接收范围由你在直播页选择。",
-                      "Requires the browser extension. Select a public area on the live page.",
-                      "需要瀏覽器擴充功能。請在直播頁選取公開區域。",
+                      "填写自己注册的应用，读取评论需要 Read 权限。切勿填写账号密码。",
+                      "Enter your registered application's details. Comments need Read access. Never use your login password.",
+                      "填寫自己註冊的應用程式，讀取留言需要 Read 權限。切勿填寫帳戶密碼。",
                     )
-                  : text(
-                      "非官方只读连接，可能受平台规则、风控或协议变化影响。请先确认读取权限。",
-                      "Unofficial read-only access. Check platform rules and permission. Site changes or limits may interrupt it.",
-                      "非官方唯讀連線，可能受平台規則、風控或協定變更影響。請先確認讀取權限。",
-                    );
+                  : select.value === "browser"
+                    ? text(
+                        "需要浏览器扩展。接收范围由你在直播页选择。",
+                        "Requires the browser extension. Select a public area on the live page.",
+                        "需要瀏覽器擴充功能。請在直播頁選取公開區域。",
+                      )
+                    : text(
+                        "非官方只读连接，可能受平台规则、风控或协议变化影响。请先确认读取权限。",
+                        "Unofficial read-only access. Check platform rules and permission. Site changes or limits may interrupt it.",
+                        "非官方唯讀連線，可能受平台規則、風控或協定變更影響。請先確認讀取權限。",
+                      );
     };
     sync();
     select.addEventListener("change", sync);
@@ -833,6 +863,7 @@ namespace ExtraRooms {
         room,
       });
       card.session = r.session;
+      card.browserRoom = undefined;
       card.binding = crypto.randomUUID();
       await refresh();
     });

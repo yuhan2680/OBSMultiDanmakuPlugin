@@ -4,7 +4,7 @@
 
 ## 从观看链接连接聊天
 
-AcFun、NicoNico、SHOWROOM、Kick、CHZZK、CiMe 和斗鱼支持链接直连。ShowLive.tw、17LIVE、抖音、虎牙、快手、TikTok 和 TwitCasting 可使用浏览器扩展。部分平台还提供授权接口或桌面工具。识别成功后可先选接收方式，再连接。[更多平台的链接、接入条件与示例](rooms.md)
+AcFun、NicoNico、SHOWROOM、Kick、CHZZK、CiMe、SOOP 和斗鱼支持链接直连。ShowLive.tw、17LIVE、抖音、虎牙、快手、TikTok 和 TwitCasting 可使用浏览器扩展。部分平台还提供授权接口或桌面工具。识别成功后可先选接收方式，再连接。[更多平台的链接、接入条件与示例](rooms.md)
 
 1. 在直播台「聊天与弹幕」下，将观看链接粘贴到 **粘贴直播间链接**。核对显示的平台和房间，点击 **连接聊天**。
 2. 如果平台设置弹出，按提示补充信息，点击 **保存并连接聊天**。YouTube 和 Twitch 需要新授权时，直播台会打开系统浏览器。返回直播台，可在原输入框下查看该房间的连接结果。
@@ -48,6 +48,10 @@ AcFun、NicoNico、SHOWROOM、Kick、CHZZK、CiMe 和斗鱼支持链接直连。
 ## CiMe
 
 粘贴 `ci.me/@频道名/live` 即可尝试接收公开聊天。主播可在 **接入协议** 选择 **CiMe 官方事件**。取码前请从工作室复制不含密钥的服务器地址。[权限与操作步骤](cime.md)
+
+## SOOP
+
+粘贴 `play.sooplive.com/频道名` 连接当前直播。只想看某一场时保留链接末尾的场次号。官方聊天室限已有授权的主播使用。[接入步骤](soop.md)
 
 ## 哔哩哔哩
 

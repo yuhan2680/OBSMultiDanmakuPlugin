@@ -34,6 +34,10 @@ export function sourceRoom(raw) {
     if (!room || ["categories","directory","browse","following","search","video","settings","dashboard","auth","login","signup","account","subscriptions","clips","popout","store","terms-of-service","creator-dashboard"].includes(room)) return null;
     return {platform: "kick", room};
   }
+  if (["play.sooplive.com", "play.sooplive.co.kr", "play.afreecatv.com"].includes(u.hostname)) {
+    const room = /^\/([a-zA-Z0-9][a-zA-Z0-9_]{0,24}(?:\/[1-9][0-9]{0,17})?)\/?$/.exec(u.pathname)?.[1];
+    return room ? {platform: "soop", room: room.toLowerCase()} : null;
+  }
   if (["chzzk.naver.com", "m.chzzk.naver.com"].includes(u.hostname)) {
     const room = /^\/live\/([a-fA-F0-9]{32})\/?$/.exec(u.pathname)?.[1];
     return room ? {platform: "chzzk", room: room.toLowerCase()} : null;
