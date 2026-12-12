@@ -92,6 +92,7 @@ func (a *App) SetProtocol(profile string, in ProtocolEdit) error {
 	}
 	a.stopJob(id)
 	a.Events.ForgetSource(id)
+	a.resetEmotes()
 	return nil
 }
 

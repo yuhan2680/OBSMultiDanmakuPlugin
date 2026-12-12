@@ -78,8 +78,12 @@ func TestExtraProtocolIsolation(t *testing.T) {
 		t.Fatal("partial edit")
 	}
 	in.Credential = "example-private"
+	epoch := a.EmoteCache().Session
 	if err = a.SetProtocol("default", in); err != nil {
 		t.Fatal(err)
+	}
+	if epoch == a.EmoteCache().Session {
+		t.Fatal("old emote cache still active after account change")
 	}
 	if err = a.Configure(a.Form()); err != nil {
 		t.Fatal(err)

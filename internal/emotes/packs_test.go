@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 )
 
 type transport func(*http.Request) (*http.Response, error)
@@ -68,6 +70,16 @@ func TestPacksUseFixedHostsOnlyOnExplicitSync(t *testing.T) {
 			if _, err := c.Sync(t.Context(), tt.src, nil); !errors.Is(err, limited) {
 				t.Fatal("cooldown missing")
 			}
+			for _, platform := range []string{"kick", "youtube", "bilibili", "unlisted"} {
+				want := tt.src == "7tv" && (platform == "youtube" || platform == "kick") || tt.src == "bttv" && platform == "youtube"
+				got, err := c.SyncFor(t.Context(), tt.src, platform, nil)
+				if (err == nil) != want || calls != n {
+					t.Fatal("incorrect scope or duplicate fetch", tt.src, platform, err)
+				}
+				if want && (len(got.Items) < 2 || got.Items[len(got.Items)-1].Platform != platform) {
+					t.Fatal("wrong association", got)
+				}
+			}
 			if err := c.Clear(); err != nil || len(c.Items()) != 0 || calls != n {
 				t.Fatal("clear failed")
 			}
@@ -107,6 +119,20 @@ func TestLocalImportsArePlatformScopedAndAtomicallyReplaced(t *testing.T) {
 	_ = png.Encode(&small, image.NewRGBA(image.Rect(0, 0, 8, 8)))
 	_ = png.Encode(&large, image.NewRGBA(image.Rect(0, 0, 512, 1)))
 	c := New()
+	extra := New()
+	for _, site := range rooms.Sites {
+		if _, err := extra.Import(site.ID, ":example:", small.Bytes()); err != nil {
+			t.Fatal(site.ID, err)
+		}
+	}
+	if len(extra.Items()) != len(rooms.Sites) {
+		t.Fatal("missing local emotes for extended platforms")
+	}
+	for _, item := range extra.Items() {
+		if _, ok := extra.Image(item.Provider, item.ID); !ok {
+			t.Fatal(item.Provider)
+		}
+	}
 	for _, p := range []string{"youtube", "bilibili", "twitch"} {
 		if _, err := c.Import(p, ":example:", small.Bytes()); err != nil {
 			t.Fatal(err)

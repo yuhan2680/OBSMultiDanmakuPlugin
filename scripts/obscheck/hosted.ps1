@@ -1,8 +1,12 @@
 [CmdletBinding()]
-param()
+param(
+    [switch]$FanoutOnly,
+    [ValidateSet('1m','4h')][string]$Duration = '1m'
+)
 $ErrorActionPreference = 'Stop'
 $tests = @('WGCWindow','DXGIDisplay','WGCDisplay','WGCWindowDefault','D3DGame','Borderless','TopmostBorderless','Exclusive','D3DFlip','FlipBorderless','FlipTopmostBorderless','FlipExclusive')
 function Write-Skipped([string]$reason) {
+    if ($FanoutOnly) { throw $reason }
     Write-Host "::notice::OBS capture coverage skipped: $reason"
     "### OBS synthetic capture coverage" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
     foreach ($name in $tests) { "- SKIPPED $name ($reason)" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY }
@@ -48,6 +52,34 @@ if ($LASTEXITCODE) { throw 'Could not extract the verified OBS archive.' }
 $exes = @(Get-ChildItem -LiteralPath $install -Filter 'obs64.exe' -Recurse -File)
 if ($exes.Count -ne 1) { throw 'Expected one portable OBS executable.' }
 $env:MULTISTREAM_TEST_OBS = $exes[0].FullName
+function Test-ObsFanout {
+    if ($env:RUNNER_ARCH -ne 'X64') { throw 'Fanout requires a Windows x64 runner.' }
+    $env:MULTISTREAM_OBS_FFMPEG = (Get-Command ffmpeg.exe -ErrorAction Stop).Source
+    $env:MULTISTREAM_OBS_FANOUT = $Duration
+    $timeout = if ($Duration -eq '4h') { '4h15m' } else { '4m' }
+    $verified = $false
+    $measurements = @()
+    go test -tags obscheck -count=1 -json -run '^TestInstalledStudio$' -timeout $timeout ./scripts/obscheck | ForEach-Object {
+        $event = $_ | ConvertFrom-Json
+        if ($event.Output) {
+            $line = $event.Output.TrimEnd()
+            Write-Host $line
+            if ($line -match 'RTMP two-track reconnect|publish P95=|decoded flash/tone pairs') {
+                $measurements += $line.Trim()
+            }
+        }
+        if ($event.Test -eq 'TestInstalledStudio' -and $event.Action -eq 'pass') { $verified = $true }
+    }
+    if ($LASTEXITCODE -or -not $verified -or $measurements.Count -ne 7) {
+        throw 'OBS three-sink A/V and reconnect test failed or incomplete.'
+    }
+    "### OBS to three loopback sinks ($Duration)" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+    foreach ($line in $measurements) { "- $line" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY }
+}
+if ($FanoutOnly) {
+    Test-ObsFanout
+    return
+}
 $env:MULTISTREAM_HOSTED_CAPTURE = '1'
 if (Get-Command cmake -ErrorAction SilentlyContinue) {
     $build = Join-Path $env:RUNNER_TEMP 'SyntheticD3D'
@@ -80,9 +112,5 @@ if ($result) { throw 'OBS capture test failed. See the test output above.' }
 # The x64 smoke step provisions an FFmpeg build with libx264. The Windows
 # client ARM runner intentionally has no external encoder dependency.
 if ($env:RUNNER_ARCH -eq 'X64') {
-    $env:MULTISTREAM_OBS_FFMPEG = (Get-Command ffmpeg.exe -ErrorAction Stop).Source
-    $env:MULTISTREAM_OBS_FANOUT = '1m'
-    go test -tags obscheck -count=1 -v -run '^TestInstalledStudio$' -timeout 4m ./scripts/obscheck
-    if ($LASTEXITCODE) { throw 'OBS three-sink A/V and reconnect test failed.' }
-    '- VERIFIED OBS to three loopback sinks, decoded A/V and one reconnect' | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+    Test-ObsFanout
 }

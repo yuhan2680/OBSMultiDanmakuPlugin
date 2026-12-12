@@ -67,6 +67,7 @@ func (s *Server) emoteCommand(w http.ResponseWriter, r *http.Request, path strin
 	case "/api/emotes/sync":
 		var data struct {
 			Provider string `json:"provider"`
+			Platform string `json:"platform"`
 			Confirm  bool   `json:"confirm"`
 		}
 		if body(w, r, &data, false) {
@@ -74,7 +75,10 @@ func (s *Server) emoteCommand(w http.ResponseWriter, r *http.Request, path strin
 				fail(w, 400, "请先确认加载表情包")
 				return true
 			}
-			pack, err := cache.Sync(r.Context(), data.Provider, func(ctx context.Context) ([]emotes.Item, error) { return s.app.TwitchGlobalEmotes(ctx, cache) })
+			if data.Platform == "" {
+				data.Platform = "twitch"
+			}
+			pack, err := cache.SyncFor(r.Context(), data.Provider, data.Platform, func(ctx context.Context) ([]emotes.Item, error) { return s.app.TwitchGlobalEmotes(ctx, cache) })
 			if err != nil {
 				reply(w, err)
 			} else {

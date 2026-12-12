@@ -1,0 +1,39 @@
+name: Windows OBS relay soak
+on:
+  workflow_dispatch:
+    inputs:
+      duration:
+        description: Time to send the synthetic A/V feed to three loopback endpoints
+        required: true
+        type: choice
+        default: 4h
+        options: [1m, 4h]
+  push:
+    branches: [main]
+    paths: ['.github/workflows/windows-obs-soak.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event_name == 'workflow_dispatch' || github.event.repository.private == false
+    runs-on: windows-latest
+    timeout-minutes: 275
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Install the synthetic source encoder
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --yes --no-progress
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - name: Verify actual OBS publishing, independent reconnection and A/V sync
+        shell: pwsh
+        env:
+          SOAK_DURATION: ${{ inputs.duration || '4h' }}
+        run: ./scripts/obscheck/hosted.ps1 -FanoutOnly -Duration $env:SOAK_DURATION

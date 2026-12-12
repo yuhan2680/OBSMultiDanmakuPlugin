@@ -36,6 +36,12 @@ namespace ExtraRooms {
   export function lookup(id: string) {
     return sites.get(id);
   }
+  export function availableIDs() {
+    return Array.from(sites.keys());
+  }
+  export function refreshEmotes() {
+    for (const card of cards.values()) if (!card.paused) redraw(card);
+  }
   export function name(id: string) {
     return I18n.t(sites.get(id)?.name || names[id as Platform] || id);
   }
@@ -394,7 +400,7 @@ namespace ExtraRooms {
       text("仅用于本次运行", "Only for this session", "僅用於本次執行"),
       true,
     );
-    const apply = async (clear: boolean) => {
+    const commit = async (clear: boolean) => {
       const official = select.value === "official" && !clear;
       const pair = official
         ? [account.value.trim(), credential.value.trim()]
@@ -444,6 +450,21 @@ namespace ExtraRooms {
         true,
       );
     };
+    // A status event can arrive before the POST and refresh finish. Keep
+    // credentials, protocol selection and the two actions atomic until then.
+    const apply = async (remove: boolean) => {
+      if (panel.hasAttribute("aria-busy")) return;
+      panel.setAttribute("aria-busy", "true");
+      const controls = [select, account, credential, temporary, save, clear];
+      for (const c of controls) c.disabled = true;
+      try {
+        await commit(remove);
+      } finally {
+        panel.removeAttribute("aria-busy");
+        for (const c of controls) c.disabled = false;
+        sync();
+      }
+    };
     const save = button(text("应用设置", "Apply settings", "套用設定"), () =>
       apply(false),
     );
@@ -452,25 +473,35 @@ namespace ExtraRooms {
       () => apply(true),
     );
     inputs.append(clear);
+    const huya = site.id === "huya";
     const scope = node(
       "p",
       "help",
-      text(
-        "仅接收已获准玩法的互动和匹配的指令评论。请核对本场绑定。",
-        "Only approved in-game events and matching commands are available. Check this broadcast’s binding.",
-        "僅接收已核准玩法的互動及符合條件的指令留言。請核對本場綁定。",
-      ),
+      huya
+        ? text(
+            "需要已获准的虎牙主播小程序。仅接收发言人同意分享的弹幕。",
+            "Requires an approved Huya broadcaster mini app. Only consenting viewers’ messages are received.",
+            "需要已核准的虎牙主播小程式。僅接收發言人同意分享的彈幕。",
+          )
+        : text(
+            "仅接收已获准玩法的互动和匹配的指令评论。请核对本场绑定。",
+            "Only approved in-game events and matching commands are available. Check this broadcast’s binding.",
+            "僅接收已核准玩法的互動及符合條件的指令留言。請核對本場綁定。",
+          ),
     );
     scope.append(
       " ",
       link(
         text("接入说明", "Setup", "接入說明"),
-        "https://github.com/yuhan2680/OBSMultiDanmakuPlugin/blob/main/docs/interactive.md",
+        huya
+          ? "https://github.com/yuhan2680/OBSMultiDanmakuPlugin/blob/main/extras/huya/README.md"
+          : "https://github.com/yuhan2680/OBSMultiDanmakuPlugin/blob/main/docs/interactive.md",
       ),
     );
     const sync = () => {
       const official = select.value === "official";
-      scope.hidden = !official || !["douyin", "kuaishou"].includes(site.id);
+      scope.hidden =
+        !official || !["douyin", "kuaishou", "huya"].includes(site.id);
       inputs.hidden = !official;
       const saved = !!statusData?.extraReady?.[site.id];
       clear.hidden = !saved;

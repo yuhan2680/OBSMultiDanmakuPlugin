@@ -36,6 +36,10 @@ const viewsProbe = `
     const rendered=EmotePacks.render({...make(9,"twitch"),text:"7Okay Kappa KappaX",emotes:"25:6-10"}),images=rendered.querySelectorAll("img");
     expect(images.length===2&&images[0].alt==="7Okay"&&new URL(images[1].src).origin===location.origin,"表情必须来自本机缓存");
     expect(EmotePacks.render({...make(9,"youtube"),text:"7Okay"}).textContent==="7Okay","YouTube 保留来源文字");
+    EmotePacks.setItems([{provider:"7tv",id:"abc",name:"7Okay",platform:"kick"},{provider:"ffz",id:"notallowed",name:"7Other",platform:"kick"}]);
+    const kickChat=EmotePacks.render({...make(9,"kick"),text:"7Okay 7Other"});
+    expect(kickChat.querySelectorAll("img").length===1&&kickChat.querySelector("img").alt==="7Okay","只对指定平台启用可用表情包");
+    expect(!EmotePacks.render({...make(9,"twitch"),text:"7Okay"}).querySelector("img"),"公共包需按平台开启");
     EmotePacks.setItems([]);
     const canvas=document.createElement("canvas");canvas.width=canvas.height=2;
     const imported=await http("/api/emotes/import","POST",{platform:"bilibili",name:"[微笑]",data:canvas.toDataURL("image/png").split(",")[1]});
@@ -43,6 +47,9 @@ const viewsProbe = `
     const localRendered=EmotePacks.render({...make(9,"bilibili"),text:"[微笑]"}),localImage=localRendered.querySelector("img");
     expect(localImage?.alt==="[微笑]" && (await fetch(localImage.src)).headers.get("Content-Type")==="image/png","本机图像导入与读取");
     expect(!EmotePacks.render({...make(9,"youtube"),text:"[微笑]"}).querySelector("img"),"按来源渲染本机表情");
+    EmotePacks.setItems(await http("/api/emotes/import","POST",{platform:"showlive",name:"[微笑]",data:canvas.toDataURL("image/png").split(",")[1]}));
+    const extraEmote=EmotePacks.render({...make(9,"showlive"),text:"[微笑]"}).querySelector("img");
+    expect(extraEmote&&extraEmote.src!==localImage.src&&extraEmote.src.includes("/showlive-local/"),"扩展平台同码图片隔离");
     await http("/api/emotes/clear","POST",{});EmotePacks.setItems([]);
     ChatViews.append({...make(8,"bilibili"),kind:"super_chat",amount:{decimal:"30.50",currency:"CNY"},sourceUnits:"1 份"});
     expect(group.querySelector(".cv-value").textContent==="30.50 CNY · 1 份","原币种和平台单位");

@@ -25,7 +25,7 @@ func (s Site) Supports(mode string) bool {
 
 func (s Site) AccountKind() string {
 	switch s.ID {
-	case "kick", "douyin", "kuaishou":
+	case "kick", "douyin", "kuaishou", "huya":
 		return "partner"
 	case "twitcasting":
 		return "app"

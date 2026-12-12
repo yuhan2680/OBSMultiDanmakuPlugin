@@ -1,5 +1,10 @@
 // Traditional Chinese interface strings. Placeholders are filled with original values.
 const traditionalCatalog: Record<string, string> = {
+  "本机表情图片合计最多 12 MiB": "本機表情圖片合計最多 12 MiB",
+  适用平台: "適用平台",
+  "为 {1} 加载 {0} 公共表情包？有缓存时会复用本机图片。":
+    "為 {1} 載入 {0} 公共表情包？有快取時會重複使用本機圖片。",
+  "虎牙 · 主播小程序": "虎牙 · 主播小程式",
   "抖音 · 获批玩法互动": "抖音 · 獲准玩法互動",
   "快手 · 获批玩法互动": "快手 · 獲准玩法互動",
   "已连接接收服务，等待已授权的互动消息":

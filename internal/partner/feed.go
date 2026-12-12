@@ -174,6 +174,14 @@ func (f *Feed) Cleanup(shutdown bool) error {
 	return f.stop()
 }
 
+// Active lets a paired producer stop forwarding when its reader is gone.
+// Publish repeats the check under the same lock for every event.
+func (f *Feed) Active() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.session != "" && !f.expired()
+}
+
 // Publish only accepts the configured platform and room. An overfull queue
 // discards the oldest events and exposes the gap in the next poll.
 func (f *Feed) Publish(e chat.Event) {

@@ -1,4 +1,9 @@
 const englishCatalog: Record<string, string> = {
+  "本机表情图片合计最多 12 MiB": "Local emotes can take up to 12 MiB in total",
+  适用平台: "Use on",
+  "为 {1} 加载 {0} 公共表情包？有缓存时会复用本机图片。":
+    "Load the {0} global emotes for {1}? Cached images can be reused.",
+  "虎牙 · 主播小程序": "Huya · Broadcaster mini app",
   "抖音 · 获批玩法互动": "Douyin · approved interactions",
   "快手 · 获批玩法互动": "Kuaishou · approved interactions",
   "已连接接收服务，等待已授权的互动消息":

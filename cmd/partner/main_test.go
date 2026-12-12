@@ -66,8 +66,19 @@ func TestSelectServices(t *testing.T) {
 	vars["KUAISHOU_PAIR_KEY"] = vars["DOUYIN_PAIR_KEY"]
 	makeService(false)
 	vars["KUAISHOU_PAIR_KEY"] = partner.Key()
+	vars["HUYA_APP_ID"] = "app"
+	makeService(false)
+	vars["HUYA_WEB_ROOM"] = "channel"
+	vars["HUYA_APPROVED"] = "true"
+	vars["HUYA_PROFILE_ID"] = "broadcaster"
+	vars["HUYA_EXT_UUID"] = "ext"
+	vars["HUYA_ROOM_ID"] = "123456"
+	vars["HUYA_APP_SECRET"] = "secret"
+	vars["HUYA_PAIR_KEY"] = vars["KICK_PAIR_KEY"]
+	makeService(false)
+	vars["HUYA_PAIR_KEY"] = partner.Key()
 	all := makeService(true)
-	for _, path := range []string{"/kuaishou/connect", "/douyin/poll", "/kick/events", "/bili/begin"} {
+	for _, path := range []string{"/kuaishou/connect", "/douyin/poll", "/kick/events", "/bili/begin", "/huya/events"} {
 		if !has(all, path) {
 			t.Error("missing isolated route", path)
 		}

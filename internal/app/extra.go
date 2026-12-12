@@ -104,6 +104,7 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice) (RoomConnection
 		return RoomConnection{}, errors.New("未找到可用的聊天源")
 	}
 	if settings.Extra[id] != r.Room || mode != settings.ExtraMode(id) {
+		replacing := settings.Extra[id] != ""
 		if mode != settings.ExtraMode(id) {
 			if settings.ExtraModes == nil {
 				settings.ExtraModes = map[string]string{}
@@ -118,6 +119,9 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice) (RoomConnection
 			return RoomConnection{}, err
 		}
 		a.closeExtra(id)
+		if replacing {
+			a.resetEmotes()
+		}
 	} else {
 		a.stopJob(id)
 	}
@@ -205,6 +209,7 @@ func (a *App) ExtraAction(profile, id, room, action string) error {
 			return err
 		}
 		a.closeExtra(id)
+		a.resetEmotes()
 	default:
 		return errors.New("未知的聊天室操作")
 	}

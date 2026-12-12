@@ -1,5 +1,10 @@
 namespace EmotePacks {
-  type PackItem = { provider: string; id: string; name: string };
+  type PackItem = {
+    provider: string;
+    id: string;
+    name: string;
+    platform?: string;
+  };
   const providers: Record<string, string> = {
     twitch: "Twitch",
     "7tv": "7TV",
@@ -7,6 +12,12 @@ namespace EmotePacks {
     ffz: "FrankerFaceZ",
   };
   const packs = new Map<string, PackItem[]>();
+  const destinations: Record<string, string[]> = {
+    twitch: ["twitch"],
+    "7tv": ["twitch", "kick", "youtube"],
+    bttv: ["twitch", "youtube"],
+    ffz: ["twitch"],
+  };
   let count = 0;
   export let session = "";
   export function setItems(items: PackItem[]) {
@@ -14,10 +25,9 @@ namespace EmotePacks {
     count = 0;
     for (const item of items) {
       if (
-        (!Object.prototype.hasOwnProperty.call(providers, item.provider) &&
-          !["youtube-local", "bilibili-local", "twitch-local"].includes(
-            item.provider,
-          )) ||
+        !(Object.prototype.hasOwnProperty.call(providers, item.provider)
+          ? destinations[item.provider].includes(item.platform || "twitch")
+          : /^[a-z][a-z0-9]{0,31}-local$/.test(item.provider)) ||
         !/^[A-Za-z0-9_-]{1,96}$/.test(item.id) ||
         !item.name ||
         /\s/.test(item.name)
@@ -28,6 +38,7 @@ namespace EmotePacks {
       packs.set(item.name, entries);
       count++;
     }
+    ExtraRooms.refreshEmotes();
   }
   export async function init(repaint: () => void) {
     const before = session;
@@ -62,7 +73,7 @@ namespace EmotePacks {
           ?.find((v) =>
             v.provider.endsWith("-local")
               ? v.provider === e.platform + "-local"
-              : e.platform === "twitch" &&
+              : e.platform === (v.platform || "twitch") &&
                 (v.provider !== "twitch" || native.has(v.id)),
           );
       if (!item) continue;
@@ -70,7 +81,9 @@ namespace EmotePacks {
       const img = document.createElement("img");
       img.alt = code;
       img.title =
-        (providers[item.provider] ?? names[e.platform]) + " · " + code;
+        (providers[item.provider] ?? ExtraRooms.name(e.platform)) +
+        " · " +
+        code;
       img.className = "cv-emote";
       img.decoding = "async";
       img.src =
@@ -102,6 +115,18 @@ namespace EmotePacks {
     for (const [key, name] of Object.entries(providers))
       source.add(new Option(name, key));
     source.setAttribute("aria-label", I18n.t("表情包"));
+    const target = node("select");
+    target.setAttribute("aria-label", I18n.t("适用平台"));
+    const selectProvider = () => {
+      const before = target.value;
+      target.replaceChildren();
+      const ids = destinations[source.value];
+      for (const id of ids) target.add(new Option(ExtraRooms.name(id), id));
+      if (ids.includes(before)) target.value = before;
+      target.disabled = ids.length === 1;
+    };
+    source.addEventListener("change", selectProvider);
+    selectProvider();
     const status = node("p", "help");
     status.setAttribute("role", "status");
     const update = (skipped: number) => {
@@ -128,12 +153,14 @@ namespace EmotePacks {
     };
     sync.onclick = () =>
       void run(async () => {
-        const provider = source.value;
+        const provider = source.value,
+          platform = target.value;
         if (
           !confirm(
             I18n.f(
-              "确认在本机从 {0} 下载公共表情目录与图片？",
+              "为 {1} 加载 {0} 公共表情包？有缓存时会复用本机图片。",
               providers[provider],
+              ExtraRooms.name(platform),
             ),
           )
         )
@@ -141,7 +168,7 @@ namespace EmotePacks {
         const pack = await http<{ items: PackItem[]; skipped: number }>(
           "/api/emotes/sync",
           "POST",
-          { provider, confirm: true },
+          { provider, platform, confirm: true },
         );
         if (session !== expected) return;
         setItems(pack.items);
@@ -158,11 +185,12 @@ namespace EmotePacks {
       });
     update(0);
     const actions = node("div", "setting-actions");
-    actions.append(source, sync, clear);
+    actions.append(source, target, sync, clear);
     const local = node("details", "cv-advanced");
     local.append(node("summary", "", I18n.t("导入本机表情")));
     const destination = node("select");
-    for (const id of platforms) destination.add(new Option(names[id], id));
+    for (const id of [...platforms, ...ExtraRooms.availableIDs()])
+      destination.add(new Option(ExtraRooms.name(id), id));
     const code = node("input");
     code.maxLength = 96;
     const file = node("input");

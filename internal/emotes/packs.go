@@ -25,12 +25,15 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 )
 
 type Item struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
 	Provider string `json:"provider,omitempty"`
+	Platform string `json:"platform,omitempty"`
 }
 type Asset struct {
 	Data []byte
@@ -41,8 +44,9 @@ type Result struct {
 	Skipped int    `json:"skipped"`
 }
 type collection struct {
-	items  []Item
-	images map[string]Asset
+	items   []Item
+	images  map[string]Asset
+	targets []string
 }
 type Cache struct {
 	Session string
@@ -92,8 +96,20 @@ func (c *Cache) Close() {
 }
 func (c *Cache) list() []Item {
 	var out = []Item{}
-	for _, src := range []string{"twitch", "7tv", "bttv", "ffz", "bilibili-local", "youtube-local", "twitch-local"} {
+	for _, src := range []string{"bilibili-local", "youtube-local", "twitch-local"} {
 		out = append(out, c.packs[src].items...)
+	}
+	for _, site := range rooms.Sites {
+		out = append(out, c.packs[site.ID+"-local"].items...)
+	}
+	for _, src := range []string{"twitch", "7tv", "bttv", "ffz"} {
+		p := c.packs[src]
+		for _, platform := range p.targets {
+			for _, item := range p.items {
+				item.Platform = platform
+				out = append(out, item)
+			}
+		}
 	}
 	return out
 }
@@ -124,7 +140,8 @@ func validName(name string) bool {
 
 // Import associates an operator's image with one exact code on one platform.
 func (c *Cache) Import(platform, name string, data []byte) ([]Item, error) {
-	if !slices.Contains([]string{"youtube", "bilibili", "twitch"}, platform) || !validName(name) || len(data) > 64<<10 {
+	_, extra := rooms.Lookup(platform)
+	if !extra && !slices.Contains([]string{"youtube", "bilibili", "twitch"}, platform) || !validName(name) || len(data) > 64<<10 {
 		return nil, errors.New("本机表情须使用有效代码和 64 KiB 以内的位图")
 	}
 	asset, ok := raster(data)
@@ -153,6 +170,18 @@ func (c *Cache) Import(platform, name string, data []byte) ([]Item, error) {
 			return nil, errors.New("每个平台最多导入 64 个本机表情")
 		}
 		pack.items = append(pack.items, item)
+	}
+	// Preserve the original aggregate budget (three platforms × 64 × 64 KiB).
+	total := len(data) - len(pack.images[id].Data)
+	for provider, local := range c.packs {
+		if strings.HasSuffix(provider, "-local") {
+			for _, a := range local.images {
+				total += len(a.Data)
+			}
+		}
+	}
+	if total > 12<<20 {
+		return nil, errors.New("本机表情图片合计最多 12 MiB")
 	}
 	pack.images[id] = asset
 	c.packs[src] = pack
@@ -300,7 +329,25 @@ func raster(b []byte) (Asset, bool) {
 }
 
 func (c *Cache) Sync(ctx context.Context, src string, twitch func(context.Context) ([]Item, error)) (result Result, err error) {
-	if !slices.Contains([]string{"7tv", "bttv", "ffz", "twitch"}, src) {
+	return c.SyncFor(ctx, src, "twitch", twitch)
+}
+
+func supported(src, platform string) bool {
+	switch platform {
+	case "twitch":
+		return slices.Contains([]string{"7tv", "bttv", "ffz", "twitch"}, src)
+	case "youtube":
+		return src == "7tv" || src == "bttv"
+	case "kick":
+		return src == "7tv"
+	}
+	return false
+}
+
+// SyncFor scopes code substitution to explicit destinations without fetching
+// the same global manifest more than once. The service never receives a room.
+func (c *Cache) SyncFor(ctx context.Context, src, platform string, twitch func(context.Context) ([]Item, error)) (result Result, err error) {
+	if !supported(src, platform) {
 		return Result{}, errors.New("表情来源无效")
 	}
 	c.mu.Lock()
@@ -311,6 +358,14 @@ func (c *Cache) Sync(ctx context.Context, src string, twitch func(context.Contex
 	if c.busy {
 		c.mu.Unlock()
 		return Result{}, errors.New("请等待当前表情同步完成")
+	}
+	previous := c.packs[src]
+	if len(previous.items) > 0 && !slices.Contains(previous.targets, platform) {
+		previous.targets = append(previous.targets, platform)
+		c.packs[src] = previous
+		result.Items = c.list()
+		c.mu.Unlock()
+		return result, nil
 	}
 	if time.Now().Before(c.next[src]) {
 		c.mu.Unlock()
@@ -336,7 +391,10 @@ func (c *Cache) Sync(ctx context.Context, src string, twitch func(context.Contex
 	if err != nil {
 		return Result{}, err
 	}
-	pack := collection{images: map[string]Asset{}}
+	pack := collection{images: map[string]Asset{}, targets: previous.targets}
+	if len(pack.targets) == 0 {
+		pack.targets = []string{platform}
+	}
 	bytesUsed := 0
 	for _, item := range items[:min(maxItems, len(items))] {
 		if ctx.Err() != nil {

@@ -47,6 +47,14 @@ namespace RoomSetup {
         expected,
         mode: select.value,
       };
+      if (select.value === "official" && site.id === "huya") {
+        note.textContent = ExtraRooms.text(
+          "需已获准的虎牙主播小程序和发言人授权",
+          "Requires an approved broadcaster mini app and viewer consent",
+          "需已核准的虎牙主播小程式和發言人授權",
+        );
+        return;
+      }
       if (
         select.value === "official" &&
         ["douyin", "kuaishou"].includes(site.id)

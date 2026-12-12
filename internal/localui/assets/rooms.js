@@ -29,6 +29,10 @@ var RoomSetup;
                 expected,
                 mode: select.value,
             };
+            if (select.value === "official" && site.id === "huya") {
+                note.textContent = ExtraRooms.text("需已获准的虎牙主播小程序和发言人授权", "Requires an approved broadcaster mini app and viewer consent", "需已核准的虎牙主播小程式和發言人授權");
+                return;
+            }
             if (select.value === "official" &&
                 ["douyin", "kuaishou"].includes(site.id)) {
                 note.textContent = ExtraRooms.text("仅限已获准的直播玩法，评论只含匹配的指令", "For approved live games only. Comments are limited to matching commands.", "僅限已核准的直播玩法，留言只含符合條件的指令");

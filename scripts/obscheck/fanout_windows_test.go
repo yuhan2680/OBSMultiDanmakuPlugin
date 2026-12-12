@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
+	"fmt"
 	"math/big"
 	"net"
 	"os"
@@ -43,6 +44,8 @@ type sink struct {
 
 type segment struct {
 	start, last                                  time.Time
+	longestPause                                 time.Duration
+	closedBy                                     string
 	video, audio                                 int
 	videoDTS, audioDTS, maxVideoGap, maxAudioGap time.Duration
 	vc, ac                                       []byte
@@ -164,6 +167,9 @@ func (s *sink) receive(c net.Conn) {
 	for {
 		msg, err := sc.Read()
 		if err != nil {
+			s.mu.Lock()
+			part.closedBy = fmt.Sprintf("%T", err)
+			s.mu.Unlock()
 			return
 		}
 		s.mu.Lock()
@@ -240,7 +246,11 @@ func (s *segment) observe(m message.Message, final bool) {
 	default:
 		return
 	}
-	s.last = time.Now()
+	now := time.Now()
+	if !s.last.IsZero() {
+		s.longestPause = max(s.longestPause, now.Sub(s.last))
+	}
+	s.last = now
 	s.first.append(m)
 	if n := len(s.windows); n > 0 {
 		s.windows[n-1].append(m)
@@ -266,6 +276,23 @@ func (f *fanout) monitor(t *testing.T, ctx context.Context, controller *app.App)
 	var interrupted time.Time
 	resumed := false
 	nextLog := time.Duration(0)
+	var worstTick time.Duration
+	defer func() {
+		t.Logf("slowest monitor poll delay %v", worstTick.Round(time.Millisecond))
+		if !t.Failed() {
+			return
+		}
+		status := controller.Status()["outputs"].(map[string]media.TargetStatus)
+		for _, s := range f.sinks {
+			v := status[s.id]
+			t.Logf("%s: state=%s retries=%d queue_resets=%d queued_bytes=%d p95=%dms sent=%d", s.id, v.State, v.Retries, v.QueueResets, v.QueueBytes, v.LatencyP95Ms, v.BytesSent)
+			s.mu.Lock()
+			for i, p := range s.sessions {
+				t.Logf("%s part %d start=%s duration=%s read_pause=%s A/V_DTS_gap=%s/%s close=%s", s.id, i+1, p.start.Sub(start).Round(time.Millisecond), p.last.Sub(p.start).Round(time.Millisecond), p.longestPause.Round(time.Millisecond), p.maxAudioGap, p.maxVideoGap, p.closedBy)
+			}
+			s.mu.Unlock()
+		}
+	}()
 	tick := time.NewTicker(250 * time.Millisecond)
 	defer tick.Stop()
 	for {
@@ -273,6 +300,7 @@ func (f *fanout) monitor(t *testing.T, ctx context.Context, controller *app.App)
 		case <-ctx.Done():
 			t.Fatal("fanout timeout")
 		case now := <-tick.C:
+			worstTick = max(worstTick, time.Since(now))
 			elapsed := now.Sub(start)
 			ready := true
 			for i, s := range f.sinks {
@@ -301,6 +329,12 @@ func (f *fanout) monitor(t *testing.T, ctx context.Context, controller *app.App)
 			}
 			if elapsed >= nextLog && ready {
 				t.Logf("all three output tracks active at %s", elapsed.Round(time.Second))
+				status := controller.Status()["outputs"].(map[string]media.TargetStatus)
+				for _, s := range f.sinks {
+					count, part := s.snapshot()
+					v := status[s.id]
+					t.Logf("%s session=%d video_dts=%s audio_dts=%s max_read_pause=%v queue_resets=%d p95=%dms", s.id, count, part.videoDTS, part.audioDTS, part.longestPause.Round(time.Millisecond), v.QueueResets, v.LatencyP95Ms)
+				}
 				nextLog += 5 * time.Minute
 			}
 			if ready && interrupted.IsZero() && elapsed >= f.duration/3 {

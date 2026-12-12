@@ -78,7 +78,7 @@ func (f fixture) read() []chat.Event {
 		f.t.Fatal(err)
 	}
 	for _, e := range page.Events {
-		if e.Platform != f.cfg.Platform || e.RoomID != f.cfg.WebRoom || e.AuthorID != "" || e.PublishedAt.IsZero() {
+		if e.Platform != f.cfg.Platform || e.RoomID != f.cfg.WebRoom || e.AuthorID != "" || f.cfg.Platform != "huya" && e.PublishedAt.IsZero() {
 			f.t.Fatal("wrong room or non-minimal event", e)
 		}
 	}

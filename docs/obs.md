@@ -47,6 +47,12 @@ go test -count=1 -v -tags obscheck -run '^TestInstalledStudio$' -timeout 4m ./sc
 
 测试会在约三分之一时断开一路，检查其他两路是否持续播放、重连是否从关键帧开始、音视频时间戳是否递增。接收端在开始、重连后、每半小时及末段保留六秒样本，按原始时间戳解码，比较中央白块和提示音的出现时间。单个样本至少四对有效信号，每对时间差上限 125 毫秒。这是本项目的本地回归标准，真实平台的转码延迟及播放效果仍需在原生播放器检查。
 
+### 独立 Windows 长测
+
+[Windows OBS relay soak](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/workflows/windows-obs-soak.yml) 在单独的 Windows x64 虚拟机上执行同一套三路测试。可以选择 `1m` 冒烟测试或 `4h` 长测。主分支只在改动该工作流文件时自动运行长测。无需账号，不会向真实直播间推流。
+
+每五分钟输出音视频时间戳、最长收包停顿、队列重置和延迟。失败时按平台列出每段连接的起止、读端错误类型和音视频最大间隔。缺少任一路结果、测试跳过、额外重连及同步超出阈值都会判失败。
+
 ## 与其他多路推流插件共存
 
 OBS WebSocket 的 `SetStreamServiceSettings` 操作针对 OBS 当前主直播服务。`obs-multi-rtmp` 另外维护自己的推流目标与 `obs-multi-rtmp.json`。迁移某个目标时可在直播台设置中手动配置该平台，然后停止插件中的相同目标，避免两个发布者同时占用平台串流密钥。读取第三方配置可能涉及明文凭据，不应上传到问题单或公开日志。

@@ -64,10 +64,11 @@ func configure(mux *http.ServeMux, env func(string) string) (*services, error) {
 		svc.feeds = append(svc.feeds, server)
 	}
 	for _, cfg := range []interactive.Config{
+		{Platform: "huya", WebRoom: env("HUYA_WEB_ROOM"), RoomID: env("HUYA_ROOM_ID"), HostID: env("HUYA_PROFILE_ID"), AppID: env("HUYA_APP_ID"), ExtUUID: env("HUYA_EXT_UUID"), Secret: env("HUYA_APP_SECRET"), PairKey: env("HUYA_PAIR_KEY"), Approved: env("HUYA_APPROVED") == "true"},
 		{Platform: "douyin", WebRoom: env("DOUYIN_WEB_ROOM"), RoomID: env("DOUYIN_ROOM_ID"), Secret: env("DOUYIN_PUSH_SECRET"), PairKey: env("DOUYIN_PAIR_KEY"), Approved: env("DOUYIN_APPROVED") == "true"},
 		{Platform: "kuaishou", WebRoom: env("KUAISHOU_WEB_ROOM"), RoomID: env("KUAISHOU_ROOM_CODE"), HostID: env("KUAISHOU_AUTHOR_OPEN_ID"), AppID: env("KUAISHOU_APP_ID"), Secret: env("KUAISHOU_APP_SECRET"), PairKey: env("KUAISHOU_PAIR_KEY"), Approved: env("KUAISHOU_APPROVED") == "true"},
 	} {
-		if !cfg.Approved && cfg.WebRoom == "" && cfg.PairKey == "" {
+		if cfg == (interactive.Config{Platform: cfg.Platform}) {
 			continue
 		}
 		if keys[cfg.PairKey] {
