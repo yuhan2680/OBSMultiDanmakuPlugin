@@ -99,6 +99,9 @@ func (r Report) page() pageData {
 	var resumed bool
 	for _, id := range platforms {
 		c := r.Channels[id]
+		if c.FailedRenewals > 0 {
+			p.Next = append(p.Next, names[id]+" 出现过授权续期失败。请核对账号授权和后续聊天是否恢复。")
+		}
 		resumed = resumed || c.Recovery.Automatic > 0 || c.Recovery.Reconfigured > 0
 		p.Channels = append(p.Channels, channelCard{
 			Name: names[id], Stats: c, OwnerOAuth: id != "bilibili",

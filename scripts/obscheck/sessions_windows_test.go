@@ -195,12 +195,20 @@ func (p *platformPeers) verifyClosed(t *testing.T, r livecheck.Report, media boo
 	if media {
 		yt, tw := p.ytRenewals.Load(), p.twRenewals.Load()
 		t.Logf("local token refresh: YouTube=%d Twitch=%d", yt, tw)
-		if yt < 1 || tw < 1 {
+		if yt < 2 || tw < 1 || !p.ytRefused.Load() {
 			t.Fatal("short-lived grant was not renewed")
 		}
 	}
 	for _, id := range []string{"twitch", "youtube"} {
 		ch := r.Channels[id]
+		expected, rotated := int(p.ytRenewals.Load()), 0
+		if id == "twitch" {
+			expected = int(p.twRenewals.Load())
+			rotated = expected
+		}
+		if ch.Renewals != expected || ch.Rotations != rotated || ch.FailedRenewals != 0 {
+			t.Fatalf("%s: report did not match the token issuer: saved=%d rotated=%d failures=%d", id, ch.Renewals, ch.Rotations, ch.FailedRenewals)
+		}
 		if ch.Grants != 1 || ch.IngestReads != 1 {
 			t.Fatal("unexpected grant/key counters for", id)
 		}

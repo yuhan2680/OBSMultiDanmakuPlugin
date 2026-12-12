@@ -17,14 +17,12 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/oauth"
 	pb "github.com/yuhan2680/OBSMultiDanmakuPlugin/proto/youtube"
-	"golang.org/x/oauth2"
 	"google.golang.org/api/googleapi"
 	yt "google.golang.org/api/youtube/v3"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
-	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 )
@@ -161,7 +159,7 @@ func authorizedAPI(ctx context.Context, c chat.Config) (*yt.Service, *oauth.Sour
 	// The provided credentialed HTTP client suppresses redirects and bounds REST
 	// I/O. No discovery or metadata-server credentials are consulted.
 	client := *oauth.HTTP
-	client.Transport = &oauth2.Transport{Source: source, Base: metadataTransport{}}
+	client.Transport = youtubeTransport{source: source, base: metadataTransport{}}
 	api, err := yt.New(&client)
 	if err != nil {
 		return nil, nil, errors.New("无法初始化 YouTube 客户端")
@@ -205,9 +203,7 @@ func Run(ctx context.Context, c chat.Config, emit func(chat.Event), state func(s
 		if err != nil {
 			return errors.New("无法初始化 YouTube 公开聊天客户端")
 		}
-		auth = func(ctx context.Context) (context.Context, error) {
-			return metadata.AppendToOutgoingContext(ctx, "x-goog-api-key", key), nil
-		}
+		auth = streamAuth{publicKey: key}
 	}
 	conn, err := openStreamChannel()
 	if err != nil {
@@ -232,22 +228,12 @@ func (t apiKeyTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	return (metadataTransport{}).RoundTrip(request)
 }
 
-type streamAuth func(context.Context) (context.Context, error)
-
-func bearer(s oauth2.TokenSource) streamAuth {
-	return func(ctx context.Context) (context.Context, error) {
-		token, err := s.Token()
-		if err != nil {
-			return nil, err
-		}
-		return metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+token.AccessToken), nil
-	}
-}
 func follow(ctx context.Context, client pb.V3DataLiveChatMessageServiceClient, auth streamAuth, video, room string, emit func(chat.Event), state func(string, string), fallback func(string) error) error {
 	request := &pb.LiveChatMessageListRequest{LiveChatId: proto.String(room), Part: []string{"id", "snippet", "authorDetails"}}
 	backoff := time.Second
+	retried := false
 	for ctx.Err() == nil {
-		authCtx, err := auth(ctx)
+		authCtx, current, err := auth.attach(ctx)
 		if err != nil {
 			return err
 		}
@@ -282,7 +268,10 @@ func follow(ctx context.Context, client pb.V3DataLiveChatMessageServiceClient, a
 			return ctx.Err()
 		}
 		delay := 250 * time.Millisecond
-		normal := errors.Is(err, io.EOF) || status.Code(err) == codes.DeadlineExceeded && progress
+		normal := (errors.Is(err, io.EOF) && (progress || time.Since(start) >= time.Second)) || status.Code(err) == codes.DeadlineExceeded && progress
+		if normal {
+			retried = false
+		}
 		var minimumDelay time.Duration
 		if !normal {
 			restricted := false
@@ -306,6 +295,7 @@ func follow(ctx context.Context, client pb.V3DataLiveChatMessageServiceClient, a
 			switch status.Code(err) {
 			case codes.Unavailable, codes.Unimplemented:
 				if fallback != nil && !restricted {
+					state("CONNECTING", "gRPC 暂不可用，切换官方 REST 轮询")
 					if minimumDelay > 0 {
 						select {
 						case <-ctx.Done():
@@ -313,10 +303,29 @@ func follow(ctx context.Context, client pb.V3DataLiveChatMessageServiceClient, a
 						case <-time.After(minimumDelay):
 						}
 					}
-					state("CONNECTING", "gRPC 暂不可用，切换官方 REST 轮询")
 					return fallback(request.GetPageToken())
 				}
-			case codes.Unauthenticated, codes.PermissionDenied:
+			case codes.Unauthenticated:
+				refresher, ok := auth.source.(refreshSource)
+				if !retried && ok && current != "" && !restricted {
+					retried = true
+					state("RETRY_WAIT", "YouTube 聊天连接中断或请求受限，正在重连")
+					if _, err := refresher.Refresh(current); err != nil {
+						return err
+					}
+					// Preserve the last page token. Respect server retry
+					// guidance before presenting the renewed credential.
+					if minimumDelay > 0 {
+						select {
+						case <-ctx.Done():
+							return ctx.Err()
+						case <-time.After(minimumDelay):
+						}
+					}
+					continue
+				}
+				fallthrough
+			case codes.PermissionDenied:
 				return fmt.Errorf("请检查直播聊天权限与配额并重新授权：%w", chat.ErrAction)
 			case codes.NotFound, codes.FailedPrecondition:
 				return fmt.Errorf("YouTube 聊天已关闭或不再可用：%w", chat.ErrEnded)
@@ -325,7 +334,7 @@ func follow(ctx context.Context, client pb.V3DataLiveChatMessageServiceClient, a
 			}
 			state("RETRY_WAIT", "YouTube 聊天连接中断或请求受限，正在重连")
 		}
-		if !normal || !progress && time.Since(start) < time.Second {
+		if !normal {
 			delay = backoff + time.Duration(rand.Int64N(int64(backoff)/4))
 			backoff = min(backoff*2, 24*time.Second)
 		} else {

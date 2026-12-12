@@ -96,6 +96,7 @@ footer{margin-top:22px;padding-top:13px;border-top:1px solid var(--line)}
 <dt>授权聊天时长</dt><dd>{{duration .Stats.Chat.TotalMS}}</dd>
 <dt>官方互动事件</dt><dd>{{.Stats.OfficialEvents}}</dd>
 {{if .OwnerOAuth}}<dt>授权/取码/撤权确认</dt><dd>{{.Stats.Grants}} / {{.Stats.IngestReads}} / {{.Stats.Revocations}}</dd>{{end}}
+{{if .OwnerOAuth}}<dt>续期成功 / 其中换发 / 失败</dt><dd>{{.Stats.Renewals}} / {{.Stats.Rotations}} / {{.Stats.FailedRenewals}}</dd>{{end}}
 </dl>
 <div class="checks" aria-label="人工观察">{{range .Checks}}{{template "flag" .}}{{end}}</div>
 </article>{{end}}

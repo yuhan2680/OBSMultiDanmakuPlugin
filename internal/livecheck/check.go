@@ -63,6 +63,9 @@ type Channel struct {
 	Resumptions    int      `json:"resumptions"`
 	OfficialEvents uint64   `json:"officialEvents"`
 	Grants         int      `json:"oauthGrants"`
+	Renewals       int      `json:"oauthRenewals"`
+	Rotations      int      `json:"refreshTokenRotations"`
+	FailedRenewals int      `json:"failedRenewals"`
 	IngestReads    int      `json:"ingestReads"`
 	Revocations    int      `json:"confirmedRevocations"`
 }
@@ -182,6 +185,9 @@ const (
 	OfficialEvent Action = iota
 	ChatInterrupted
 	Grant
+	RenewalSaved
+	RenewalRotated
+	RenewalFailed
 	Ingest
 	Revoke
 	ProjectStart
@@ -205,6 +211,18 @@ func (c *Tracker) Record(id string, what Action) {
 		ch.OfficialEvents++
 	case Grant:
 		ch.Grants++
+	case RenewalSaved, RenewalRotated, RenewalFailed:
+		if id != "youtube" && id != "twitch" {
+			return
+		}
+		if what == RenewalFailed {
+			ch.FailedRenewals++
+		} else {
+			ch.Renewals++
+			if what == RenewalRotated {
+				ch.Rotations++
+			}
+		}
 	case Ingest:
 		ch.IngestReads++
 	case Revoke:

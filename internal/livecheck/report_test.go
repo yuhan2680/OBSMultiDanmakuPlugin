@@ -63,10 +63,12 @@ func TestOfflineCheckPage(t *testing.T) {
 	expect("尚未记录到单路恢复", "100 / 150")
 	y := r.Channels["youtube"]
 	y.Recovery = Recovery{Automatic: 1, LastWindowMS: 3456}
+	y.Renewals, y.Rotations, y.FailedRenewals = 9, 4, 1
 	r.Channels["youtube"] = y
 	render()
 	expect("三路推流与授权聊天曾同时在线", "15.50 秒", "人工确认 17 / 17", "2.0 KiB", "未满足本机退出", "存在未确认结束的 B 站项目")
 	expect("3.46 秒", "单路自动重连成功")
+	expect("9 / 4 / 1", "YouTube 出现过授权续期失败")
 	if strings.Contains(out.String(), "仍有未确认的观察项") || strings.Contains(out.String(), "尚未记录到单路恢复") {
 		t.Fatal("contradictory actions")
 	}

@@ -117,7 +117,16 @@ type Source struct {
 
 func (s *Source) Token() (*oauth2.Token, error) { return s.Refresh("") }
 
-func (s *Source) Refresh(rejected string) (*oauth2.Token, error) {
+func (s *Source) Refresh(rejected string) (result *oauth2.Token, err error) {
+	var previous string
+	// Observe once, outside the token lock, only when this call actually
+	// had to contact the provider. A cache hit is not a renewal.
+	defer func() {
+		if previous != "" && s.Settings.OAuthRenewal != nil && (err == nil || s.Ctx.Err() == nil) {
+			ok := err == nil && result != nil
+			s.Settings.OAuthRenewal(ok, ok && result.RefreshToken != previous)
+		}
+	}()
 	guard := s.Settings.TokenMutex
 	if guard == nil {
 		guard = &s.mu
@@ -134,6 +143,7 @@ func (s *Source) Refresh(rejected string) (*oauth2.Token, error) {
 	if t.RefreshToken == "" {
 		return nil, fmt.Errorf("令牌已到期，请重新授权：%w", chat.ErrAction)
 	}
+	previous = t.RefreshToken
 	t.Expiry = time.Unix(1, 0)
 	next, err := s.Config.TokenSource(clientContext(s.Ctx), t).Token()
 	if err != nil {

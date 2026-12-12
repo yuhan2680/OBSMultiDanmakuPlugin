@@ -114,13 +114,13 @@ func TestLifecycleAndConcurrentSnapshots(t *testing.T) {
 			}
 		})
 	}
-	for _, a := range []Action{Grant, Ingest, Revoke} {
+	for _, a := range []Action{Grant, Ingest, Revoke, RenewalSaved, RenewalRotated, RenewalFailed} {
 		workers.Go(func() { c.Record("twitch", a); _ = c.Snapshot() })
 	}
 	workers.Wait()
 	r := c.Snapshot()
 	tw := r.Channels["twitch"]
-	if r.Channels["bilibili"].OfficialEvents != 75 || r.Project != (Project{75, 75, 75, 75}) || tw.Grants != 1 || tw.IngestReads != 1 || tw.Revocations != 1 {
+	if r.Channels["bilibili"].OfficialEvents != 75 || r.Project != (Project{75, 75, 75, 75}) || tw.Renewals != 2 || tw.Rotations != 1 || tw.FailedRenewals != 1 || r.Channels["bilibili"].Renewals != 0 || tw.Grants != 1 || tw.IngestReads != 1 || tw.Revocations != 1 {
 		t.Fatal(r)
 	}
 }

@@ -56,7 +56,7 @@ go test -count=1 -v -tags obscheck -run '^TestInstalledStudio$' -timeout 4m ./sc
 
 在 Windows 上可单独运行 `go test -tags obscheck -count=1 -v -run '^TestLocalPlatformSessions$' ./scripts/obscheck`。这一项不需要安装 OBS。它使用真实回调处理器、签名、令牌交换、聊天适配器和撤销流程，平台接口都在本机模拟。不会打开登录网页或连接真实账号。
 
-要让 OBS 同时推流，在上面短测或长测的 `go test` 前设置 `$env:MULTISTREAM_OBS_CHAT_FIXTURE = '1'`。测试会核对 Google 临时端口和 Twitch 登记端口能否隔离两个回调，拒绝错误和重放的授权，使用取得的模拟密钥向本机推流。同时接收 YouTube gRPC、B 站开放平台与 Twitch EventSub 消息，让模拟令牌过期，分别核对复用刷新令牌与每次轮换两种情况。持续检查项目心跳和聊天翻页，退出时检查场次清理与连接释放。完成后执行 `Remove-Item Env:MULTISTREAM_OBS_CHAT_FIXTURE`。只测媒体时请不设置这一项，并检查授权聊天计时为零。
+要让 OBS 同时推流，在上面短测或长测的 `go test` 前设置 `$env:MULTISTREAM_OBS_CHAT_FIXTURE = '1'`。测试会核对 Google 临时端口和 Twitch 登记端口能否隔离两个回调，拒绝错误和重放的授权，使用取得的模拟密钥向本机推流。同时接收 YouTube gRPC、B 站开放平台与 Twitch EventSub 消息，让模拟令牌过期，分别核对复用刷新令牌与每次轮换两种情况。持续检查项目心跳和聊天翻页，退出时检查场次清理与连接释放。完成后执行 `Remove-Item Env:MULTISTREAM_OBS_CHAT_FIXTURE`。只测媒体时请不设置这一项，并检查授权聊天计时为零。 模拟 YouTube 会在首次续期后拒绝一次 gRPC 读取，校验再次续期仍使用原聊天游标。最终以两个模拟发放端的请求计数核对报告。
 
 ### 独立 Windows 长测
 

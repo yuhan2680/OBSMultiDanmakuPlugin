@@ -156,6 +156,15 @@ var LiveCheck;
                     t("取流", "Keys read", "取流") + " " + s.ingestReads,
                     t("撤销", "Revoked", "撤銷") + " " + s.confirmedRevocations,
                 ];
+            if (id !== "bilibili" && (s.oauthRenewals || s.failedRenewals)) {
+                row.push(t("续期", "Renewed", "續期") + " " + s.oauthRenewals);
+                if (s.refreshTokenRotations)
+                    row.push(t("换发", "Rotated", "換發") + " " + s.refreshTokenRotations);
+                if (s.failedRenewals)
+                    row.push(t("续期失败", "Renewal failed", "續期失敗") +
+                        " " +
+                        s.failedRenewals);
+            }
             set(id + "-details", row.join(" · "));
         }
         for (const [key, box] of checks)

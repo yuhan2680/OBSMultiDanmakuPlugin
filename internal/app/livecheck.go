@@ -26,6 +26,22 @@ func officialChat(t config.Target) bool {
 	return false
 }
 
+func (a *App) observeRenewal(id string) func(bool, bool) {
+	if a.Check == nil || id != "youtube" && id != "twitch" {
+		return nil
+	}
+	return func(saved, rotated bool) {
+		switch {
+		case !saved:
+			a.Check.Record(id, livecheck.RenewalFailed)
+		case rotated:
+			a.Check.Record(id, livecheck.RenewalRotated)
+		default:
+			a.Check.Record(id, livecheck.RenewalSaved)
+		}
+	}
+}
+
 func (a *App) checkProject(step chat.ProjectStep) {
 	switch step {
 	case chat.ProjectStarted:

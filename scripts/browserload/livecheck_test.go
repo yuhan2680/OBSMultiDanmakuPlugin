@@ -39,10 +39,14 @@ try{
   c.audioProgress=i!==0;
   c.audioVideo.active=i===2;
   c.isolatedRecovery={automatic:12345,reconfigured:67890};
+  c.oauthRenewals=9876;
+  c.refreshTokenRotations=8765;
+  c.failedRenewals=7654;
  }
  LiveCheck.update(copy);
  const metrics=panel.querySelectorAll(".trial-stat strong");
  check(metrics[0].innerText==="00:01:11"&&metrics[2].innerText==="00:00:52","counted bytes alone as sound and picture");
+ check(panel.innerText.includes("9876")&&panel.innerText.includes("8765")&&panel.innerText.includes("7654"),"renewal stats missing");
  const tracks=panel.querySelectorAll(".trial-tracks");
  check(tracks.length===3&&tracks[0].innerText!==tracks[1].innerText,"missing track distinctions");
  for(const [i,row] of tracks.entries()){

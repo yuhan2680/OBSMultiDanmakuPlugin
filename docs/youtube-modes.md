@@ -8,6 +8,9 @@
 
 **聊天读取。** 默认使用官方 gRPC `liveChatMessages.streamList`，携带最新续页标记重连。允许 REST 降级后，gRPC 服务不可用或未实现该方法时，会切换到 `liveChatMessages.list`。程序按响应的 `pollingIntervalMillis` 等待，遇到失效的续页令牌会从新页面恢复并按消息 ID 去重。Google 返回的权限和配额错误会在控制台提示处理。[gRPC 官方示例](https://developers.google.com/youtube/data/live/streaming-live-chat) · [官方 REST 轮询](https://developers.google.com/youtube/data/reference/rest/v3/liveChatMessages/list)
 
+
+使用 OAuth 时，若 [YouTube 返回身份验证失败](https://developers.google.com/youtube/v3/docs/errors)，只读 GET 和 gRPC 聊天会尝试一次[续期](https://developers.google.com/identity/protocols/oauth2/native-app)。[聊天](https://developers.google.com/youtube/v3/live/docs/liveChatMessages/streamList)从最近的游标继续。连续被拒、权限不足或配额用完时，请按提示检查应用与频道。此步骤不会重发评论，也不用于公开 API Key 的聊天连接。
+
 **会员和礼物。** 实时接口与轮询都能显示主播、管理员、会员和认证徽章，保留会员等级、里程碑月份与留言、赠送份数及获赠关联。鼠标悬停在发言人上可查看徽章。付费贴纸优先展示图片说明，有确切金额时保留原币种和精度。礼物沿用平台给出的 Jewels 与连击次数，不按次数再乘一次。
 
 **删除和隐藏。** 平台返回 `tombstone` 时，本机按原编号移除该条消息，并在当前缓存内拦截重放。平台可能直接略过已删除的付费消息，页面上暂时缺少某条记录不能视作撤回。收到明确的永久隐藏事件时，直播台只清理同一场、同一协议下该用户在操作时刻及之前的普通评论。临时禁言不触发清屏。[官方消息字段](https://developers.google.com/youtube/data/reference/rest/v3/liveChatMessages) · [直播聊天管理](https://support.google.com/youtube/answer/10888907?hl=zh-Hans)

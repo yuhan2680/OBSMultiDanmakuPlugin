@@ -45,6 +45,7 @@ type platformPeers struct {
 	projectEnds            atomic.Int32
 	rotate                 bool
 	ytRenewals, twRenewals atomic.Int32
+	ytRefused              atomic.Bool
 }
 
 type localTransport struct {
@@ -240,6 +241,11 @@ func (p *platformPeers) StreamList(r *pb.LiveChatMessageListRequest, out pb.V3Da
 	if r.GetLiveChatId() != "fixture-room" || len(token) != 1 || token[0] != p.authorization("youtube") {
 		p.t.Error("gRPC chat did not use the expected room and authorization")
 		return status.Error(codes.Unauthenticated, "invalid fixture route")
+	}
+	// After natural expiry and renewal, reject the next valid access
+	// token once. The replacement request must retain the page token.
+	if p.rotate && r.GetPageToken() != "" && p.ytRenewals.Load() == 1 && p.ytRefused.CompareAndSwap(false, true) {
+		return status.Error(codes.Unauthenticated, "mock-rejected-token")
 	}
 	n := p.streams.Add(1)
 	if n > 1 && r.GetPageToken() != fmt.Sprint(n-1) {

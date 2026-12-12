@@ -33,7 +33,9 @@ type DockPorts struct {
 }
 
 type Config struct {
-	Creator CreatorReader
+	// OAuthRenewal observes the final save outcome, never credential data.
+	OAuthRenewal func(saved, rotated bool)
+	Creator      CreatorReader
 	// Project records only the lifecycle of an authorized Bilibili project.
 	Project               func(ProjectStep)
 	Room, ClientID, AppID string

@@ -73,6 +73,7 @@ Windows 使用 `-ffmpeg` 时，以及 Linux、macOS 上，需先将自己安装�
 | `channels.*.isolatedRecovery` | 单路自动重连 `automatic`、改设后恢复 `reconfigured` 的成功次数。`lastWindowMs` 包含恢复确认和前后采样，不能用作断流时长。 |
 | `threeOutputs`、`threeOfficialChats`、`outputsAndChats` | 三路写出、三路授权聊天和六项同时成立的时间。`totalMs` 是合计，`longestMs` 是最长连续值。 |
 | `channels`、`bilibiliProject` | 每个平台的传输、重试、授权及互动计数，以及开放平台开始、心跳、确认结束和未确认结束次数。 |
+| `channels.*.oauthRenewals`、`refreshTokenRotations`、`failedRenewals` | YouTube、Twitch 续期成功次数、其中换发刷新令牌的次数和失败次数。已保存才计为成功，使用已有令牌不会重复计数。短测可能没有触发续期。 |
 | `operatorChecks` | 仅记录手工勾选的观察。未勾选代表尚未确认。 |
 | `exit` | 由外层程序等待直播台进程终止，再检查使用过的监听端口能否重新绑定。`withinLocalBudget` 需要显式退出、进程正常结束且用时不超过 10 秒、完成临时目录清理，并成功复查控制台和至少一个实际开启的推流端口。 |
 
