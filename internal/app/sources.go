@@ -36,6 +36,7 @@ var sources = map[string]map[string]source{
 	"showroom":    {"web": {label: "实时评论与礼物", run: extra.ShowroomLive}, "poll": {label: "评论轮询", run: extra.Showroom}},
 	"kick":        {"web": {label: "只读直连", run: extra.Kick}, "official": {label: "Kick 官方事件", run: partnerSource("kick")}},
 	"soop":        {"web": {label: "只读直连", run: extra.SoopWeb}, "official": {label: "SOOP 官方聊天室", run: extra.SoopOfficial}},
+	"picarto":     {"official": {label: "Picarto · 官方机器人", run: extra.Picarto}},
 	"cime":        {"web": {label: "只读直连", run: extra.CiMeWeb}, "official": {label: "CiMe 官方事件", run: creatorSource(nil)}},
 	"chzzk":       {"web": {label: "只读直连", run: extra.ChzzkWeb}, "official": {label: "CHZZK 官方事件", run: creatorSource(nil)}},
 	"douyu":       {"web": {label: "只读直连", run: extra.Douyu}},
@@ -209,6 +210,9 @@ func (a *App) ChatExport(profileID, revision, platform string) ([]chat.Event, er
 	}
 	if revision == "" || revision != a.store.Revision() {
 		return nil, errors.New("设置已变化，请重新核对聊天来源和保存权限")
+	}
+	if platform == "picarto" {
+		return nil, errors.New("Picarto 仅供实时显示，无法导出聊天记录")
 	}
 	return a.Events.Snapshot(platform), nil
 }

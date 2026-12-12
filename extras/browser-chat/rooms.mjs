@@ -59,6 +59,11 @@ export function sourceRoom(raw) {
     if (!room || ["categories","directory","browse","following","search","video","settings","dashboard","auth","login","signup","account","subscriptions","clips","popout","store","terms-of-service","creator-dashboard"].includes(room)) return null;
     return {platform: "kick", room};
   }
+  if (["picarto.tv", "www.picarto.tv"].includes(u.hostname)) {
+    const room = /^\/(?:chatpopout\/)?([a-zA-Z0-9_][a-zA-Z0-9_-]{0,39})\/?$/.exec(u.pathname)?.[1];
+    if (!room || ["site","chatpopout","user","login","signup","account","register","settings","dashboard","profile","browse","explore","search","categories","directory","following","premium","shop","store","help","support","oauth","auth","privacy","terms","logout","videos","video","clips","embed","multistream","about","api","contact"].includes(room.toLowerCase())) return null;
+    return {platform: "picarto", room};
+  }
   if (["play.sooplive.com", "play.sooplive.co.kr", "play.afreecatv.com"].includes(u.hostname)) {
     const room = /^\/([a-zA-Z0-9][a-zA-Z0-9_]{0,24}(?:\/[1-9][0-9]{0,17})?)\/?$/.exec(u.pathname)?.[1];
     return room ? {platform: "soop", room: room.toLowerCase()} : null;

@@ -112,6 +112,7 @@ var ExtraRooms;
             showlive: "showlive",
             live17: "17直播 17live OBS",
             soop: "afreecatv",
+            picarto: "PMI",
             tiktok: "抖音国际版",
             twitcasting: "ツイキャス",
         };
@@ -580,6 +581,9 @@ var ExtraRooms;
         const inputs = node("div", "source-inputs");
         const callback = site.accountKind === "partner";
         const tokenOnly = site.accountKind === "token";
+        const picarto = site.id === "picarto";
+        if (picarto)
+            inputs.append(link(text("获取 Picarto 机器人令牌", "Get a Picarto bot token", "取得 Picarto 機器人權杖"), "https://oauth.picarto.tv/chat/bot"));
         const account = field(inputs, site.id + "-account", callback
             ? text("合作服务器地址", "Partner server URL", "合作伺服器網址")
             : "Client ID");
@@ -589,9 +593,11 @@ var ExtraRooms;
             account.closest("label")?.remove();
         const credential = field(inputs, site.id + "-credential", callback
             ? text("服务器配对密钥", "Server pairing key", "伺服器配對金鑰")
-            : tokenOnly
-                ? "Access Token"
-                : "Client Secret", "", "", "password");
+            : picarto
+                ? text("机器人令牌", "Bot token", "機器人權杖")
+                : tokenOnly
+                    ? "Access Token"
+                    : "Client Secret", "", "", "password");
         credential.maxLength = 2048;
         const temporary = checkbox(inputs, site.id + "-session", text("仅用于本次运行", "Only for this session", "僅用於本次執行"), true);
         if (statusData?.liveCheck || tokenOnly) {
@@ -689,6 +695,10 @@ var ExtraRooms;
             }
             if (local) {
                 hint.textContent = local;
+                return;
+            }
+            if (picarto && official) {
+                hint.textContent = text("用本频道主播账号获取机器人令牌。只接收已开播、无年龄限制的公开聊天，不能导出。切换频道或退出后清除令牌。请勿填写密码或 Cookie。", "Use the owner's bot token for a live, public channel without age restrictions. Export is disabled. The token is cleared on channel change or exit. Never enter a password or cookie.", "請用本頻道實況主帳號取得機器人權杖。只接收已開播、無年齡限制的公開聊天，無法匯出。切換頻道或結束程式後會清除權杖。請勿填寫密碼或 Cookie。");
                 return;
             }
             hint.textContent =

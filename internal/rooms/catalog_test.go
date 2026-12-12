@@ -22,6 +22,8 @@ func TestCatalogRoundTrip(t *testing.T) {
 		}
 	}
 	cases := map[string][2]string{
+		"https://picarto.tv/Artist_One?ref=room":                                  {"picarto", "Artist_One"},
+		"www.picarto.tv/chatpopout/Artist_One/":                                   {"picarto", "Artist_One"},
 		"https://play.sooplive.com/Example/123?from=live":                         {"soop", "example/123"},
 		"play.sooplive.co.kr/abc1":                                                {"soop", "abc1"},
 		"https://play.afreecatv.com/user_3/":                                      {"soop", "user_3"},
@@ -57,6 +59,18 @@ func TestCatalogRoundTrip(t *testing.T) {
 		if _, err := Resolve(t.Context(), bad); err == nil {
 			t.Fatal("accepted", bad)
 		}
+	}
+}
+
+func TestPicartoRoomBoundaries(t *testing.T) {
+	for _, s := range []string{"picarto.tv.evil/Artist", "picarto.tv/chatpopout", "picarto.tv/Artist/videos", "picarto.tv/LOGIN", "picarto.tv/chatpopout/Settings", "picarto.tv/Art%2Fist", "https://x@picarto.tv/Artist", "picarto.tv/Artiſt"} {
+		if _, err := Resolve(t.Context(), s); err == nil {
+			t.Fatal(s)
+		}
+	}
+	site, ok := Lookup("picarto")
+	if !ok || site.DefaultMode() != "official" || site.AccountKind() != "token" || !site.Supports("browser") || !site.Supports("local") || site.Supports("web") {
+		t.Fatal("incorrect channel options")
 	}
 }
 

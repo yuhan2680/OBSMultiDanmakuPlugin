@@ -69,10 +69,20 @@ function call(method, params = {}, sessionId) {
     );
   });
 }
-const widget = process.argv[2] === "acfun";
-const fixtureURL = widget
-  ? "https://live.acfun.cn/room/264381?showAuthorclubOnly=true&showAvatar=false&theme=default"
-  : "https://showlive.tw/2024/viewfile.php?id=264381&webhost=showlive";
+const platform = process.argv[2];
+const expectedSites = process.argv[3].split(",").sort();
+const widget = platform === "acfun";
+const [fixtureURL, expectedRoom] = {
+  acfun: [
+    "https://live.acfun.cn/room/264381?showAuthorclubOnly=true&showAvatar=false&theme=default",
+    "AcFun / 264381 · OBS 仅粉丝团",
+  ],
+  showlive: [
+    "https://showlive.tw/2024/viewfile.php?id=264381&webhost=showlive",
+    "ShowLive.tw / 264381",
+  ],
+  picarto: ["https://picarto.tv/chatpopout/264381", "Picarto / 264381"],
+}[platform];
 const fixtureHTML =
   '<!doctype html><meta charset="utf-8"><section id="public"><article class="row"><b>Old</b><span>fixture-history</span></article></section>';
 function dispatch(msg) {
@@ -165,14 +175,14 @@ async function narrowPicker(ui) {
         const box=node.getBoundingClientRect();
         return box.left>=0 && box.right<=innerWidth && node.scrollWidth<=node.clientWidth+1;
       };
-      return {count:tiles.length,fit:[d,...tiles,d.querySelector(".site-filters"),d.querySelector(".site-options")].every(within)};
+      return {sites:tiles.map(tile=>tile.dataset.site).sort(),fit:[d,...tiles,d.querySelector(".site-filters"),d.querySelector(".site-options")].every(within)};
     })()`);
     assert.equal(await ui.evaluate("document.documentElement.lang"), "en");
     assert.equal(
       await ui.evaluate("document.documentElement.dataset.theme"),
       "dark",
     );
-    assert.equal(dimensions.count, 15);
+    assert.deepEqual(dimensions.sites, expectedSites);
     assert(dimensions.fit, "platform picker clipped horizontally at 390px");
     if (process.env.CHAT_TEST_PICKER_SHOT === "1") {
       const { writeFile } = await import("node:fs/promises");
@@ -200,9 +210,7 @@ async function exercise() {
       'localStorage.setItem("multistream.language","en"); localStorage.setItem("multistream.theme","dark");',
   });
   await ui.send("Page.navigate", { url: consoleURL.href });
-  const card = widget
-    ? 'document.querySelector("#extra-acfun")'
-    : 'document.querySelector("#extra-showlive")';
+  const card = 'document.querySelector("#extra-' + platform + '")';
   if (widget) {
     await ui.wait(
       "document.querySelector('#ui-connection')?.classList.contains('online')",
@@ -235,7 +243,7 @@ async function exercise() {
       '?.querySelector(".extra-head button") && document.querySelector("#ui-connection")?.classList.contains("online")',
     "live console",
   );
-  if (!widget) await narrowPicker(ui);
+  if (platform === "showlive") await narrowPicker(ui);
   await ui.evaluate(
     "window.confirm=()=>true;" +
       card +
@@ -272,9 +280,7 @@ async function exercise() {
     const p = await attach(target.targetId);
     await p.wait(
       'document.querySelector("#room")?.textContent===' +
-        JSON.stringify(
-          widget ? "AcFun / 264381 · OBS 仅粉丝团" : "ShowLive.tw / 264381",
-        ) +
+        JSON.stringify(expectedRoom) +
         ' && document.querySelector("#target")?.options.length===1',
       "source and target checks",
     );

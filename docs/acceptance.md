@@ -25,6 +25,10 @@
 - NicoNico 公开节目通过访客连接在 2.46 秒内进入，持续 83.54 秒，收到 35 条带时间的评论，其中 29 条带徽章。没有操作真实直播间的屏蔽设置。[N Air 用户屏蔽事件](https://github.com/n-air-app/nicolive-comment-protobuf/blob/ce9ba3c2fcbe4b775247c358dff0d1385b944d2e/proto/dwango/nicolive/chat/data/atoms/moderator.proto)使用本机样本验证。仅处理可核实节目、时间和用户标识的新增规则，忽略关键词、命令、移除规则和缺少用户标识的通知。保留赠礼和较新的消息，不尝试识别匿名用户。
 - 可在本机设置 `MULTISTREAM_TEST_SHOWROOM_ROOM`（别名或 `id_数字`）或 `MULTISTREAM_TEST_NICONICO_PROGRAM`（`lv数字`），对获准访问的公开直播运行 `go test -count=1 -v -run "TestShowroomLiveRead|TestNicoPublicProgram" ./internal/platform/extra ./internal/platform/niconico`。没有指定房间时会跳过。测试只输出耗时和各类消息数量，不上传内容。
 
+### Picarto
+
+公开 API 的频道字段已对照平台自有频道。没有连接真实机器人或读取该频道聊天。本机 HTTP 和 WebSocket 对端覆盖频道与授权校验、重定向、心跳、转私密、换号、下播、令牌脱敏和主动断开。公开评论、Chips、订阅与撤回样本通过，私信、历史和冲突字段被拒收。Chrome 和 Edge 在 390 × 844 与 1366 × 900 验证了默认协议、授权入口、仅本次使用和设置导出排除令牌。真实频道还需[主播验证](picarto.md)。 Chrome for Testing 159 载入 1.4.0 扩展后，使用 Picarto 独立聊天室格式的本机页面验证配对、礼物精度、撤回、停止和旧配对失效。
+
 ### SOOP
 
 设置 `MULTISTREAM_TEST_SOOP_CHANNEL` 运行 `TestSoopLiveRead`，直接接入一间公开直播。85 秒内用 1.80 秒入场，随后 83.21 秒收到 108 条文字及 1 条带平台单位的礼物，109 条均含昵称。样本跨过一次心跳，只记录汇总数字。服务端对 WebSocket 升级请求头的大小写敏感，已验证标准 `Sec-WebSocket-Key` 成功，加入请求头回归测试。
@@ -130,6 +134,7 @@ Chrome 和 Edge 各两轮通过本机事件流核对连击更新。等待 1.95 �
 [录屏检查](live-acceptance.md#检查播放器录屏的音画同步)只测本地文件。测试片每秒的闪光位置按十秒一轮的规律变化，防止音频整整错开一秒时恰好对上相邻的一声。程序识别节奏和闪光，按同一轮内的对应位置配对，至少需要四组。无法区分相差完整十秒的轮次。结果包含播放和录制设备的偏差。
 
 - 本机 Windows x64 上，对照 [Media Foundation](https://learn.microsoft.com/en-us/windows/win32/medfound/processing-media-data-with-the-source-reader) 的解码结果与 [FFmpeg 保留时间戳](https://ffmpeg.org/ffmpeg.html) 的结果。原片分别测得 5.3 和 0 毫秒最大偏差。Windows 用 MP4 的首帧合成偏移与编辑列表校正轨道起点，复杂剪辑和分段文件需另用 FFmpeg。
+- [Windows Server x64](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/48953035460/job/150564551113) 上部分 AAC 解码器会重复首个音频块的时间戳。校正后复测提前、延后和整秒错位样本，均被判定超出预算。[Windows 11 ARM64](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/48953035460/job/150567831787) 使用系统解码原片，原生 ARM64 和 x64 仿真程序均测得 10 对信号、中位偏差 +2.3 毫秒、最大绝对偏差 5.3 毫秒。
 - 将音轨延后 250 毫秒、提前 250 毫秒、延后 1 秒。Windows 依次测得中位差 +252.3、−247.7、+1002.3 毫秒，FFmpeg 为 +248.6、−250、+998.6 毫秒。25 帧循环截取、60 帧转码和中途开始的短片均可测量。无音轨、静音、闪光遮挡或节奏无效时未给出通过结论。
 - 用新版测试片在真实 OBS 33.0.3 中转推到三个本机对端。起初从启动时刻计时，三路在第七秒才全部就绪，首轮未达到一分钟帧数要求。改为从三个接收端都收到音视频后再计时，保留帧数要求。复测中模拟断开一路 4.994 秒后恢复，另外两路无重试。七段六秒接收样本无重编码转为 MP4，两种解码方式各测量同样的 42 对完整信号，最大偏差分别为 95.5 和 87 毫秒。独立的 FLV 检查只取中间区间，34 对信号最大偏差 97 毫秒。
 

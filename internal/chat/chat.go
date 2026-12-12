@@ -130,6 +130,7 @@ type Buffer struct {
 	mixSession, mixVideo string
 	mixUntil             time.Time
 	mixTimer             *time.Timer
+	firstPicartoExpiry   time.Time
 }
 
 func NewBuffer() *Buffer {
@@ -218,6 +219,9 @@ func (b *Buffer) Publish(e Event) {
 	}
 	b.ring[(b.first+b.size)%Limit] = e
 	b.size++
+	if e.Platform == "picarto" && b.firstPicartoExpiry.IsZero() {
+		b.firstPicartoExpiry = e.ReceivedAt.Add(picartoRetention)
+	}
 	if e.EventID != "" {
 		b.seen[e.key()] = struct{}{}
 	}
@@ -353,6 +357,7 @@ func (b *Buffer) clearLocked(platform string) {
 const (
 	twitchRetention  = 23 * time.Hour
 	youtubeRetention = 29 * 24 * time.Hour
+	picartoRetention = 5 * time.Minute
 )
 
 // Expire is also called on quiet streams, with no new event to evict old data.
@@ -364,9 +369,13 @@ func (b *Buffer) Expire(now time.Time) {
 
 func (b *Buffer) expireLocked(now time.Time) {
 	twitchCutoff := now.Add(-twitchRetention)
-	if b.size == 0 || b.ring[b.first].ReceivedAt.After(twitchCutoff) {
+	// A removed or evicted first Picarto event can only make this bound
+	// early. Recompute on expiry instead of scanning all sources on reads.
+	picartoDue := !b.firstPicartoExpiry.IsZero() && !now.Before(b.firstPicartoExpiry)
+	if b.size == 0 || !picartoDue && b.ring[b.first].ReceivedAt.After(twitchCutoff) {
 		return
 	}
+	b.firstPicartoExpiry = time.Time{}
 	youtubeCutoff := now.Add(-youtubeRetention)
 	b.removeLocked(func(e Event) bool {
 		switch e.Platform {
@@ -374,6 +383,14 @@ func (b *Buffer) expireLocked(now time.Time) {
 			return !e.ReceivedAt.After(youtubeCutoff)
 		case "twitch":
 			return !e.ReceivedAt.After(twitchCutoff)
+		case "picarto":
+			until := e.ReceivedAt.Add(picartoRetention)
+			if !now.Before(until) {
+				return true
+			}
+			if b.firstPicartoExpiry.IsZero() || until.Before(b.firstPicartoExpiry) {
+				b.firstPicartoExpiry = until
+			}
 		}
 		return false
 	}, false)

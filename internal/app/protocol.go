@@ -7,6 +7,7 @@ import (
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/partner"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/extra"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 )
 
@@ -130,6 +131,9 @@ func (a *App) SetProtocol(profile string, in ProtocolEdit) error {
 }
 
 func validateAccount(id, account, credential string) error {
+	if id == "picarto" && !extra.ValidPicartoToken(credential) {
+		return errors.New("平台接口凭据格式无效")
+	}
 	if len(account) > 300 || len(credential) > 2048 || strings.IndexFunc(account+credential, unicode.IsControl) >= 0 {
 		return errors.New("平台接口凭据格式无效")
 	}

@@ -25,6 +25,7 @@
 - **CHZZK 官方事件** 需要主播授权，可读本频道的聊天、赞助和订阅。获取推流码需另申请权限。[设置和明文传输提示](chzzk.md)
 - **CiMe 官方事件** 按应用的读取权限接收聊天、打赏、周边购买、奖励与订阅。可单独撤销应用授权。[权限说明](cime.md)
 - **SOOP 官方聊天室** 需要主播自己的应用签发的访问令牌。仅本次运行使用，切换主播或退出会清除。[操作步骤](soop.md)
+- **Picarto 官方机器人** 需要用自己的频道账号[生成令牌](picarto.md)。仅连接无年龄限制的公开直播，聊天约五分钟后清除。
 - **SHOWROOM** 默认接收实时评论和礼物。可在 **接入协议** 中改成仅轮询近期评论。
 - **虎牙** 可用浏览器扩展，或通过自己获准的[主播小程序](../extras/huya/README.md)接收发言人同意分享的弹幕、徽章和等级。已获平台书面许可的场次也可[只读直连](huya.md)。
 
@@ -59,6 +60,7 @@
 | --- | --- |
 | ShowLive.tw | `showlive.tw/2024/viewfile.php?id=123456&webhost=showlive` |
 | 17LIVE | `17.live/ja/live/27080104`、`17.live/zh-Hant/live/12345678` 等带语言代码的数字直播间链接 |
+| [Picarto](picarto.md) | `picarto.tv/Artist` 或 `picarto.tv/chatpopout/Artist`，使用扩展时请先切换接入协议 |
 | 抖音 | `live.douyin.com/123456` |
 | [快手](interactive.md) | `live.kuaishou.com/u/channel` |
 | TikTok | `www.tiktok.com/@channel/live` |

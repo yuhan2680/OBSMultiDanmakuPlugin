@@ -223,6 +223,52 @@ func TestProtocolBeforeConnection(t *testing.T) {
 	}
 }
 
+func TestPicartoChannelGrant(t *testing.T) {
+	store, err := config.Open(t.TempDir(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := New(store, nil)
+	defer a.Close()
+	open := func(room string) {
+		t.Helper()
+		r, err := a.ConnectRoom(t.Context(), "default", "https://picarto.tv/chatpopout/"+room, true)
+		if err != nil || r.Next != "credentials" || r.Room.Room != room || store.Settings().ExtraMode("picarto") != "official" {
+			t.Fatal(r, err)
+		}
+	}
+	open("Artist")
+	in := ProtocolEdit{Revision: store.Revision(), Platform: "picarto", Room: "Artist", Expected: "official", Mode: "official", Credential: "invalid?value"}
+	if a.SetProtocol("default", in) == nil || store.Has("picarto/credential") {
+		t.Fatal("accepted a malformed grant")
+	}
+	in.Credential = "fixture-pmi-credential"
+	in.Account = "AnotherChannel"
+	if a.SetProtocol("default", in) == nil {
+		t.Fatal("accepted a different account")
+	}
+	in.Account = ""
+	if err := a.SetProtocol("default", in); err != nil {
+		t.Fatal(err)
+	}
+	if name, err := store.Get("picarto/account"); err != nil || name != "Artist" || !store.Temporary("picarto/credential") || !store.Temporary("picarto/account") || !a.extraReady(store.Settings())["picarto"] {
+		t.Fatal("token not in scoped session")
+	}
+	for _, v := range []any{a.Form(), a.Status(), a.ExportSettings(), a.Diagnostics()} {
+		if raw, err := json.Marshal(v); err != nil || strings.Contains(string(raw), in.Credential) {
+			t.Fatal("credential exposed")
+		}
+	}
+	a.Events.Publish(chat.Event{Platform: "picarto", RoomID: "Artist", Text: "live", Kind: "text"})
+	if data, err := a.ChatExport("default", store.Revision(), "picarto"); err == nil || len(data) > 0 {
+		t.Fatal("chat exported")
+	}
+	open("OtherArtist")
+	if store.Has("picarto/credential") || store.Has("picarto/account") || len(a.Events.Snapshot("picarto")) > 0 || a.extraReady(store.Settings())["picarto"] {
+		t.Fatal("token or events survived room change")
+	}
+}
+
 func TestSoopChannelTokenAndBrowserPinning(t *testing.T) {
 	store, err := config.Open(t.TempDir(), false)
 	if err != nil {

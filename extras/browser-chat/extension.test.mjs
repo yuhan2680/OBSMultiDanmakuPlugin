@@ -24,6 +24,8 @@ test("identifies public rooms, preserving case and requiring distinct ShowLive p
     ["https://kick.com/popout/Case/chat","kick","case"],
     ["https://ci.me/@channel_3/live?ref=list","cime","channel_3"],
     ["https://play.sooplive.com/Channel_3/123?from=live","soop","channel_3/123"],
+    ["https://picarto.tv/Artist_3","picarto","Artist_3"],
+    ["https://www.picarto.tv/chatpopout/Artist_3?view=chat","picarto","Artist_3"],
     ["https://play.sooplive.co.kr/Test","soop","test"],
     ["https://play.afreecatv.com/chan/","soop","chan"],
     ["https://17.live/ja/live/27080104","live17","27080104"],

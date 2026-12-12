@@ -514,7 +514,7 @@ var OperatorControls;
         const selectedRevision = cfg.revision;
         const sources = [
             ...platforms,
-            ...ExtraRooms.availableIDs().filter((id) => statusData?.extraRooms?.[id]),
+            ...ExtraRooms.availableIDs().filter((id) => id !== "picarto" && statusData?.extraRooms?.[id]),
         ];
         const platform = selectBox(sources.map((id) => [id, ExtraRooms.name(id)]), "youtube");
         const format = selectBox([

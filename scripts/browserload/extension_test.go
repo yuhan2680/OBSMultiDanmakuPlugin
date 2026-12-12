@@ -13,6 +13,7 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/app"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/localui"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 )
 
 // Use the production localhost server and an actual unpacked MV3 profile.
@@ -22,7 +23,7 @@ func TestInstalledBrowserExtension(t *testing.T) {
 	if os.Getenv("CHAT_TEST_CFT") == "" {
 		t.Skip("set CHAT_TEST_CFT to Chrome for Testing")
 	}
-	for _, id := range []string{"showlive", "acfun"} {
+	for _, id := range []string{"showlive", "acfun", "picarto"} {
 		t.Run(id, func(t *testing.T) { exerciseInstalled(t, id) })
 	}
 }
@@ -34,6 +35,10 @@ func exerciseInstalled(t *testing.T, platform string) {
 	}
 	s := store.Settings()
 	s.Extra = map[string]string{"showlive": "264381"}
+	if platform == "picarto" {
+		s.Extra = map[string]string{platform: "264381"}
+		s.ExtraModes = map[string]string{platform: "browser"}
+	}
 	if err := store.Update(&s, nil, true); err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +51,11 @@ func exerciseInstalled(t *testing.T, platform string) {
 	defer srv.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 110*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "node", "extension.mjs", platform)
+	var ids []string
+	for _, site := range rooms.Sites {
+		ids = append(ids, site.ID)
+	}
+	cmd := exec.CommandContext(ctx, "node", "extension.mjs", platform, strings.Join(ids, ","))
 	cmd.Stdin = strings.NewReader(ui.BrowserURL())
 	out, err := cmd.CombinedOutput()
 	if err != nil {

@@ -43,6 +43,27 @@ func TestQuietStreamRetention(t *testing.T) {
 	}
 }
 
+func TestPicartoRetentionAcrossPlatforms(t *testing.T) {
+	b := NewBuffer()
+	b.Publish(Event{Platform: "twitch", RoomID: "r", EventID: "1", Kind: "text"})
+	b.Publish(Event{Platform: "picarto", RoomID: "r", EventID: "1", Kind: "text"})
+	deadline := b.ring[1].ReceivedAt.Add(5 * time.Minute)
+	b.Expire(deadline.Add(-time.Nanosecond))
+	if len(b.Snapshot("picarto")) != 1 {
+		t.Fatal("room cleared early")
+	}
+	_, queued, stop := b.Subscribe()
+	defer stop()
+	b.Expire(deadline)
+	if _, ok := <-queued; ok || len(b.Snapshot("picarto")) != 0 || len(b.Snapshot("twitch")) != 1 || len(b.seen) != 1 {
+		t.Fatal("expired history, stale display or collateral removal")
+	}
+	b.Publish(Event{Platform: "picarto", RoomID: "r", EventID: "1", Kind: "text"})
+	if b.firstPicartoExpiry.IsZero() || len(b.Snapshot("picarto")) != 1 {
+		t.Fatal("retention not armed for a new session")
+	}
+}
+
 func TestNoExpiredChatAfterResume(t *testing.T) {
 	for _, export := range []bool{false, true} {
 		b := NewBuffer()

@@ -3,6 +3,9 @@ package rooms
 // The default preserves existing profiles. Only the operator can change
 // transport. A service refusal never falls back to a different protocol.
 func (s Site) DefaultMode() string {
+	if s.ID == "picarto" {
+		return "official"
+	}
 	if s.Browser {
 		return "browser"
 	}
@@ -25,7 +28,7 @@ func (s Site) Supports(mode string) bool {
 	case "obs17":
 		return s.ID == "live17"
 	case "web":
-		return !s.Browser || s.WebApproval()
+		return s.DefaultMode() == "web" || s.WebApproval()
 	case "poll":
 		return s.ID == "showroom"
 	case "official":
@@ -40,7 +43,7 @@ func (s Site) AccountKind() string {
 		return "partner"
 	case "twitcasting", "chzzk", "cime":
 		return "app"
-	case "soop":
+	case "soop", "picarto":
 		return "token"
 	default:
 		return ""

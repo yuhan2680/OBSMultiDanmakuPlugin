@@ -140,6 +140,14 @@ namespace RoomSetup {
         note.textContent = local;
         return;
       }
+      if (select.value === "official" && site.id === "picarto") {
+        note.textContent = ExtraRooms.text(
+          "仅限自己的公开频道。连接后按提示获取机器人令牌，仅供实时显示。",
+          "Your public channel only. Connect for bot token instructions. Live display only.",
+          "僅限自己的公開頻道。連線後依提示取得機器人權杖，僅供即時顯示。",
+        );
+        return;
+      }
       if (select.value === "official" && site.accountKind === "token") {
         note.textContent = ExtraRooms.text(
           "仅限主播，需要本频道的访问令牌。切换频道后会清除令牌。",

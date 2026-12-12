@@ -24,6 +24,7 @@ var Sites = []Site{
 	{"showroom", "SHOWROOM", "https://www.showroom-live.com/r/", "room_name", false, regexp.MustCompile("^[a-zA-Z0-9_-]{1,100}$")},
 	{"kick", "Kick", "https://kick.com/", "channel", false, regexp.MustCompile("^[a-z0-9_][a-z0-9_-]{0,59}$")},
 	{"soop", "SOOP · 숲", "https://play.sooplive.com/", "channel", false, regexp.MustCompile("^[a-z0-9][a-z0-9_]{0,24}(/[1-9][0-9]{0,17})?$")},
+	{"picarto", "Picarto", "https://picarto.tv/", "Artist", false, regexp.MustCompile("^[A-Za-z0-9_][A-Za-z0-9_-]{0,39}$")},
 	{"chzzk", "CHZZK · 치지직", "https://chzzk.naver.com/live/", "0123456789abcdef0123456789abcdef", false, regexp.MustCompile("^[a-f0-9]{32}$")},
 	{"cime", "CiMe · 씨미", "https://ci.me/@", "channel", false, regexp.MustCompile("^[a-zA-Z0-9_][a-zA-Z0-9_-]{0,63}$")},
 	{"live17", "17LIVE", "https://17.live/en/live/", "12345678", true, regexp.MustCompile("^[1-9][0-9]{0,17}$")},
@@ -59,6 +60,12 @@ func Extra(platform, room string) (Room, error) {
 	if platform == "kick" {
 		switch room {
 		case "categories", "directory", "browse", "following", "search", "video", "settings", "dashboard", "auth", "login", "signup", "account", "subscriptions", "clips", "popout", "store", "terms-of-service", "creator-dashboard":
+			return Room{}, errLink
+		}
+	}
+	if platform == "picarto" {
+		switch strings.ToLower(room) {
+		case "site", "chatpopout", "user", "login", "signup", "account", "register", "settings", "dashboard", "profile", "browse", "explore", "search", "categories", "directory", "following", "premium", "shop", "store", "help", "support", "oauth", "auth", "privacy", "terms", "logout", "videos", "video", "clips", "embed", "multistream", "about", "api", "contact":
 			return Room{}, errLink
 		}
 	}
@@ -106,6 +113,11 @@ func extraURL(u *url.URL, path string, parts []string) (Room, error) {
 		return Extra("twitcasting", path)
 	case "play.sooplive.com", "play.sooplive.co.kr", "play.afreecatv.com":
 		return Extra("soop", strings.ToLower(path))
+	case "picarto.tv", "www.picarto.tv":
+		if len(parts) == 2 && parts[0] == "chatpopout" {
+			return Extra("picarto", parts[1])
+		}
+		return Extra("picarto", path)
 	case "chzzk.naver.com", "m.chzzk.naver.com":
 		if len(parts) == 2 && parts[0] == "live" {
 			return Extra("chzzk", strings.ToLower(parts[1]))

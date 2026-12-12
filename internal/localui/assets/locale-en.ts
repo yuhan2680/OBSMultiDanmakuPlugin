@@ -113,6 +113,12 @@ const englishCatalog: Record<string, string> = {
     "This SHOWROOM stream requires payment or age verification. Check the viewing requirements on SHOWROOM.",
   赠送订阅: "Gifted a subscription",
   "SOOP 官方聊天室": "SOOP broadcaster chat",
+  "Picarto · 官方机器人": "Picarto · Official bot",
+  "Picarto 未开放此频道或机器人授权无效，请核对本人的公开频道与令牌":
+    "Check that you own this public Picarto channel and your bot token is valid.",
+  "Picarto 聊天连接中断": "Picarto chat disconnected",
+  "Picarto 仅供实时显示，无法导出聊天记录":
+    "Picarto chat is for live display only and cannot be exported.",
   "SOOP 未开放此房间或授权已失效，请核对频道与访问权限":
     "SOOP denied access or the grant expired. Check the channel and permissions.",
   送出星气球: "Sent Star Balloons",

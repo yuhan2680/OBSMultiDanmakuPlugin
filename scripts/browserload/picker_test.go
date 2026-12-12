@@ -2,14 +2,25 @@ package browserload_test
 
 import (
 	"encoding/json"
+	"slices"
+	"strings"
 	"testing"
+
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 )
 
 func TestPlatformPicker(t *testing.T) {
+	var ids []string
+	for _, site := range rooms.Sites {
+		ids = append(ids, site.ID)
+	}
+	slices.Sort(ids)
+	expected, _ := json.Marshal(strings.Join(ids, ","))
 	for _, viewport := range []string{"1280,840", "390,780"} {
 		t.Run(viewport, func(t *testing.T) {
 			f := startBrowserAtSize(t, `
 (async () => {
+  const expected=`+string(expected)+`;
   const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   const id=key=>document.getElementById(key);
   const check=(ok,reason)=>{if(!ok) throw Error(reason)};
@@ -31,11 +42,11 @@ func TestPlatformPicker(t *testing.T) {
     const enter=(isComposing=false)=>search.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",isComposing}));
     check(dialog.open&&document.activeElement===search,"search focus");
     check(dialog.scrollWidth<=dialog.clientWidth+1&&get(".site-options").scrollWidth<=get(".site-options").clientWidth+1,"picker overflows horizontally");
-    check(sites().split(",").length===15,"incomplete catalog");
+    check(sites()===expected,"incomplete catalog");
     filter("ingest");
     check(sites()==="chzzk,cime,kick,twitcasting","misleading stream key filter");
     filter("official");
-    check(sites()==="chzzk,cime,douyin,huya,kick,kuaishou,soop,twitcasting","official filter");
+    check(sites()==="chzzk,cime,douyin,huya,kick,kuaishou,picarto,soop,twitcasting","official filter");
     filter("desktop");
     check(sites()==="live17,niconico,tiktok","desktop integration filter");
     filter("web");
@@ -50,6 +61,8 @@ func TestPlatformPicker(t *testing.T) {
     check(!get(".site-empty").hidden&&sites()==="","missing empty state");
     find("17.live");
     check(sites()==="live17","domain search");
+    find("PMI");
+    check(sites()==="picarto","bot API alias");
     find("Ａ站");
     check(sites()==="acfun","width-normalized alias");
     find("ニコ生");
@@ -62,7 +75,7 @@ func TestPlatformPicker(t *testing.T) {
     await wait(()=>id("room-protocol-mode")?.value==="web","did not preserve default mode");
     check(!id("extra-niconico"),"preview silently connected");
     open();
-    check(search.value===""&&sites().split(",").length===15&&get('[data-filter="all"]').getAttribute("aria-pressed")==="true","old search persisted");
+    check(search.value===""&&sites()===expected&&get('[data-filter="all"]').getAttribute("aria-pressed")==="true","old search persisted");
     await report("ok");
   } catch(e){await report(String(e.stack||e));}
 })();`, viewport)
