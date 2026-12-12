@@ -167,22 +167,60 @@ func startWithLaunch(t *testing.T, script, size string, store *config.Store, lau
 	t.Cleanup(func() {
 		cancel()
 		_ = cmd.Wait()
-		// Some builds still release per-profile files asynchronously. Only
-		// retry our own newly created profile and fail on persistent errors.
-		deadline := time.Now().Add(4 * time.Second)
-		for {
-			err := os.RemoveAll(profile)
-			if err == nil {
-				return
-			}
-			if time.Now().After(deadline) {
-				t.Errorf("clean up test browser profile: %v", err)
-				return
-			}
-			time.Sleep(100 * time.Millisecond)
+		if err := retireProfile(profile, time.Sleep); err != nil {
+			t.Errorf("clean up test browser profile: %v", err)
 		}
 	})
 	return browserFixture{host, controller, store, subscribed, result, ctx}
+}
+
+// Chromium helpers can recreate a successfully removed directory after the
+// main process has exited. Wait for a quiet interval before testing.T removes
+// the parent shared with the config store. Only touch this test's profile.
+func retireProfile(profile string, wait func(time.Duration)) error {
+	deadline := time.Now().Add(4 * time.Second)
+	for {
+		err := os.RemoveAll(profile)
+		wait(150 * time.Millisecond)
+		if err == nil {
+			_, err = os.Lstat(profile)
+			if os.IsNotExist(err) {
+				return nil
+			}
+			if err == nil {
+				err = fmt.Errorf("profile was recreated after browser exit")
+			}
+		}
+		if time.Now().After(deadline) {
+			return err
+		}
+	}
+}
+
+func TestLateProfileWrite(t *testing.T) {
+	profile := t.TempDir()
+	configDir := t.TempDir()
+	waits := 0
+	err := retireProfile(profile, func(time.Duration) {
+		waits++
+		if waits == 1 {
+			if err := os.Mkdir(profile, 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(profile, "late"), nil, 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+	if err != nil || waits != 2 {
+		t.Fatalf("profile cleanup took %d attempts: %v", waits, err)
+	}
+	if _, err := os.Lstat(profile); !os.IsNotExist(err) {
+		t.Fatalf("profile still present: %v", err)
+	}
+	if _, err := os.Stat(configDir); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestBrowserChatLoad(t *testing.T) {
