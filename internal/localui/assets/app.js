@@ -109,6 +109,7 @@ async function http(path, method = "GET", payload) {
                 path === "/api/session/start" ||
                 path === "/api/rooms/twitcasting" ||
                 path === "/api/rooms/chzzk" ||
+                path === "/api/rooms/cime" ||
                 path === "/api/rooms/kick"))
             headers["X-Config-Revision"] = revision;
     }
@@ -326,6 +327,7 @@ function render(s) {
     let enabled = Destinations.enabledCount() +
         Number(!!s.twitcasting?.enabled) +
         Number(!!s.chzzk?.enabled) +
+        Number(!!s.cime?.enabled) +
         Number(!!s.kickOutput?.enabled);
     for (const t of cfg.targets) {
         const p = t.id;

@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
@@ -16,6 +17,8 @@ import (
 // ChzzkServer is the default from OBS's rtmp-services list. The API only
 // returns a stream key. Require separate consent for unencrypted RTMP.
 const ChzzkServer = "rtmp://global-rtmp.lip2.navercorp.com:8080/relay"
+
+var ciServer = regexp.MustCompile(`^(?:[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ci\.me|[a-z0-9-]+\.global-contribute\.live-video\.net)$`)
 
 var errEndpoint = errors.New("请输入该平台控制台提供的 RTMP(S) 推流地址和密钥")
 var errPrivate = errors.New("推流目标必须解析到公网地址")
@@ -90,6 +93,16 @@ func targetURL(id, base, key string) (*url.URL, error) {
 			!strings.HasSuffix(host, ".global-contribute.live-video.net") ||
 			strings.TrimSuffix(u.EscapedPath(), "/") != "/app" ||
 			u.RawQuery != "" || u.ForceQuery || key == "" || strings.ContainsAny(key, "/?") {
+			return nil, errEndpoint
+		}
+	case "cime":
+		// The official API supplies a key only. Never attach it to a
+		// generic custom target or a user-supplied signed URL.
+		path := strings.TrimSuffix(u.EscapedPath(), "/")
+		if !ciServer.MatchString(host) || u.Hostname() != host || u.RawQuery != "" || u.ForceQuery || strings.Contains(base, "#") ||
+			(path != "/app" && !(path == "/live" && domain("ci.me"))) ||
+			(u.Port() != "" && !(u.Scheme == "rtmps" && u.Port() == "443" || u.Scheme == "rtmp" && u.Port() == "1935")) ||
+			key == "" || strings.ContainsAny(key, "/?#") || strings.IndexFunc(key, unicode.IsSpace) >= 0 {
 			return nil, errEndpoint
 		}
 	case "chzzk":

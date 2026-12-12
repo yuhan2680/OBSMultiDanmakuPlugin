@@ -31,7 +31,7 @@ func (s Site) AccountKind() string {
 	switch s.ID {
 	case "kick", "douyin", "kuaishou", "huya":
 		return "partner"
-	case "twitcasting", "chzzk":
+	case "twitcasting", "chzzk", "cime":
 		return "app"
 	default:
 		return ""

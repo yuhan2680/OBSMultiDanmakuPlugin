@@ -1,5 +1,12 @@
 "use strict";
 const englishCatalog = {
+    "CiMe 官方事件": "CiMe official events",
+    "CiMe 授权未完成，请核对应用和回调地址": "CiMe authorization was not completed. Check the app and callback URL.",
+    "CiMe 权限不足，请核对应用的读取权限并重新授权": "Check your CiMe app’s read permissions and authorize again.",
+    "CiMe 主播账号与当前直播间不一致": "Your CiMe creator account does not match this room.",
+    "CiMe 已连接，仅接收已授权的事件": "CiMe connected. Only authorized events will appear.",
+    "CiMe 请求过于频繁，请稍后重试": "CiMe rate limit reached. Try again later.",
+    "CiMe 会话已在使用": "CiMe session already in use",
     "主播授权已失效，请重新授权": "Your creator authorization is no longer valid. Sign in again.",
     "请先停用该路转推，再更换频道、协议或推流信息。": "Disable this output before changing the channel, protocol or ingest details.",
     "主播频道或授权已更改，请刷新后重试。": "The channel or authorization changed. Refresh and try again.",

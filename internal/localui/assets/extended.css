@@ -125,6 +125,16 @@
   user-select: all;
   font-size: 12px;
 }
+.ci-server:not([hidden]) {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: var(--muted);
+}
+.ci-server input {
+  width: 100%;
+  min-width: 0;
+}
 .tc-buttons:empty {
   display: none;
 }

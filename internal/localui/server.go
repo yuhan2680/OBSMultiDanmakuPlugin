@@ -131,7 +131,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 403, "仅接受本机控制台请求")
 		return
 	}
-	if r.Method == "GET" && (p == "/oauth/twitch" || p == "/oauth/kick" || p == "/oauth/chzzk" || p == "/oauth/youtube" || p == "/oauth/twitcasting") {
+	if r.Method == "GET" && (p == "/oauth/twitch" || p == "/oauth/kick" || p == "/oauth/chzzk" || p == "/oauth/youtube" || p == "/oauth/cime" || p == "/oauth/twitcasting") {
 		q, err := url.ParseQuery(r.URL.RawQuery)
 		if err != nil || len(q["state"]) != 1 || len(q["code"])+len(q["error"]) != 1 || (q.Get("code") == "" && q.Get("error") == "") {
 			fail(w, 400, "授权回调已失效")

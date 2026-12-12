@@ -1,4 +1,6 @@
 const sources = {
+  "ci.me": ["cime", /^\/@([a-zA-Z0-9_][a-zA-Z0-9_-]{0,63})\/live\/?$/],
+  "17.live": ["live17", /^\/(?:en|ja|zh-Hant|zh-Hans|ko|th|id|vi)\/live\/([1-9][0-9]{0,17})\/?$/],
   "live.acfun.cn": ["acfun", /^\/live\/([1-9][0-9]{0,17})\/?$/],
   "m.live.acfun.cn": ["acfun", /^\/live\/([1-9][0-9]{0,17})\/?$/],
   "live.nicovideo.jp": ["niconico", /^\/watch\/(lv[1-9][0-9]{0,17})\/?$/],

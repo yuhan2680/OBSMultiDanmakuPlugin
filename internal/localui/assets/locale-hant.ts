@@ -1,5 +1,14 @@
 // Traditional Chinese interface strings. Placeholders are filled with original values.
 const traditionalCatalog: Record<string, string> = {
+  "CiMe 官方事件": "CiMe 官方事件",
+  "CiMe 授权未完成，请核对应用和回调地址":
+    "CiMe 授權未完成，請核對應用程式和回呼網址",
+  "CiMe 权限不足，请核对应用的读取权限并重新授权":
+    "CiMe 權限不足，請確認應用程式的讀取權限並重新授權",
+  "CiMe 主播账号与当前直播间不一致": "CiMe 實況主帳戶與目前直播間不符",
+  "CiMe 已连接，仅接收已授权的事件": "CiMe 已連線，僅接收已授權的事件",
+  "CiMe 请求过于频繁，请稍后重试": "CiMe 請求過於頻繁，請稍後再試",
+  "CiMe 会话已在使用": "CiMe 工作階段已在使用",
   "主播授权已失效，请重新授权": "實況主授權已失效，請重新授權",
   "请先停用该路转推，再更换频道、协议或推流信息。":
     "請先停用這一路轉推，再更換頻道、協定或串流資訊。",

@@ -33,6 +33,7 @@ var sources = map[string]map[string]source{
 	"niconico":    {"web": {label: "只读直连", run: niconico.Run}, "nair": {label: "N Air · 官方工具 HTTP 联动", run: localSource("niconico")}},
 	"showroom":    {"web": {label: "实时评论与礼物", run: extra.ShowroomLive}, "poll": {label: "评论轮询", run: extra.Showroom}},
 	"kick":        {"web": {label: "只读直连", run: extra.Kick}, "official": {label: "Kick 官方事件", run: partnerSource("kick")}},
+	"cime":        {"web": {label: "只读直连", run: extra.CiMeWeb}, "official": {label: "CiMe 官方事件", run: creatorSource(nil)}},
 	"chzzk":       {"web": {label: "只读直连", run: extra.ChzzkWeb}, "official": {label: "CHZZK 官方事件", run: creatorSource(nil)}},
 	"douyu":       {"web": {label: "只读直连", run: extra.Douyu}},
 	"huya":        {"official": {label: "虎牙 · 主播小程序", run: partnerSource("huya")}},

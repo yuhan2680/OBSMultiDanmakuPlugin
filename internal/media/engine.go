@@ -222,7 +222,7 @@ func (e *Engine) stop(onlyStandby bool) bool {
 }
 
 func temporaryTarget(id string) bool {
-	return id == "twitcasting" || id == "kick" || id == "chzzk"
+	return id == "twitcasting" || id == "kick" || id == "chzzk" || id == "cime"
 }
 
 func (e *Engine) SetTarget(id, baseURL, key string, enabled bool) error {

@@ -22,12 +22,17 @@ test("identifies public rooms, preserving case and requiring distinct ShowLive p
     ["https://www.showroom-live.com/r/Mixed_Case","showroom","Mixed_Case"],
     ["https://www.showroom-live.com/room/profile?room_id=42","showroom","id_42"],
     ["https://kick.com/popout/Case/chat","kick","case"],
+    ["https://ci.me/@channel_3/live?ref=list","cime","channel_3"],
+    ["https://17.live/ja/live/27080104","live17","27080104"],
+    ["https://17.live/zh-Hant/live/2941?ref=foo","live17","2941"],
     ["https://chzzk.naver.com/live/1234567890ABCDEF1234567890abcDEF?ref=home","chzzk","1234567890abcdef1234567890abcdef"],
     ["https://m.chzzk.naver.com/live/1234567890abcdef1234567890abcdef/","chzzk","1234567890abcdef1234567890abcdef"],
     ["https://www.douyu.com/348","douyu","348"]
   ]) assert.deepEqual(sourceRoom(raw),{platform,room});
   for (const url of [
     "https://kick.com/settings","https://www.showroom-live.com/r/","https://live.nicovideo.jp/watch/foo",
+    "https://ci.me/@channel/private","https://ci.me/@channel","https://ci.me.invalid/@channel/live",
+    "https://17.live/en/profile/123","https://17.live/ja/live/0","https://17.live.invalid/en/live/33",
     "https://chzzk.naver.com/live/123","https://chzzk.naver.com/video/1234567890abcdef1234567890abcdef",
     "https://chzzk.naver.com.invalid/live/1234567890abcdef1234567890abcdef",
     "https://showlive.tw/2024/viewfile.php?id=3", "https://showlive.tw/2024/viewfile.php?webhost=other&id=3",

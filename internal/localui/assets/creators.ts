@@ -9,8 +9,18 @@ namespace CreatorTools {
     publicServer?: string;
   };
   const t = ExtraRooms.text;
-  type Operation = "authorize" | "fetch" | "start" | "stop" | "forget";
-  const names = { twitcasting: "TwitCasting", chzzk: "CHZZK" } as const;
+  type Operation =
+    | "authorize"
+    | "fetch"
+    | "start"
+    | "stop"
+    | "forget"
+    | "revoke";
+  const names = {
+    twitcasting: "TwitCasting",
+    chzzk: "CHZZK",
+    cime: "CiMe",
+  } as const;
   type ID = keyof typeof names;
   const destinations = new Map<ID, HTMLElement>();
   const panels = new Map<HTMLElement, (s: Status) => void>();
@@ -18,7 +28,9 @@ namespace CreatorTools {
     return s.extraModes?.[id] === "official" ? s.extraRooms?.[id] : undefined;
   }
   function creatorControls(id: ID, channel: string, compact: boolean) {
-    const cz = id === "chzzk";
+    const cz = id === "chzzk",
+      ci = id === "cime",
+      owner = cz || ci;
     const name = names[id];
     const box = node("div", "tc-control" + (compact ? " tc-output" : ""));
     box.dataset.creatorPlatform = id;
@@ -30,17 +42,23 @@ namespace CreatorTools {
     const help = node(
       "p",
       "help",
-      cz
+      ci
         ? t(
-            "仅频道主播可授权官方聊天、赞助和订阅。取码需要额外的直播权限。OBS 默认地址使用明文 RTMP。",
-            "Only the channel owner can authorize chat, donations and subscriptions. Stream key access requires a separate permission. The OBS default uses unencrypted RTMP.",
-            "只有頻道實況主可授權官方聊天、贊助和訂閱。取碼需要額外直播權限。OBS 預設網址使用明文 RTMP。",
+            "主播授权后可接收聊天。打赏、订阅和取码需要对应的读取权限。服务器地址请从 CiMe 工作室复制。",
+            "Sign in as the creator. Donations, subscriptions and the key need separate read permissions. Copy the server address from CiMe Studio.",
+            "實況主授權後可接收聊天。贊助、訂閱和取碼需要對應的讀取權限。伺服器網址請從 CiMe 工作室複製。",
           )
-        : t(
-            "评论可直接连接。仅主播本人的礼物需要浏览器授权。取流还需 Broadcast 权限。授权与推流信息只在本次运行有效。",
-            "Connect directly for comments. Only the channel owner can authorize gifts. Fetching a stream key also requires Broadcast access. The grant and ingest details last for this session.",
-            "留言可直接連線。只有主播本人的禮物需要瀏覽器授權。取流另需 Broadcast 權限。授權與推流資訊僅在本次執行有效。",
-          ),
+        : cz
+          ? t(
+              "仅频道主播可授权官方聊天、赞助和订阅。取码需要额外的直播权限。OBS 默认地址使用明文 RTMP。",
+              "Only the channel owner can authorize chat, donations and subscriptions. Stream key access requires a separate permission. The OBS default uses unencrypted RTMP.",
+              "只有頻道實況主可授權官方聊天、贊助和訂閱。取碼需要額外直播權限。OBS 預設網址使用明文 RTMP。",
+            )
+          : t(
+              "评论可直接连接。仅主播本人的礼物需要浏览器授权。取流还需 Broadcast 权限。授权与推流信息只在本次运行有效。",
+              "Connect directly for comments. Only the channel owner can authorize gifts. Fetching a stream key also requires Broadcast access. The grant and ingest details last for this session.",
+              "留言可直接連線。只有主播本人的禮物需要瀏覽器授權。取流另需 Broadcast 權限。授權與推流資訊僅在本次執行有效。",
+            ),
     );
     const redirect = node(
       "code",
@@ -70,6 +88,29 @@ namespace CreatorTools {
         ),
         redirect,
       );
+    const server = node("input");
+    const host = node("label", "ci-server");
+    host.hidden = true;
+    if (ci) {
+      server.type = "url";
+      server.autocomplete = "off";
+      server.spellcheck = false;
+      server.placeholder = "rtmps://…/app";
+      server.maxLength = 512;
+      host.append(
+        node(
+          "span",
+          "",
+          t(
+            "CiMe 推流服务器（不含密钥）",
+            "CiMe ingest server (without the stream key)",
+            "CiMe 串流伺服器（不含金鑰）",
+          ),
+        ),
+        server,
+      );
+      box.append(host);
+    }
     box.append(status, actions);
     let state: State | undefined;
     let busy = false;
@@ -96,7 +137,7 @@ namespace CreatorTools {
         }
         if (
           !confirm(
-            cz
+            owner
               ? t(
                   "打开浏览器授权当前频道并接收聊天互动？请核对账号和应用。",
                   "Open your browser to authorize this channel and receive chat activity? Check the account and app.",
@@ -111,6 +152,27 @@ namespace CreatorTools {
         )
           return;
       }
+      if (action === "fetch" && ci && !server.value.trim()) {
+        server.focus();
+        throw new Error(
+          t(
+            "请从 CiMe 工作室复制服务器地址，无需填写推流码。",
+            "Copy the server address from CiMe Studio. Leave out the stream key.",
+            "請從 CiMe 工作室複製伺服器網址，無需填寫串流金鑰。",
+          ),
+        );
+      }
+      if (
+        action === "revoke" &&
+        !confirm(
+          t(
+            "向 CiMe 撤销本应用的授权并清除本机聊天和推流信息？再次使用需重新授权。",
+            "Revoke this app’s access on CiMe and clear local chat and stream details? You will need to sign in again.",
+            "向 CiMe 撤銷本應用程式的授權並清除本機聊天和串流資訊？再次使用需重新授權。",
+          ),
+        )
+      )
+        return;
       if (
         action === "fetch" &&
         !confirm(
@@ -164,6 +226,7 @@ namespace CreatorTools {
         await http("/api/rooms/" + id, "POST", {
           action,
           room: channel,
+          server: ci && action === "fetch" ? server.value.trim() : undefined,
           revision: current?.revision || "",
           allowPlain: action === "start" && !!current?.plain,
         });
@@ -181,7 +244,7 @@ namespace CreatorTools {
       return control;
     }
     const auth = add(
-      cz
+      owner
         ? t("授权连接", "Sign in and connect", "授權連線")
         : t("授权接收礼物", "Authorize gifts", "授權接收禮物"),
       "authorize",
@@ -196,6 +259,12 @@ namespace CreatorTools {
       t("清除本机授权", "Forget local grant", "清除本機授權"),
       "forget",
     );
+    const revoke = ci
+      ? add(
+          t("撤销 CiMe 授权", "Revoke CiMe access", "撤銷 CiMe 授權"),
+          "revoke",
+        )
+      : null;
     panels.set(box, (s) => {
       const next =
         s[id]?.room === channel && room(s, id) === channel ? s[id] : undefined;
@@ -212,6 +281,9 @@ namespace CreatorTools {
       start.hidden = !ready || active;
       stop.hidden = !active;
       forget.hidden = !granted || compact;
+      if (revoke) revoke.hidden = !granted || compact || active;
+      host.hidden = !ci || !granted || active;
+      if (!granted) server.value = "";
       const description = !saved
         ? t(
             "请先在接入协议里保存应用凭据。",
@@ -221,7 +293,7 @@ namespace CreatorTools {
         : pending
           ? I18n.t("正在授权")
           : !granted
-            ? cz
+            ? owner
               ? t(
                   "请用主播账号完成浏览器授权。",
                   "Authorize with your creator account.",

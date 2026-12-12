@@ -132,7 +132,10 @@ var Destinations;
         canvas.setAttribute("aria-label", label + I18n.t("最近输出码率"));
         const detail = node("p", "help");
         article.append(legend, canvas, detail);
-        if (id !== "twitcasting" && id !== "kick" && id !== "chzzk")
+        if (id !== "twitcasting" &&
+            id !== "kick" &&
+            id !== "chzzk" &&
+            id !== "cime")
             article.append(button(I18n.t("检查接入点"), async () => {
                 const r = await http("/api/destinations/" + id + "/probe", "POST", {});
                 notify(label +
@@ -154,6 +157,7 @@ var Destinations;
             ...(statusData?.twitcasting?.ready
                 ? [{ id: "twitcasting", label: "TwitCasting" }]
                 : []),
+            ...(statusData?.cime?.ready ? [{ id: "cime", label: "CiMe" }] : []),
             ...(statusData?.chzzk?.ready ? [{ id: "chzzk", label: "CHZZK" }] : []),
             ...(statusData?.kickOutput?.ready ? [{ id: "kick", label: "Kick" }] : []),
         ];
@@ -221,6 +225,7 @@ var Destinations;
         if (!listing)
             return;
         if (!!statusData?.twitcasting?.ready !== history.has("twitcasting") ||
+            !!statusData?.cime?.ready !== history.has("cime") ||
             !!statusData?.chzzk?.ready !== history.has("chzzk") ||
             !!statusData?.kickOutput?.ready !== history.has("kick"))
             syncCharts();

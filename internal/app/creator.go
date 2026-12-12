@@ -16,8 +16,9 @@ import (
 
 const twitID = "twitcasting"
 const czID = "chzzk"
+const ciID = "cime"
 
-func creatorPlatform(id string) bool { return id == twitID || id == czID }
+func creatorPlatform(id string) bool { return id == twitID || id == czID || id == ciID }
 
 var errCreatorStop = errors.New("请先停用该路转推，再更换频道、协议或推流信息。")
 var errCreatorChanged = errors.New("主播频道或授权已更改，请刷新后重试。")
@@ -30,11 +31,12 @@ type creatorIdentity interface {
 	Ingest(context.Context) (string, string, error)
 }
 type creatorSession struct {
-	grant   creatorIdentity
-	target  endpoint
-	status  CreatorStatus
-	expiry  *time.Timer
-	invalid atomic.Bool
+	grant    creatorIdentity
+	target   endpoint
+	status   CreatorStatus
+	expiry   *time.Timer
+	invalid  atomic.Bool
+	revoking bool
 }
 
 // Do not synchronously stop the current reader. The expiry handler owns
@@ -66,6 +68,7 @@ type CreatorCommand struct {
 	Room       string `json:"room"`
 	Revision   string `json:"revision"`
 	AllowPlain bool   `json:"allowPlain"`
+	Server     string `json:"server,omitempty"`
 }
 
 // Caller holds op. Status is copied for the SSE goroutine.
@@ -102,6 +105,9 @@ func (a *App) checkCreator(platform, profile string, in CreatorCommand) error {
 		}
 		return errCreatorChanged
 	}
+	if a.creators[platform].revoking && in.Action != "stop" {
+		return errCreatorChanged
+	}
 	if a.creators[platform].status.Room != in.Room ||
 		in.Action != "stop" && (in.Revision == "" || a.creators[platform].status.Revision != in.Revision) {
 		return errCreatorChanged
@@ -115,6 +121,9 @@ func (a *App) checkCreator(platform, profile string, in CreatorCommand) error {
 func (a *App) CreatorAction(ctx context.Context, platform, profile, settingsRevision string, in CreatorCommand) error {
 	if !creatorPlatform(platform) {
 		return errCreatorChanged
+	}
+	if in.Action == "revoke" && platform == ciID {
+		return a.revokeCiMe(ctx, profile, in)
 	}
 	if in.Action == "fetch" {
 		return a.creatorIngest(ctx, platform, profile, in)
@@ -166,6 +175,10 @@ func (a *App) openCreator(platform, profile, room, id, secret string) error {
 	}
 	return a.authorizeCreator(platform, profile, room, id, func(ctx context.Context, j *job) (creatorIdentity, error) {
 		open, replies := j.callback.Browser(a.launch), j.callback.Replies()
+		if platform == ciID {
+			redirect := fmt.Sprintf("http://127.0.0.1:%d/oauth/cime", a.uiPort)
+			return extra.AuthorizeCiMe(ctx, id, secret, room, redirect, open, replies)
+		}
 		if platform == czID {
 			redirect := fmt.Sprintf("http://localhost:%d/oauth/chzzk", a.uiPort)
 			return extra.AuthorizeChzzk(ctx, id, secret, room, redirect, open, replies)
@@ -243,10 +256,20 @@ func (a *App) creatorIngest(ctx context.Context, platform, profile string, in Cr
 		return errCreatorStop
 	}
 	a.op.Unlock()
+	if platform == ciID {
+		// Reject a pasted combined URL or third-party host before we even
+		// ask the provider for the key.
+		if err := media.ValidateTarget(ciID, in.Server, "validation"); err != nil {
+			return err
+		}
+	}
 	base, key, err := s.grant.Ingest(ctx)
 	if err != nil {
 		s.checkFailure(err)
 		return err
+	}
+	if platform == ciID {
+		base = in.Server
 	}
 	if key == "" {
 		return errors.New("平台没有返回可用推流密钥")
@@ -272,7 +295,46 @@ func (a *App) creatorIngest(ctx context.Context, platform, profile string, in Cr
 		// Only the public constant can be displayed. Other providers may
 		// sign server URLs with a secret query or a private path.
 		s.status.PublicServer = media.ChzzkServer
+	} else if platform == ciID {
+		s.status.PublicServer = u.Scheme + "://" + u.Host
 	}
 	a.publishCreator(platform)
 	return nil
+}
+
+func (a *App) revokeCiMe(ctx context.Context, profile string, in CreatorCommand) error {
+	a.op.Lock()
+	if err := a.checkCreator(ciID, profile, in); err != nil {
+		a.op.Unlock()
+		return err
+	}
+	s := a.creators[ciID]
+	if s.status.Enabled {
+		a.op.Unlock()
+		return errCreatorStop
+	}
+	g, ok := s.grant.(interface {
+		Revoke(context.Context, string) error
+	})
+	if !ok {
+		a.op.Unlock()
+		return errCreatorChanged
+	}
+	secret, err := a.store.Get(ciID + "/credential")
+	if err != nil {
+		a.op.Unlock()
+		return err
+	}
+	s.revoking = true
+	a.op.Unlock()
+	err = g.Revoke(ctx, secret)
+	a.op.Lock()
+	defer a.op.Unlock()
+	if a.creators[ciID] == s {
+		s.revoking = false
+		if err == nil {
+			a.closeExtra(ciID)
+		}
+	}
+	return err
 }

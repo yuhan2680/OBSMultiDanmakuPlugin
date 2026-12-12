@@ -47,7 +47,7 @@ var ExtraRooms;
             room +
             (site.id === "showlive"
                 ? "&webhost=showlive"
-                : site.id === "tiktok"
+                : site.id === "tiktok" || site.id === "cime"
                     ? "/live"
                     : ""));
     }
@@ -453,7 +453,7 @@ var ExtraRooms;
         const clear = button(text("清除官方凭据", "Remove API credentials", "清除官方憑證"), () => apply(true));
         inputs.append(clear);
         const huya = site.id === "huya";
-        const creator = site.id === "chzzk" || site.id === "twitcasting";
+        const creator = site.id === "cime" || site.id === "chzzk" || site.id === "twitcasting";
         const scope = node("p", "help", creator
             ? text("请先登记本机回调地址。", "Register the local callback URL first.", "請先登記本機回呼網址。")
             : huya
@@ -487,13 +487,15 @@ var ExtraRooms;
             hint.textContent =
                 official && callback
                     ? text("仅使用已登记平台回调的可信 HTTPS 服务器。请勿填写应用密钥或登录密码。", "Use a trusted HTTPS server registered for platform events. Never enter an app secret or login password.", "僅使用已登記平台回呼的可信 HTTPS 伺服器。請勿填寫應用金鑰或登入密碼。")
-                    : official && site.id === "chzzk"
-                        ? text("需要自己的 CHZZK 应用、用户信息和聊天读取权限。请用对应频道的主播账号授权。", "Use your own CHZZK app with user info and chat read access. Authorize as the channel owner.", "需要自己的 CHZZK 應用程式、使用者資訊及聊天讀取權限。請用對應頻道的實況主帳戶授權。")
-                        : official
-                            ? text("填写自己注册的应用，读取评论需要 Read 权限。切勿填写账号密码。", "Enter your registered application's details. Comments need Read access. Never use your login password.", "填寫自己註冊的應用程式，讀取留言需要 Read 權限。切勿填寫帳戶密碼。")
-                            : select.value === "browser"
-                                ? text("需要浏览器扩展。接收范围由你在直播页选择。", "Requires the browser extension. Select a public area on the live page.", "需要瀏覽器擴充功能。請在直播頁選取公開區域。")
-                                : text("非官方只读连接，可能受平台规则、风控或协议变化影响。请先确认读取权限。", "Unofficial read-only access. Check platform rules and permission. Site changes or limits may interrupt it.", "非官方唯讀連線，可能受平台規則、風控或協定變更影響。請先確認讀取權限。");
+                    : official && site.id === "cime"
+                        ? text("使用自己的 CiMe 应用，至少需要 READ:USER 和 READ:LIVE_CHAT。请用本频道主播账号授权。", "Use your own CiMe app with READ:USER and READ:LIVE_CHAT. Sign in as the channel owner.", "使用自己的 CiMe 應用程式，至少需要 READ:USER 和 READ:LIVE_CHAT。請用本頻道實況主帳號授權。")
+                        : official && site.id === "chzzk"
+                            ? text("需要自己的 CHZZK 应用、用户信息和聊天读取权限。请用对应频道的主播账号授权。", "Use your own CHZZK app with user info and chat read access. Authorize as the channel owner.", "需要自己的 CHZZK 應用程式、使用者資訊及聊天讀取權限。請用對應頻道的實況主帳戶授權。")
+                            : official
+                                ? text("填写自己注册的应用，读取评论需要 Read 权限。切勿填写账号密码。", "Enter your registered application's details. Comments need Read access. Never use your login password.", "填寫自己註冊的應用程式，讀取留言需要 Read 權限。切勿填寫帳戶密碼。")
+                                : select.value === "browser"
+                                    ? text("需要浏览器扩展。接收范围由你在直播页选择。", "Requires the browser extension. Select a public area on the live page.", "需要瀏覽器擴充功能。請在直播頁選取公開區域。")
+                                    : text("非官方只读连接，可能受平台规则、风控或协议变化影响。请先确认读取权限。", "Unofficial read-only access. Check platform rules and permission. Site changes or limits may interrupt it.", "非官方唯讀連線，可能受平台規則、風控或協定變更影響。請先確認讀取權限。");
         };
         sync();
         select.addEventListener("change", sync);
@@ -592,7 +594,8 @@ var ExtraRooms;
         root.append(head, state);
         if (site.protocols.length > 1)
             root.append(protocolPanel(card));
-        if ((id === "chzzk" || id === "twitcasting") && mode === "official")
+        if ((id === "cime" || id === "chzzk" || id === "twitcasting") &&
+            mode === "official")
             root.append(CreatorTools.panel(id, room));
         if (id === "kick")
             root.append(KickOutput.panel(room));
@@ -665,6 +668,8 @@ var ExtraRooms;
             like: text("点赞", "Like", "按讚"),
             share: text("分享", "Share", "分享"),
             join: text("进房", "Joined", "進房"),
+            reward: text("奖励", "Reward", "獎勵"),
+            purchase: text("周边购买", "Merch purchase", "周邊購買"),
             gift_notice: text("礼物播报", "Gift notice", "禮物播報"),
             stream_start: text("开播", "Live", "開播"),
             promotion: text("应援", "Promotion", "應援"),

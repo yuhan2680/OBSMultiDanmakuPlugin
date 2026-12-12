@@ -131,20 +131,19 @@ func (a *App) status(profileID string) map[string]any {
 	setups := maps.Clone(a.setups)
 	studio := a.studioStatus
 	bili := a.biliStatus
-	twit, cz := a.creatorStatus[twitID], a.creatorStatus[czID]
+	creatorStatus := func(id string) CreatorStatus {
+		status := a.creatorStatus[id]
+		if status.Room != settings.Extra[id] || settings.ExtraMode(id) != "official" {
+			return CreatorStatus{}
+		}
+		return status
+	}
+	twit, cz, ci := creatorStatus(twitID), creatorStatus(czID), creatorStatus(ciID)
 	kick := a.kickStatus
 	a.mu.Unlock()
-	// Settings and active sessions are snapshotted independently. Never
-	// advertise a prior room's grant during a protocol or profile change.
-	if twit.Room != settings.Extra[twitID] || settings.ExtraMode(twitID) != "official" {
-		twit = CreatorStatus{}
-	}
-	if cz.Room != settings.Extra[czID] || settings.ExtraMode(czID) != "official" {
-		cz = CreatorStatus{}
-	}
 	mix, until := a.Events.MixStatus()
 	return map[string]any{"biliLive": bili, "configRevision": a.store.Revision(), "emoteSession": a.EmoteCache().Session, "youtubeMixCandidate": a.Events.MixCandidate(), "youtubeMixSession": mix, "youtubeMixUntil": until, "profileID": profileID, "extraRooms": settings.Extra, "extraModes": settings.ExtraModes, "extraReady": a.extraReady(settings), "rooms": rooms, "armed": m.Input != "IDLE", "obsURL": fmt.Sprintf("rtmp://127.0.0.1:%d/live", settings.Port),
-		"kickOutput": kick, "twitcasting": twit, "chzzk": cz, "input": map[string]any{"state": m.Input, "error": m.Error, "bitrate": m.InputBitrate, "codec": m.Codec, "uptime": m.Uptime}, "outputs": m.Targets, "chats": states, "setups": setups, "studio": studio}
+		"kickOutput": kick, "twitcasting": twit, "chzzk": cz, "cime": ci, "input": map[string]any{"state": m.Input, "error": m.Error, "bitrate": m.InputBitrate, "codec": m.Codec, "uptime": m.Uptime}, "outputs": m.Targets, "chats": states, "setups": setups, "studio": studio}
 }
 
 func (a *App) Diagnostics() diagnostics.Report {

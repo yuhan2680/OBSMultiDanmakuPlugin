@@ -165,7 +165,7 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice, desktopConfirme
 		c.ClientID = account
 		if creatorPlatform(id) && a.creators[id] != nil {
 			c.Creator = a.creators[id]
-		} else if id == czID {
+		} else if id == czID || id == ciID {
 			if err := a.openCreator(id, a.store.Profiles().Active, r.Room, account, cred); err != nil {
 				return RoomConnection{}, err
 			}

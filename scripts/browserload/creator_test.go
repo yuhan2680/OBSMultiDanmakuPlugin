@@ -29,6 +29,14 @@ func TestBrowserChzzkConsentAndCallback(t *testing.T) {
 	}
 }
 
+func TestBrowserCiMeConsentAndCallback(t *testing.T) {
+	for _, size := range []string{"1366,900", "390,844"} {
+		t.Run(size, func(t *testing.T) {
+			testBrowserCreator(t, "cime", "fixture-chan", size, "CiMe 授权未完成")
+		})
+	}
+}
+
 func testBrowserCreator(t *testing.T, id, room, size, denied string) {
 	store, err := config.Open(t.TempDir(), false)
 	if err != nil {
@@ -44,6 +52,8 @@ func testBrowserCreator(t *testing.T, id, room, size, denied string) {
 	server := ""
 	if id == "chzzk" {
 		server = media.ChzzkServer
+	} else if id == "cime" {
+		server = "rtmp://ingest.ci.me"
 	}
 	f := startWithLaunch(t, fmt.Sprintf(`
 (async()=>{
@@ -61,6 +71,7 @@ try{
  check(panel().querySelector(".tc-redirect").textContent===(id==="chzzk"?"http://localhost:"+location.port:location.origin)+"/oauth/"+id,"wrong redirect");
  check(!document.body.innerText.includes("private-client-secret"),"app secret exposed");
  check(ctl("fetch").hidden&&ctl("start").hidden&&ctl("forget").hidden,"premature controls");
+ if(id==="cime")check(ctl("revoke").hidden&&panel().querySelector(".ci-server").hidden,"CiMe exposed server or revoke before grant");
  const late=CreatorTools.panel(id,room);
  check([...late.querySelectorAll("[data-creator]")].every(b=>b.hidden),"controls shown before state");
  document.body.append(late);
@@ -82,10 +93,20 @@ try{
  check(!ctl("start").hidden && !!document.querySelector(".tc-output [data-creator='start']"),"authorized output not available");
  let prompt="";
  window.confirm=msg=>{prompt=msg;return false};
+ if(id==="cime"){
+  const serverInput=panel().querySelector(".ci-server input");
+  check(!serverInput.closest("label").hidden&&serverInput.value===""&&serverInput.autocomplete==="off"&&!ctl("revoke").hidden,"server input missing");
+  check(panel().scrollWidth<=panel().clientWidth+1,"server field clipped");
+  serverInput.value="rtmps://ingest.ci.me/live";
+  ctl("revoke").click();
+  check(prompt.includes("撤销")&&prompt.includes("CiMe"),"missing separate revoke consent");
+  prompt="";
+ }
  ctl("start").click();
  check(prompt.includes("明文 RTMP")&&prompt.includes("立即开播")&&prompt.includes(room)&&prompt.includes(server),"missing publish warning");
  CreatorTools.update({...preview,[id]:{...preview[id],room:"other-channel"}});
  check(ctl("start").hidden&&!document.querySelector(".tc-output"),"other channel reused the grant");
+ if(id==="cime")check(panel().querySelector(".ci-server input").value===""&&ctl("revoke").hidden,"stale CiMe controls");
  CreatorTools.update(statusData);
  check(!document.querySelector(".tc-output"),"stale destination");
  await send("ok");
@@ -95,6 +116,12 @@ try{
 	case link := <-launched:
 		u, err := url.Parse(link)
 		host, appID, callbackHost := "apiv2.twitcasting.tv", "client_id", f.host
+		if id == "cime" {
+			host, appID = "ci.me", "clientId"
+			if err != nil || u.Path != "/auth/openapi/account-interlock" || u.Query().Get("redirectUri") != "http://"+callbackHost+"/oauth/cime" {
+				t.Fatal("incorrect CiMe authorization URL")
+			}
+		}
 		if id == "chzzk" {
 			host, appID, callbackHost = "chzzk.naver.com", "clientId", "localhost:"+strings.Split(f.host, ":")[1]
 			if err != nil || u.Path != "/account-interlock" || u.Query().Get("redirectUri") != "http://"+callbackHost+"/oauth/chzzk" {

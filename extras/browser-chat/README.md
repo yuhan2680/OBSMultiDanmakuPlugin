@@ -63,6 +63,8 @@
 | TikTok | `https://www.tiktok.com/@MyChannel/live` |
 | TwitCasting | `https://twitcasting.tv/MyChannel` |
 | CHZZK | `https://chzzk.naver.com/live/0123456789abcdef0123456789abcdef` |
+| CiMe | `https://ci.me/@channel/live` |
+| 17LIVE | `https://17.live/ja/live/27080104`、`https://17.live/zh-Hant/live/12345678` |
 | 快手 | `https://live.kuaishou.com/u/MyChannel` |
 
 Kick 和 CHZZK 的频道标识统一为小写。先在房间的「接入协议」中选择「浏览器扩展」。确认控制台卡片与扩展面板显示同一个房间。

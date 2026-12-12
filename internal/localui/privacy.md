@@ -16,6 +16,8 @@ TwitCasting 的主播授权可选。程序核对应用和频道，只为该主�
 
 CHZZK 公开只读连接不使用登录凭据。官方模式会核对主播所属频道并申请聊天、赞助和订阅事件。按需取得推流码后，启用内置服务器将通过明文 RTMP 发送密钥和音视频。主播令牌与推流码只在内存使用。清除本机授权会停止该路并清理本机聊天。应用凭据需另行清除，撤销平台授权请到账号后台操作。
 
+CiMe 公开聊天使用临时访客会话。官方模式核对频道，按授权范围接收互动，只在请求时读取推流码。请另填工作室提供的服务器地址。主播令牌和推流码只在内存中使用。明文 RTMP 会发送未加密的密钥和音视频。可清除本机授权，或单独向 CiMe 撤销授权。
+
 Kick 主播取码与聊天相互独立。取码时只请求频道与推流码读取权限。应用密钥和平台令牌只用于本次请求。核对频道后，推流地址和密钥仅保存在内存。清除推流信息将停用该路，解除平台授权需在 Kick 账号中另行操作。
 
 选用 N Air 或本机接收时，只有掌握本次配对信息的程序才能提交事件。选用 TikFinity 时会连接本机运行的第三方应用。请核对账号和来源，并在使用前了解该应用与平台共享的数据。停止本机接收后，请按需另行关闭外部工具。
@@ -35,6 +37,8 @@ Kick 實況主取碼與聊天彼此獨立。取碼時僅請求頻道和串流金
 TwitCasting 的實況主授權可選。程式核對應用程式和頻道，只為該實況主讀取禮物，並按需取得串流資訊。實況主權杖、含簽章的伺服器網址和串流金鑰僅保留在記憶體。清除本機授權會停止這一路轉推並清除該頻道的聊天記錄。應用程式憑證需另行清除。請在 TwitCasting 帳戶的應用程式設定中解除平台授權。
 
 CHZZK 公開唯讀連線不使用登入憑證。官方模式會核對實況主的頻道並請求聊天、贊助和訂閱事件。取得串流金鑰後，啟用內建伺服器將透過未加密的 RTMP 傳送金鑰與影音。實況主權杖和串流金鑰只在記憶體使用。清除本機授權會停用這一路並清除本機聊天。應用程式憑證需另行清除，解除平台授權請到帳戶後台操作。
+
+CiMe 公開聊天使用臨時訪客連線。官方模式核對頻道，依權限接收互動，僅在要求時讀取串流金鑰。請另填工作室提供的伺服器網址。實況主權杖和金鑰只存於記憶體。明文 RTMP 會傳送未加密的金鑰和影音。可清除本機授權，或另向 CiMe 撤銷授權。
 
 確認撤銷 Google 或 Twitch 授權時，本機會中斷該路聊天、清除訊息、關閉串流資訊讀取。成功重新授權、更換應用程式 ID 或撤銷時，會移除舊授權取得的欄位並停用使用這些欄位的轉推。手填值及舊版無來源紀錄的值會保留。網路失敗時會保留權杖供重試，請在帳戶後台核對授權狀態。如要讓原串流金鑰失效，請在平台重設。
 
@@ -67,6 +71,8 @@ The system keyring holds credentials unless the operator chooses session-only st
 TwitCasting creator access is optional. We check the application and channel before reading your gifts or fetching your stream settings on request. The creator token, signed server address and stream key stay in memory. Forgetting the local grant stops this output and clears its chat. Clear app credentials separately. To revoke platform access, remove the app in your TwitCasting account settings.
 
 CHZZK public chat uses no login credentials. Official access checks the creator's channel and requests chat, donation and subscription events. Enabling the built-in server sends your stream key and media over unencrypted RTMP. The creator token and stream key stay in memory. Forgetting local access stops that output and clears local chat. Remove app credentials separately and revoke platform access in your account settings.
+
+CiMe public chat uses a temporary guest session. Creator access checks the channel, receives events within the granted scopes and reads the key only on request. Enter the server from CiMe Studio separately. The creator token and key stay in memory. Plain RTMP exposes the key and media in transit. You can forget local access or separately revoke the grant on CiMe.
 
 Disconnect a source, revoke its OAuth access, and clear its stored credentials in the platform settings. You can also review and revoke access directly with the provider. YouTube features are subject to YouTube’s Terms of Service and Google’s Privacy Policy.
 

@@ -1,13 +1,8 @@
 package extra
 
 import (
-	"bytes"
 	"context"
-	"crypto/subtle"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -16,7 +11,6 @@ import (
 	"unicode"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
-	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/media"
 )
 
@@ -38,126 +32,25 @@ func AuthorizeChzzk(ctx context.Context, app, secret, room, redirect string, ope
 	return authorizeCZ(ctx, client, app, secret, room, redirect, open, replies)
 }
 
+var czProvider = creatorProvider{name: "CHZZK", authorization: chzzkOrigin + "/account-interlock", base: czAPI, sendState: true, grantError: errCzGrant, scopeError: errCzScope}
+
 func authorizeCZ(ctx context.Context, h *http.Client, app, secret, room, redirect string, open func(string) error, replies <-chan chat.Callback) (*ChzzkGrant, error) {
-	if !chzzkChannel.MatchString(room) || app == "" || secret == "" || open == nil {
+	if !chzzkChannel.MatchString(room) {
 		return nil, errCzGrant
 	}
-	state := config.Random()
-	params := url.Values{"clientId": {app}, "redirectUri": {redirect}, "state": {state}}
-	if err := open(chzzkOrigin + "/account-interlock?" + params.Encode()); err != nil {
-		return nil, fmt.Errorf("无法在系统浏览器中打开授权页：%w", chat.ErrAction)
-	}
-	var cb chat.Callback
-	select {
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case cb = <-replies:
-	}
-	if cb.Code == "" || subtle.ConstantTimeCompare([]byte(cb.State), []byte(state)) != 1 {
-		return nil, errCzGrant
-	}
-	g := &ChzzkGrant{app: app, room: room, client: h}
-	payload := map[string]string{
-		"grantType": "authorization_code", "clientId": app, "clientSecret": secret, "code": cb.Code, "state": state,
-	}
-	var grant struct {
-		AccessToken, TokenType string
-		ExpiresIn              json.Number
-	}
-	if err := g.call(ctx, "/auth/v1/token", payload, &grant); err != nil {
+	t, err := czProvider.authorize(ctx, h, app, secret, redirect, open, replies)
+	if err != nil {
 		return nil, err
 	}
-	seconds, err := grant.ExpiresIn.Int64()
-	if err != nil || seconds <= 0 || seconds > 1<<31-1 || !strings.EqualFold(grant.TokenType, "Bearer") || grant.AccessToken == "" || len(grant.AccessToken) > 8192 ||
-		strings.IndexFunc(grant.AccessToken, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
-		return nil, errCzGrant
-	}
-	g.token = grant.AccessToken
-	g.expires = time.Now().Add(time.Duration(seconds) * time.Second)
+	g := &ChzzkGrant{app: app, room: room, client: h, token: t.AccessToken, expires: t.expires}
 	if err := g.verify(ctx); err != nil {
 		return nil, err
 	}
 	return g, nil
 }
 
-// Only fixed HTTPS endpoints receive the bearer token. In particular the
-// session socket receives only its own short-lived auth parameter.
 func (g *ChzzkGrant) call(ctx context.Context, path string, post map[string]string, out any) error {
-	var body io.Reader
-	method := http.MethodGet
-	if post != nil {
-		method = http.MethodPost
-		if len(post) > 0 {
-			raw, err := json.Marshal(post)
-			if err != nil {
-				return protocolError
-			}
-			body = bytes.NewReader(raw)
-		}
-	}
-	req, err := http.NewRequestWithContext(ctx, method, czAPI+path, body)
-	if err != nil {
-		return protocolError
-	}
-	req.Header.Set("Accept", "application/json")
-	if post != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	if path != "/auth/v1/token" {
-		if g.token == "" || !g.expires.After(time.Now()) {
-			return chat.ErrCreatorInvalid
-		}
-		req.Header.Set("Authorization", "Bearer "+g.token)
-	}
-	res, err := g.client.Do(req)
-	if err != nil {
-		return errors.New("暂时无法连接 CHZZK 官方接口")
-	}
-	defer res.Body.Close()
-	const limit = 512 << 10
-	raw, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
-	if err != nil || len(raw) > limit {
-		return protocolError
-	}
-	code := res.StatusCode
-	var envelope struct {
-		Code    int
-		Content json.RawMessage
-	}
-	if code >= 200 && code < 300 {
-		if len(bytes.TrimSpace(raw)) == 0 && out == nil {
-			return nil
-		}
-		if json.Unmarshal(raw, &envelope) != nil {
-			return protocolError
-		}
-		code = envelope.Code
-	}
-	switch code {
-	case http.StatusOK, http.StatusNoContent:
-		if out == nil {
-			return nil
-		}
-		if len(envelope.Content) == 0 || bytes.Equal(envelope.Content, []byte("null")) || json.Unmarshal(envelope.Content, out) != nil {
-			return protocolError
-		}
-		return nil
-	case http.StatusForbidden:
-		return errCzScope
-	case http.StatusUnauthorized:
-		if g.token != "" {
-			return chat.ErrCreatorInvalid
-		}
-		return errCzGrant
-	case http.StatusBadRequest:
-		return errCzGrant
-	case http.StatusTooManyRequests:
-		return fmt.Errorf("CHZZK 请求过于频繁，请稍后重试：%w", chat.ErrAction)
-	}
-	if code >= 500 {
-		return errors.New("CHZZK 官方接口暂时不可用")
-	}
-	return protocolError
+	return czProvider.request(ctx, g.client, g.token, g.expires, path, post, out)
 }
 
 func (g *ChzzkGrant) verify(ctx context.Context) error {
