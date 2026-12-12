@@ -106,10 +106,6 @@ func TestCiMeOfficialEvents(t *testing.T) {
 	}
 }
 
-func ciResponse(code int, raw string) *http.Response {
-	return &http.Response{StatusCode: code, Body: io.NopCloser(strings.NewReader(raw))}
-}
-
 func TestCiMeGuestBoundaries(t *testing.T) {
 	original := client
 	defer func() { client = original }()
@@ -129,7 +125,7 @@ func TestCiMeGuestBoundaries(t *testing.T) {
 			if r.Method != "GET" || r.URL.String() != "https://ci.me/api/app/channels/fixture" {
 				t.Fatal("unnecessary token request")
 			}
-			return ciResponse(200, `{"code":200,"data":{"slug":"fixture",`+tc.meta+`}}`), nil
+			return fixtureResponse(200, `{"code":200,"data":{"slug":"fixture",`+tc.meta+`}}`), nil
 		})}
 		if err := CiMeWeb(t.Context(), chat.Config{Room: "fixture"}, nil, nil); !errors.Is(err, tc.err) || calls != 1 {
 			t.Fatalf("calls %d err %v", calls, err)
@@ -168,13 +164,13 @@ func TestCiMeGuestSession(t *testing.T) {
 		}
 		switch r.URL.String() {
 		case "https://ci.me/api/app/channels/fixture":
-			return ciResponse(200, `{"code":200,"data":{"slug":"fixture","isLive":true,"isHide":false,"isBanned":false}}`), nil
+			return fixtureResponse(200, `{"code":200,"data":{"slug":"fixture","isLive":true,"isHide":false,"isBanned":false}}`), nil
 		case "https://ci.me/api/app/channels/fixture/chat-token":
 			data, _ := io.ReadAll(r.Body)
 			if r.Method != "POST" || string(data) != "{}" {
 				t.Error("wrong token exchange")
 			}
-			return ciResponse(200, `{"code":200,"data":{"token":"guest-session"}}`), nil
+			return fixtureResponse(200, `{"code":200,"data":{"token":"guest-session"}}`), nil
 		case "https://edge.ivschat.ap-northeast-2.amazonaws.com/":
 			req := r.Clone(r.Context())
 			req.URL.Scheme = "http"

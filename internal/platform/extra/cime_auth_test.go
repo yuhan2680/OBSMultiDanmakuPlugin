@@ -49,38 +49,38 @@ func TestCiMeOwnerGrant(t *testing.T) {
 					case "only-chat":
 						scope = "READ:USER READ:LIVE_CHAT"
 					case "malformed":
-						return ciResponse(200, `{"code":200,"content":{"tokenType":"Bearer","accessToken":"private-access","expiresIn":-1}}`), nil
+						return fixtureResponse(200, `{"code":200,"content":{"tokenType":"Bearer","accessToken":"private-access","expiresIn":-1}}`), nil
 					case "type":
-						return ciResponse(200, `{"code":200,"content":{"tokenType":"Basic","accessToken":"private-access","expiresIn":123}}`), nil
+						return fixtureResponse(200, `{"code":200,"content":{"tokenType":"Basic","accessToken":"private-access","expiresIn":123}}`), nil
 					case "limit":
-						return ciResponse(429, "private-details"), nil
+						return fixtureResponse(429, "private-details"), nil
 					case "redirect":
-						res := ciResponse(307, "private-details")
+						res := fixtureResponse(307, "private-details")
 						res.Header = http.Header{"Location": []string{"https://unrelated.invalid/outside"}}
 						return res, nil
 					}
-					return ciResponse(200, `{"code":200,"content":{"accessToken":"private-access","tokenType":"Bearer","refreshToken":"private-reusable","expiresIn":"86400","scope":"`+scope+`"}}`), nil
+					return fixtureResponse(200, `{"code":200,"content":{"accessToken":"private-access","tokenType":"Bearer","refreshToken":"private-reusable","expiresIn":"86400","scope":"`+scope+`"}}`), nil
 				case "/api/openapi/open/v1/users/me":
 					identities++
 					if mode == "wrong-owner" {
-						return ciResponse(200, `{"code":200,"content":{"channelId":"12","channelHandle":"other"}}`), nil
+						return fixtureResponse(200, `{"code":200,"content":{"channelId":"12","channelHandle":"other"}}`), nil
 					}
 					if mode == "changed-id" && identities > 1 {
-						return ciResponse(200, `{"code":200,"content":{"channelId":"93","channelHandle":"handle"}}`), nil
+						return fixtureResponse(200, `{"code":200,"content":{"channelId":"93","channelHandle":"handle"}}`), nil
 					}
 					if mode == "invalid" && identities > 1 {
-						return ciResponse(401, `{"statusCode":401,"message":"private-account-data"}`), nil
+						return fixtureResponse(401, `{"statusCode":401,"message":"private-account-data"}`), nil
 					}
-					return ciResponse(200, `{"code":200,"content":{"channelId":"12","channelHandle":"handle"}}`), nil
+					return fixtureResponse(200, `{"code":200,"content":{"channelId":"12","channelHandle":"handle"}}`), nil
 				case "/api/openapi/open/v1/streams/key":
 					keys++
 					if mode == "rejected-key" {
-						return ciResponse(401, `{"statusCode":401,"message":"Insufficient scope: READ:LIVE_STREAM_KEY required"}`), nil
+						return fixtureResponse(401, `{"statusCode":401,"message":"Insufficient scope: READ:LIVE_STREAM_KEY required"}`), nil
 					}
 					if mode == "bad-key" {
-						return ciResponse(200, `{"code":200,"content":{"streamKey":"private-key?another"}}`), nil
+						return fixtureResponse(200, `{"code":200,"content":{"streamKey":"private-key?another"}}`), nil
 					}
-					return ciResponse(200, `{"code":200,"content":{"streamKey":"private-key"}}`), nil
+					return fixtureResponse(200, `{"code":200,"content":{"streamKey":"private-key"}}`), nil
 				case "/api/openapi/auth/v1/token/revoke":
 					revoke++
 					data, _ := io.ReadAll(r.Body)
@@ -88,7 +88,7 @@ func TestCiMeOwnerGrant(t *testing.T) {
 					if auth != "" || r.Method != "POST" || json.Unmarshal(data, &values) != nil || len(values) != 4 || values["clientSecret"] != "private-secret" || values["token"] != "private-access" || values["tokenTypeHint"] != "access_token" {
 						t.Fatal("bad revoke request")
 					}
-					return ciResponse(200, ""), nil
+					return fixtureResponse(200, ""), nil
 				default:
 					t.Fatal("unexpected request")
 				}
@@ -219,11 +219,11 @@ func TestCiMeSessionReuse(t *testing.T) {
 				t.Fatal("wrong API authorization")
 			}
 			if strings.HasSuffix(r.URL.Path, "/users/me") {
-				return ciResponse(200, `{"code":200,"content":{"channelId":"42","channelHandle":"example"}}`), nil
+				return fixtureResponse(200, `{"code":200,"content":{"channelId":"42","channelHandle":"example"}}`), nil
 			}
 			if strings.HasSuffix(r.URL.Path, "/sessions/auth") {
 				sessions++
-				return ciResponse(200, `{"code":200,"content":{"url":"wss://ws.ci.me/?type=OPENAPI_SESSION&sessionKey=p%2Bq"}}`), nil
+				return fixtureResponse(200, `{"code":200,"content":{"url":"wss://ws.ci.me/?type=OPENAPI_SESSION&sessionKey=p%2Bq"}}`), nil
 			}
 			if r.Method != "POST" || r.URL.Query().Get("sessionKey") != "p+q" {
 				t.Fatal("wrong event request")
@@ -233,13 +233,13 @@ func TestCiMeSessionReuse(t *testing.T) {
 				unsubscribe = append(unsubscribe, r.URL.Path)
 			case strings.Contains(r.URL.Path, "/subscribe/"):
 				if partial && strings.HasSuffix(r.URL.Path, "donation") {
-					return ciResponse(401, `{"message":"Insufficient scope: READ:DONATION required"}`), nil
+					return fixtureResponse(401, `{"message":"Insufficient scope: READ:DONATION required"}`), nil
 				}
 				subscribe = append(subscribe, r.URL.Path)
 			default:
 				t.Fatal("unexpected API request")
 			}
-			return ciResponse(200, ""), nil
+			return fixtureResponse(200, ""), nil
 		})}
 		g := &CiMeGrant{app: "app", h: h, room: "example", channel: "42", token: creatorToken{AccessToken: "private-access", Scope: ciFull, expires: time.Now().Add(time.Hour)}}
 		var kinds []string

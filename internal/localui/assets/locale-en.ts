@@ -1,4 +1,6 @@
 const englishCatalog: Record<string, string> = {
+  "SHOWROOM 仅支持无需付费或年龄验证的公开直播，请在原站核对访问条件：operator action required":
+    "This SHOWROOM stream requires payment or age verification. Check the viewing requirements on SHOWROOM.",
   赠送订阅: "Gifted a subscription",
   "SOOP 官方聊天室": "SOOP broadcaster chat",
   "SOOP 未开放此房间或授权已失效，请核对频道与访问权限":

@@ -85,6 +85,9 @@ type ClearScope uint8
 const (
 	ClearRoom ClearScope = iota + 1
 	ClearUser
+	// Clear only previously published comments. A moderation change must
+	// not remove gifts or unrelated events from the same contributor.
+	ClearUserComments
 )
 
 // Decimal is the exact source-denominated amount, never a binary float.
@@ -243,8 +246,9 @@ func (e *Event) redact() {
 // readers, including readers whose local view predates the current ring.
 func (b *Buffer) moderate(e Event) {
 	if e.Platform == "" || e.RoomID == "" ||
-		(e.Clear != ClearRoom && e.Clear != ClearUser) ||
-		(e.Clear == ClearUser && e.AuthorID == "") {
+		(e.Clear != ClearRoom && e.Clear != ClearUser && e.Clear != ClearUserComments) ||
+		(e.Clear != ClearRoom && e.AuthorID == "") ||
+		(e.Clear == ClearUserComments && e.PublishedAt.IsZero()) {
 		return
 	}
 	b.mu.Lock()
@@ -252,7 +256,10 @@ func (b *Buffer) moderate(e Event) {
 	for i := range b.size {
 		old := &b.ring[(b.first+i)%Limit]
 		if old.Platform != e.Platform || old.RoomID != e.RoomID || old.Kind == "redacted" ||
-			(e.Clear == ClearUser && old.AuthorID != e.AuthorID) {
+			(e.Clear != ClearRoom && old.AuthorID != e.AuthorID) {
+			continue
+		}
+		if e.Clear == ClearUserComments && (old.Kind != "text" || old.PublishedAt.IsZero() || old.PublishedAt.After(e.PublishedAt) || old.Protocol != e.Protocol) {
 			continue
 		}
 		old.redact()

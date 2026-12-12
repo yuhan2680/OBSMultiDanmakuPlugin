@@ -30,8 +30,8 @@
 | 站点 | 链接示例 | 目前接收的内容 |
 | --- | --- | --- |
 | AcFun | `live.acfun.cn/live/123456` | 使用主播 UID。支持评论、礼物连击、投蕉、守护团、房管和粉丝徽章、富文本表情、关注、点赞、进房及分享。连接时会临时启动一个同名子进程，断开后结束。 |
-| NicoNico 生放送 | `live.nicovideo.jp/watch/lv123456789` 或 `nico.ms/lv123456789` | 需要允许访客进入的直播节目。可读实时评论、徽章、礼物、应援、表情文字、会员和关注通知。应援的「合計」指整场累计，只有旧版消息可单列当次点数。 |
-| SHOWROOM | `www.showroom-live.com/r/room_name` 或 `www.showroom-live.com/room/profile?room_id=123` | 显示最近评论，再用 WebSocket 接收新评论和礼物。点数是目录里每件礼物的标称值，未知礼物保留编号。另可选择每 5 秒轮询评论，高峰时可能遗漏。 |
+| NicoNico 生放送 | `live.nicovideo.jp/watch/lv123456789` 或 `nico.ms/lv123456789` | 限允许访客进入的公开直播。可读实时评论、徽章、礼物、应援、表情文字、会员和关注通知。应援的「合計」指整场累计，只有旧版消息可单列当次点数。收到带本场标识的新增用户屏蔽时，只清理能精确匹配该用户的既有评论。 |
+| SHOWROOM | `www.showroom-live.com/r/room_name` 或 `www.showroom-live.com/room/profile?room_id=123` | 限无需付费或年龄验证的公开场次。先显示本场近期评论，再接收实时评论和礼物。点数是目录里每件礼物的标称值，未知礼物保留编号。另可选择每 5 秒轮询评论，高峰时可能遗漏。两种方式均显示等级，换场后停止。 |
 | Kick | `kick.com/channel` 或 `kick.com/popout/channel/chat` | 公开聊天、徽章、原生表情、撤回、清屏、订阅、赠订、频道奖励及 KICKs 礼物。礼物依赖平台提供对应的附加频道。 |
 | CHZZK（치지직） | `chzzk.naver.com/live/0123456789abcdef0123456789abcdef` | 使用完整频道标识。支持公开聊天、徽章、表情标识、赞助、订阅和可匹配的撤回。 |
 | CiMe（씨미） | `ci.me/@channel/live` 或 `ci.me/@channel` | 公开直播中的昵称、文字、徽章、打赏、订阅、赠订和撤回。[主播事件和自动取码](cime.md) |

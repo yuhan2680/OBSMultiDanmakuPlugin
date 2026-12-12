@@ -20,13 +20,6 @@ import (
 const soopTestGuest = `{"CHANNEL":{"RESULT":1,"BJID":"owner","GRADE":"0","CHDOMAIN":"chat-DEA83649.sooplive.com","CHPT":"9000","BNO":"123","CHATNO":"42","BPWD":"N","TIER_TYPE":0,"P_MIN_TIER":"0"}}`
 const soopTestOwner = `{"result":1,"data":[{"id":"owner","chat_ip":"222.168.54.73","chat_port":9000,"broad_no":123,"chat_no":42,"key":"ephemeral"}]}`
 
-func soopFixtureClient(t *testing.T, transport fixtureTransport) {
-	t.Helper()
-	original := client
-	client = &http.Client{Transport: transport, CheckRedirect: original.CheckRedirect}
-	t.Cleanup(func() { client = original })
-}
-
 func TestSoopAccessBoundaries(t *testing.T) {
 	for i, tc := range []struct {
 		owner       bool
@@ -54,12 +47,12 @@ func TestSoopAccessBoundaries(t *testing.T) {
 	} {
 		t.Run(fmt.Sprint(i), func(t *testing.T) {
 			calls := 0
-			soopFixtureClient(t, func(req *http.Request) (*http.Response, error) {
+			useFixtureClient(t, func(req *http.Request) (*http.Response, error) {
 				calls++
 				if calls > 1 || req.Method != "POST" || (req.URL.String() == soopOwnerAPI) != tc.owner {
 					t.Fatal("wrong destination or fallback")
 				}
-				return ciResponse(200, tc.reply), nil
+				return fixtureResponse(200, tc.reply), nil
 			})
 			ch, _, _ := strings.Cut(tc.room, "/")
 			run := SoopWeb
@@ -76,12 +69,12 @@ func TestSoopAccessBoundaries(t *testing.T) {
 
 func TestSoopOwnerNoRedirectOrFallback(t *testing.T) {
 	calls := 0
-	soopFixtureClient(t, func(req *http.Request) (*http.Response, error) {
+	useFixtureClient(t, func(req *http.Request) (*http.Response, error) {
 		calls++
 		if req.URL.String() != soopOwnerAPI || calls > 1 {
 			t.Fatal("owner token redirected")
 		}
-		response := ciResponse(307, "")
+		response := fixtureResponse(307, "")
 		response.Header = http.Header{"Location": {"https://example.org/elsewhere"}}
 		return response, nil
 	})
@@ -237,7 +230,7 @@ func TestSoopWire(t *testing.T) {
 			}))
 			defer srv.Close()
 			target, _ := url.Parse(srv.URL)
-			soopFixtureClient(t, func(req *http.Request) (*http.Response, error) {
+			useFixtureClient(t, func(req *http.Request) (*http.Response, error) {
 				if req.Header.Get("Authorization") != "" || req.Header.Get("Cookie") != "" {
 					t.Error("leaked credentials")
 				}
@@ -256,13 +249,13 @@ func TestSoopWire(t *testing.T) {
 					if req.URL.String() != soopOwnerAPI || string(raw) != "access_token=grant%2B123" {
 						t.Fatal("invalid owner lookup")
 					}
-					return ciResponse(200, soopTestOwner), nil
+					return fixtureResponse(200, soopTestOwner), nil
 				}
 				args, _ := url.ParseQuery(string(raw))
 				if req.URL.String() != soopGuestAPI+"owner" || args.Get("bid") != "owner" || args.Get("bno") != "123" || args.Get("access_token") != "" {
 					t.Fatal("invalid public lookup")
 				}
-				return ciResponse(200, soopTestGuest), nil
+				return fixtureResponse(200, soopTestGuest), nil
 			})
 			r, _ := soopTarget("owner/123")
 			var err error

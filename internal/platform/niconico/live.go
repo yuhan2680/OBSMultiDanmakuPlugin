@@ -159,10 +159,12 @@ func discover(ctx context.Context, client *http.Client, pageURL, room string) (s
 			}
 			var info struct {
 				Program struct {
-					NicoliveProgramID, Status  string
-					IsMemberOnly, IsPayProgram bool
+					NicoliveProgramID, Status         string
+					IsMemberOnly, IsPayProgram        bool
+					IsPrivate, IsTest, IsFollowerOnly bool
 				}
-				Site struct{ Relive struct{ WebSocketURL string } }
+				UserProgramWatch struct{ IsCountryRestrictionTarget bool }
+				Site             struct{ Relive struct{ WebSocketURL string } }
 			}
 			if json.Unmarshal([]byte(props), &info) != nil || info.Program.NicoliveProgramID != room {
 				return "", errFormat
@@ -176,7 +178,11 @@ func discover(ctx context.Context, client *http.Client, pageURL, room string) (s
 			default:
 				return "", errFormat
 			}
-			if info.Program.IsMemberOnly || info.Program.IsPayProgram || info.Site.Relive.WebSocketURL == "" {
+			// A public show can be hosted by a paid channel and can limit
+			// posting to followers. Check viewing restrictions on the show.
+			p := info.Program
+			if p.IsMemberOnly || p.IsPayProgram || p.IsPrivate || p.IsTest || p.IsFollowerOnly ||
+				info.UserProgramWatch.IsCountryRestrictionTarget || info.Site.Relive.WebSocketURL == "" {
 				return "", errAccess
 			}
 			// User-hosted programs and official broadcasts use distinct watch paths.

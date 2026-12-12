@@ -20,6 +20,17 @@ type fixtureTransport func(*http.Request) (*http.Response, error)
 
 func (f fixtureTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
+func useFixtureClient(t *testing.T, transport fixtureTransport) {
+	t.Helper()
+	original := client
+	client = &http.Client{Transport: transport, CheckRedirect: original.CheckRedirect}
+	t.Cleanup(func() { client = original })
+}
+
+func fixtureResponse(code int, raw string) *http.Response {
+	return &http.Response{StatusCode: code, Body: io.NopCloser(strings.NewReader(raw))}
+}
+
 func TestShowroomLiveAndOffline(t *testing.T) {
 	old := client
 	defer func() { client = old }()
@@ -31,14 +42,16 @@ func TestShowroomLiveAndOffline(t *testing.T) {
 			body := ""
 			switch r.URL.RequestURI() {
 			case "/api/room/profile?room_id=42":
-				body = `{"room_url_key":"abc"}`
+				body = `{"room_id":42,"room_url_key":"abc"}`
 			case "/api/room/status?room_url_key=abc":
 				body = `{"room_id":42,"is_live":false}`
 				if live {
-					body = `{"room_id":42,"is_live":true}`
+					body = `{"room_id":42,"room_url_key":"abc","is_live":true,"started_at":110,"live_id":86}`
 				}
+			case "/api/live/live_info?room_id=42":
+				body = `{"room_id":42,"live_id":86,"age_verification_status":0,"premium_room_type":0}`
 			case "/api/live/comment_log?room_id=42":
-				body = `{"comment_log":[{"name":"B","user_id":2,"created_at":120,"comment":"new"},{"name":"A","user_id":1,"created_at":111,"comment":"old"},{"name":"A","user_id":1,"created_at":111,"comment":"old"}]}`
+				body = `{"comment_log":[{"name":"old session","user_id":1,"created_at":100,"comment":"past"},{"name":"B","class_level":7,"user_id":2,"created_at":120,"comment":"new"},{"name":"A","user_id":1,"created_at":111,"comment":"old"},{"name":"A","user_id":1,"created_at":111,"comment":"old"}]}`
 			default:
 				t.Fatal(r.URL)
 			}
@@ -52,7 +65,7 @@ func TestShowroomLiveAndOffline(t *testing.T) {
 			}
 		})
 		cancel()
-		if live && (!errors.Is(err, context.Canceled) || len(out) != 2 || out[0].Text != "old" || out[1].AuthorID != "2") {
+		if live && (!errors.Is(err, context.Canceled) || len(out) != 2 || out[0].Text != "old" || out[1].AuthorID != "2" || out[1].Badges != "Lv. 7") {
 			t.Fatal(out, err)
 		}
 		if !live && (!errors.Is(err, chat.ErrWaiting) || len(out) != 0) {

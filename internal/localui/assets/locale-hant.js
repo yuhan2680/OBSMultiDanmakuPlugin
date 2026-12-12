@@ -1,6 +1,7 @@
 "use strict";
 // Traditional Chinese interface strings. Placeholders are filled with original values.
 const traditionalCatalog = {
+    "SHOWROOM 仅支持无需付费或年龄验证的公开直播，请在原站核对访问条件：operator action required": "SHOWROOM 僅支援無需付費或年齡驗證的公開直播，請在原站核對存取條件。",
     赠送订阅: "贈送訂閱",
     "SOOP 官方聊天室": "SOOP 官方聊天室",
     "SOOP 未开放此房间或授权已失效，请核对频道与访问权限": "SOOP 未開放此房間或授權已失效，請核對頻道與存取權限",

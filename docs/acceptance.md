@@ -12,6 +12,13 @@
 | 账号与协议 | YouTube 网页轮询、B 站 WBI 节点查询、账号匹配、NicoNico 评论和 AcFun 礼物均有本机样本。没有使用真实 OAuth、B 站 Cookie 或推流账号，本轮未向公网开播。 |
 | Windows | 隐藏原生窗口验证显示环境变化后的置顶和采集保护，以及扩展窗口分组。两台 Windows 虚拟机已验证六种 D3D11 显示组合中新弹幕的实时出现和清除。[全屏回归](overlay.md#全屏显示回归)Windows x64 单文件通过 FFmpeg 本机输入与正常退出测试。开发机上在独立目录启动，核对 Windows 模块及两个仅监听 IPv4 回环的服务，检查通过。 |
 
+### SHOWROOM 和 NicoNico
+
+- SHOWROOM 公开直播间以数字房间号进入，实时连接耗时 4.27 秒，在线 73.74 秒，收到 107 条文字和 26 条礼物。133 条记录均带等级，礼物均带数量。随后同一房间改为轮询，连接耗时 2.96 秒，在线 14.04 秒，读到 101 条带等级的评论。两次统计都包含入场时的近期记录，有重叠。未将目录点数折算为收入。
+- SHOWROOM 本机样本覆盖错误房号、别名变化、场次切换、权限信息缺失、收费、年龄限制、获取近期记录期间权限变化、错误节点和上场评论。实时连接和轮询都在交付近期记录前再次核对场次与权限。实时连接还会在收到数据或心跳时按分钟复核。
+- NicoNico 公开节目通过访客连接在 2.46 秒内进入，持续 83.54 秒，收到 35 条带时间的评论，其中 29 条带徽章。没有操作真实直播间的屏蔽设置。[N Air 用户屏蔽事件](https://github.com/n-air-app/nicolive-comment-protobuf/blob/ce9ba3c2fcbe4b775247c358dff0d1385b944d2e/proto/dwango/nicolive/chat/data/atoms/moderator.proto)使用本机样本验证。仅处理可核实节目、时间和用户标识的新增规则，忽略关键词、命令、移除规则和缺少用户标识的通知。保留赠礼和较新的消息，不尝试识别匿名用户。
+- 可在本机设置 `MULTISTREAM_TEST_SHOWROOM_ROOM`（别名或 `id_数字`）或 `MULTISTREAM_TEST_NICONICO_PROGRAM`（`lv数字`），对获准访问的公开直播运行 `go test -count=1 -v -run "TestShowroomLiveRead|TestNicoPublicProgram" ./internal/platform/extra ./internal/platform/niconico`。没有指定房间时会跳过。测试只输出耗时和各类消息数量，不上传内容。
+
 ### SOOP
 
 设置 `MULTISTREAM_TEST_SOOP_CHANNEL` 运行 `TestSoopLiveRead`，直接接入一间公开直播。85 秒内用 1.80 秒入场，随后 83.21 秒收到 108 条文字及 1 条带平台单位的礼物，109 条均含昵称。样本跨过一次心跳，只记录汇总数字。服务端对 WebSocket 升级请求头的大小写敏感，已验证标准 `Sec-WebSocket-Key` 成功，加入请求头回归测试。

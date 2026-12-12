@@ -145,7 +145,9 @@ func TestWatchHeartbeatViewRotationAndGifts(t *testing.T) {
 func TestUserBroadcastDiscovery(t *testing.T) {
 	const endpoint = "wss://a.live2.nicovideo.jp/unama/wsapi/v2/watch/456"
 	client := &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
-		data := `{"program":{"nicoliveProgramId":"lv5","status":"ON_AIR"},"site":{"relive":{"webSocketUrl":"` + endpoint + `"}}}`
+		data := `{"program":{"nicoliveProgramId":"lv5","status":"ON_AIR","commentFollowerOnlyMode":{"isEnabled":true}},` +
+			`"userProgramWatch":{"payment":{"hasTicket":false},"isCountryRestrictionTarget":false},"socialGroup":{"isPayChannel":true},` +
+			`"site":{"relive":{"webSocketUrl":"` + endpoint + `"}}}`
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`<script id="embedded-data" data-props="` + html.EscapeString(data) + `"></script>`))}, nil
 	})}
 	if got, err := discover(t.Context(), client, "https://live.nicovideo.jp/watch/lv5", "lv5"); err != nil || got != endpoint {
@@ -158,14 +160,22 @@ func TestProgramRestrictionsAndMalformedFrames(t *testing.T) {
 		props  string
 		expect error
 	}{
-		{`"status":"RELEASED"`, chat.ErrWaiting}, {`"status":"ENDED"`, chat.ErrEnded}, {`"status":"BEFORE_OPEN"`, chat.ErrWaiting}, {`"status":"ON_AIR","isMemberOnly":true`, chat.ErrAction},
+		{`"status":"RELEASED"`, chat.ErrWaiting},
+		{`"status":"ENDED"`, chat.ErrEnded},
+		{`"status":"BEFORE_OPEN"`, chat.ErrWaiting},
+		{`"status":"ON_AIR","isMemberOnly":true`, errAccess},
+		{`"status":"ON_AIR","isPayProgram":true`, errAccess},
+		{`"status":"ON_AIR","isPrivate":true`, errAccess},
+		{`"status":"ON_AIR","isTest":true`, errAccess},
+		{`"status":"ON_AIR","isFollowerOnly":true`, errAccess},
+		{`"status":"ON_AIR"},"userProgramWatch":{"isCountryRestrictionTarget":true`, errAccess},
 	} {
 		client := &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
 			v := `{"program":{"nicoliveProgramId":"lv5",` + tc.props + `},"site":{"relive":{"webSocketUrl":"wss://a.live2.nicovideo.jp/wsapi/v2/test"}}}`
 			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`<script id="embedded-data" data-props="` + html.EscapeString(v) + `"></script>`))}, nil
 		})}
 		if _, err := discover(t.Context(), client, "https://live.nicovideo.jp/watch/lv5", "lv5"); !errors.Is(err, tc.expect) {
-			t.Fatal(err)
+			t.Fatalf("program %s: got %v, want %v", tc.props, err, tc.expect)
 		}
 	}
 	for _, raw := range []string{"http://mpn.live.nicovideo.jp/data/segment/x", "https://evil.example/data/segment/x", "https://mpn.live.nicovideo.jp@bad.test/data/segment/x", "https://mpn.live.nicovideo.jp/data/backward/x"} {

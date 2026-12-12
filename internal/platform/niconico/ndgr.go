@@ -97,6 +97,7 @@ func message(raw []byte, room string, emit func(chat.Event)) error {
 	if err != nil {
 		return err
 	}
+	verifiedOrigin := false
 	if ref := meta[3].data; ref != nil {
 		origin, err := decode(ref)
 		if err != nil {
@@ -109,6 +110,7 @@ func message(raw []byte, room string, emit func(chat.Event)) error {
 		if n := source[1].number; n != 0 && room != "lv"+strconv.FormatUint(n, 10) {
 			return nil
 		}
+		verifiedOrigin = source[1].number != 0
 	}
 	// Check the origin before processing control frames, too.
 	// ChunkedMessage.state -> NicoliveState.program_status -> ProgramStatus.state.
@@ -139,6 +141,15 @@ func message(raw []byte, room string, emit func(chat.Event)) error {
 	}
 	if sec := stamp[1].number; sec > 0 && sec <= 253402300799 && stamp[2].number < 1e9 {
 		e.PublishedAt = time.Unix(int64(sec), int64(stamp[2].number)).UTC()
+	}
+	if update := msg[19].data; update != nil {
+		if verifiedOrigin && len(msg) == 1 && !e.PublishedAt.IsZero() && e.EventID != "" {
+			if id := blockedCommenter(update); id != "" {
+				e.AuthorID, e.Clear = id, chat.ClearUserComments
+				emit(e)
+			}
+		}
+		return nil
 	}
 	if err := liveEvent(msg, &e); err != nil {
 		return err
@@ -294,10 +305,11 @@ func follow(ctx context.Context, client *http.Client, room, view string, emit fu
 	slots := make(chan struct{}, 2)
 	var initial sync.Once
 	var mu sync.Mutex
+	var moderation commentCutoffs
 	publish := func(e chat.Event) {
 		mu.Lock()
 		defer mu.Unlock()
-		if ctx.Err() == nil {
+		if ctx.Err() == nil && moderation.accept(e) {
 			emit(e)
 		}
 	}

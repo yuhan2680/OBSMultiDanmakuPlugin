@@ -28,36 +28,14 @@ type srGift struct {
 type catalog map[[2]int64]srGift
 
 func ShowroomLive(ctx context.Context, c chat.Config, emit Emit, report Report) error {
-	query, err := showroomQuery(ctx, c.Room)
+	room, query, err := resolveShowroom(ctx, c.Room)
 	if err != nil {
 		return err
 	}
-	var room srStatus
-	if err = request(ctx, srAPI+"room/status?"+query, nil, &room); err != nil {
-		return err
-	}
-	if room.ID <= 0 {
-		return protocolError
-	}
-	if !room.Live {
-		return chat.ErrWaiting
-	}
-	if room.LiveID <= 0 || room.Host != srHost || !srKey.MatchString(room.Key) {
+	if room.Host != srHost || !srKey.MatchString(room.Key) {
 		return protocolError
 	}
 	id := strconv.FormatInt(room.ID, 10)
-	var info struct {
-		Room    int64 `json:"room_id"`
-		Live    int64 `json:"live_id"`
-		Premium int   `json:"premium_room_type"`
-		AgeGate int   `json:"age_verification_status"`
-	}
-	if err = request(ctx, srAPI+"live/live_info?room_id="+id, nil, &info); err != nil {
-		return err
-	}
-	if info.Room != room.ID || info.Live != room.LiveID || info.Premium != 0 || info.AgeGate != 0 {
-		return protocolError
-	}
 	var listing struct{ Normal []srGift }
 	gifts := catalog{}
 	// The catalog is optional. Keep ID/count when no public gift name is known.
@@ -124,15 +102,14 @@ func showroomSession(ctx context.Context, endpoint string, room srStatus, alias,
 			if !bytes.Equal(raw, []byte("ACK\tshowroom")) && !bytes.HasPrefix(raw, prefix) {
 				return protocolError
 			}
+			comments, snapshotErr := showroomComments(ctx, room.ID)
+			if err := room.checkAccess(ctx); err != nil {
+				return err
+			}
 			connected = true
 			report("CONNECTED", "")
-			if comments, err := showroomComments(ctx, room.ID); err == nil {
-				emitComments(comments, alias, nil, emit)
-			}
-		}
-		if bytes.HasPrefix(raw, prefix) {
-			if e, ok := srEvent(raw[len(prefix):], alias, gifts); ok {
-				emit(e)
+			if snapshotErr == nil {
+				emitComments(comments, alias, room.Started, nil, emit)
 			}
 		}
 		if time.Since(lastCheck) >= time.Minute {
@@ -143,13 +120,24 @@ func showroomSession(ctx context.Context, endpoint string, room srStatus, alias,
 			if current.ID != room.ID {
 				return protocolError
 			}
-			if !current.Live || current.LiveID != room.LiveID {
+			if !current.Live || current.LiveID != room.LiveID || current.Started != room.Started {
 				return chat.ErrEnded
 			}
-			if current.Key != room.Key {
+			if err := room.checkAccess(ctx); err != nil {
+				return err
+			}
+			if current.Alias != room.Alias {
+				return protocolError
+			}
+			if current.Key != room.Key || current.Host != room.Host {
 				return errors.New("直播节点已更新")
 			}
 			lastCheck = time.Now()
+		}
+		if bytes.HasPrefix(raw, prefix) {
+			if e, ok := srEvent(raw[len(prefix):], alias, gifts); ok && e.PublishedAt.Unix() >= room.Started {
+				emit(e)
+			}
 		}
 	}
 }
@@ -164,12 +152,13 @@ func srEvent(body []byte, room string, gifts catalog) (chat.Event, bool) {
 		GiftType int64       `json:"gt"`
 		Count    int64       `json:"n"`
 		Created  int64       `json:"created_at"`
+		Level    int64       `json:"cl"`
 	}
-	if json.Unmarshal(body, &d) != nil || d.Created <= 0 || d.UID == "" {
+	if json.Unmarshal(body, &d) != nil || d.Created <= 0 || d.Created > 253402300799 || d.UID == "" {
 		return chat.Event{}, false
 	}
 	if d.Type == 1 && d.Comment != "" {
-		return (srComment{d.UID, d.Author, d.Comment, d.Created}).event(room), true
+		return (srComment{UID: d.UID, Name: d.Author, Comment: d.Comment, Created: d.Created, Level: d.Level}).event(room), true
 	}
 	if d.Type != 2 || d.Gift < 1 || d.Count < 1 {
 		return chat.Event{}, false
@@ -179,13 +168,16 @@ func srEvent(body []byte, room string, gifts catalog) (chat.Event, bool) {
 	if name == "" {
 		name = "Gift #" + strconv.FormatInt(d.Gift, 10)
 	}
-	e := chat.Event{RoomID: room, Kind: "gift", Text: name, AuthorID: d.UID.String(), AuthorName: d.Author, PublishedAt: time.Unix(d.Created, 0).UTC(), SourceUnits: fmt.Sprintf("× %d", d.Count)}
+	e := chat.Event{RoomID: room, Kind: "gift", Text: name, AuthorID: d.UID.String(), AuthorName: d.Author, Badges: srLevel(d.Level), PublishedAt: time.Unix(d.Created, 0).UTC(), SourceUnits: fmt.Sprintf("× %d", d.Count)}
 	// Catalog points are a nominal per-item value. Do not convert to money.
 	if gift.Points > 0 {
 		e.SourceUnits += fmt.Sprintf(" · %d pt / 1", gift.Points)
 	}
 	if gift.Free {
-		e.Badges = "Free"
+		if e.Badges != "" {
+			e.Badges += " · "
+		}
+		e.Badges += "Free"
 	}
 	return e, true
 }
