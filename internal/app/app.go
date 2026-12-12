@@ -40,6 +40,10 @@ type job struct {
 	callback       *oauth.CallbackReceiver
 }
 type App struct {
+	kick            *kickTransfer           // separate from the chat job, guarded by op
+	kickStatus      KickStatus              // non-sensitive SSE state, guarded by mu
+	kickReply       *oauth.CallbackReceiver // guarded by mu
+	kickWatch       sync.WaitGroup
 	twit            *twitSession       // in-memory TwitCasting credentials and output, guarded by op
 	twitStatus      TwitStatus         // sanitized copy guarded by mu
 	Check           *livecheck.Tracker // nil outside an isolated -live-check session
@@ -126,10 +130,11 @@ func (a *App) status(profileID string) map[string]any {
 	studio := a.studioStatus
 	bili := a.biliStatus
 	twit := a.twitStatus
+	kick := a.kickStatus
 	a.mu.Unlock()
 	mix, until := a.Events.MixStatus()
 	return map[string]any{"biliLive": bili, "configRevision": a.store.Revision(), "emoteSession": a.EmoteCache().Session, "youtubeMixCandidate": a.Events.MixCandidate(), "youtubeMixSession": mix, "youtubeMixUntil": until, "profileID": profileID, "extraRooms": settings.Extra, "extraModes": settings.ExtraModes, "extraReady": a.extraReady(settings), "rooms": rooms, "armed": m.Input != "IDLE", "obsURL": fmt.Sprintf("rtmp://127.0.0.1:%d/live", settings.Port),
-		"twitcasting": twit, "input": map[string]any{"state": m.Input, "error": m.Error, "bitrate": m.InputBitrate, "codec": m.Codec, "uptime": m.Uptime}, "outputs": m.Targets, "chats": states, "setups": setups, "studio": studio}
+		"kickOutput": kick, "twitcasting": twit, "input": map[string]any{"state": m.Input, "error": m.Error, "bitrate": m.InputBitrate, "codec": m.Codec, "uptime": m.Uptime}, "outputs": m.Targets, "chats": states, "setups": setups, "studio": studio}
 }
 
 func (a *App) Diagnostics() diagnostics.Report {
@@ -792,6 +797,9 @@ func safeDetail(err error, fallback string) string {
 func (a *App) Callback(id string, c chat.Callback) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if id == kickID {
+		return a.kickReply != nil && a.kickReply.Accept(c)
+	}
 	j := a.jobs[id]
 	if (id != "twitch" && id != twitID) || j == nil || a.states[id].State != "AUTHORIZING" {
 		return false
@@ -813,4 +821,5 @@ func (a *App) Close() {
 	a.op.Unlock()
 	a.studioWatch.Wait()
 	a.biliWatch.Wait()
+	a.kickWatch.Wait()
 }

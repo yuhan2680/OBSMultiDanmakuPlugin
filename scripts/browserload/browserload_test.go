@@ -100,7 +100,9 @@ func startWithLaunch(t *testing.T, script, size string, store *config.Store, lau
 	result := make(chan json.RawMessage, 1)
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != host {
-			http.Error(w, "wrong host", http.StatusForbidden)
+			// The production listener decides which OAuth callback aliases are
+			// accepted. Never expose the test-only routes on an alternate host.
+			console.ServeHTTP(w, r)
 			return
 		}
 		switch r.URL.Path {

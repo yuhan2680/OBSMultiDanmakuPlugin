@@ -20,6 +20,11 @@ func (s *Server) sourceCommand(w http.ResponseWriter, r *http.Request, p string)
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
 	switch p {
+	case "/api/rooms/kick":
+		var cmd app.KickCommand
+		if body(w, r, &cmd, false) {
+			reply(w, s.app.KickAction(r.Header.Get("X-Profile-ID"), r.Header.Get("X-Config-Revision"), cmd))
+		}
 	case "/api/rooms/twitcasting":
 		var cmd app.TwitCommand
 		if body(w, r, &cmd, false) {

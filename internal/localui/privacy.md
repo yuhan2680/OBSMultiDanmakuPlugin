@@ -14,6 +14,8 @@ OBS 多平台直播台由主播在自己的设备上运行。设置、凭据引�
 
 TwitCasting 的主播授权可选。程序核对应用和频道，只为该主播读取礼物和按需取得推流信息。主播令牌、带签名的服务器和推流码仅保留在内存。清除本机授权会停止这一转推并清除该频道的聊天记录。应用凭据需另行清除。请在 TwitCasting 账户的应用设置中解除平台授权。
 
+Kick 主播取码与聊天相互独立。取码时只请求频道与推流码读取权限。应用密钥和平台令牌只用于本次请求。核对频道后，推流地址和密钥仅保存在内存。清除推流信息将停用该路，解除平台授权需在 Kick 账号中另行操作。
+
 选用 N Air 或本机接收时，只有掌握本次配对信息的程序才能提交事件。选用 TikFinity 时会连接本机运行的第三方应用。请核对账号和来源，并在使用前了解该应用与平台共享的数据。停止本机接收后，请按需另行关闭外部工具。
 
 可选的哔哩哔哩 Web 登录凭据与推流凭据采用相同的存储方式。AcFun 的访客连接使用独立子进程。扩展房间标识和协议选择随直播方案保存和导出，官方接口凭据默认只在本次运行中保留。可选浏览器扩展只在手动开启后转发选定公开区域的新增作者、评论文字和主动选择的互动类型、消息编号、徽章、表情文字、金额、单位及撤回标记，不读取 Cookie。请勿选择私聊、付费区或个人资料。关闭接收或切换方案会使该接收会话失效。
@@ -25,6 +27,8 @@ TwitCasting 的主播授权可选。程序核对应用和频道，只为该主�
 ## 繁體中文
 
 僅在主動啟動「實播聯調」時，程式建立暫存目錄，憑證只保留在記憶體中。退出後清理暫存方案，並在啟動目錄或使用者目錄產生本機 JSON 報告，包含系統和版本、開始時間、時長、連線與授權計數、核對項目及退出結果。報告不含帳戶、金鑰、房間、聊天內容或連接埠號碼，不會自動上傳。請自行刪除不再需要的報告。強制結束可能留下暫存設定。
+
+Kick 實況主取碼與聊天彼此獨立。取碼時僅請求頻道和串流金鑰讀取權限。應用程式密鑰和平台權杖僅用於本次請求。核對頻道後，串流網址和金鑰只保存在記憶體。清除串流資訊將停用該路，解除平台授權請在 Kick 帳戶中另行操作。
 
 TwitCasting 的實況主授權可選。程式核對應用程式和頻道，只為該實況主讀取禮物，並按需取得串流資訊。實況主權杖、含簽章的伺服器網址和串流金鑰僅保留在記憶體。清除本機授權會停止這一路轉推並清除該頻道的聊天記錄。應用程式憑證需另行清除。請在 TwitCasting 帳戶的應用程式設定中解除平台授權。
 
@@ -51,6 +55,8 @@ If you select an official webhook service, the authorized platform sends chat, i
 Optional Bilibili partner broadcasts send authorization data, display name, account ID and broadcast credentials through your chosen server. Use a trusted operator only. Pairing creates a session. Temporary stream URLs and OAuth tokens stay out of profiles. Going live requires confirmation and sending OBS media requires enabling output. Ending the broadcast or revoking access clears the corresponding server session.
 
 The console runs on the broadcaster’s computer. It sends OBS audio and video directly to selected stream endpoints. When a chat connection is enabled, it retrieves the channel, broadcast and chat data needed for that connection, including message text, names and provider events. Optional live detection queries the selected service in the background. Reading an ingest key and sending a message require separate operator actions. The broadcaster controls visibility in the platform’s own dashboard.
+
+Kick stream key lookup is independent of chat and only requests read access to the channel and stream key. The client secret and OAuth tokens are used for that lookup only. After verification, the address and key stay in memory. Forgetting the key stops that output. To revoke platform access, remove the app in your Kick account.
 
 The system keyring holds credentials unless the operator chooses session-only storage. The OBS pairing password stays in memory for the connection. Up to 5,000 chat events are retained in memory, with YouTube events removed after approximately 29 days. Exiting the app clears the session. Clearing local history leaves the original platform messages intact. The operator can explicitly export one channel’s messages and is responsible for deleting the downloaded file. Redacted diagnostics contain environment information, states and counters. Syncing emotes contacts the selected providers. Enabling release notices contacts this repository’s GitHub Releases endpoint.
 

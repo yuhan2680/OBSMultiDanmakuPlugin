@@ -79,6 +79,15 @@ func targetURL(id, base, key string) (*url.URL, error) {
 	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
 	domain := func(s string) bool { return host == s || strings.HasSuffix(host, "."+s) }
 	switch id {
+	case "kick":
+		// The creator lookup returns an RTMPS server, never a combined
+		// publish URL. Keep the key separate from the application path.
+		if u.Scheme != "rtmps" || (u.Port() != "" && u.Port() != "443") ||
+			!strings.HasSuffix(host, ".global-contribute.live-video.net") ||
+			strings.TrimSuffix(u.EscapedPath(), "/") != "/app" ||
+			u.RawQuery != "" || u.ForceQuery || key == "" || strings.ContainsAny(key, "/?") {
+			return nil, errEndpoint
+		}
 	case "twitcasting":
 		if !strings.HasSuffix(host, ".twitcasting.tv") {
 			return nil, errEndpoint

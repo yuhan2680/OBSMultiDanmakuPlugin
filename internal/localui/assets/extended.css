@@ -134,13 +134,34 @@
 .tc-buttons[aria-busy] {
   opacity: 0.7;
 }
-.tc-buttons [data-twit="start"] {
+.tc-buttons :is([data-twit="start"], [data-kick="start"]) {
   color: var(--accent);
   font-weight: 600;
 }
-.tc-buttons [data-twit="stop"] {
+.tc-buttons :is([data-twit="stop"], [data-kick="stop"]) {
   color: var(--warn);
   font-weight: 600;
+}
+.kick-creator summary {
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+.kick-creator .tc-control {
+  margin: 6px 0;
+}
+.kick-credentials:not([hidden]),
+.kick-credentials label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.kick-credentials input {
+  min-width: 0;
+  width: 100%;
+}
+.kick-creator .tc-result[data-error="true"] {
+  color: var(--warn);
 }
 .local-guide:not([hidden]) {
   display: grid;

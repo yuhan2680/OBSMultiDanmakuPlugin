@@ -717,6 +717,7 @@ namespace ExtraRooms {
     if (site.protocols.length > 1) root.append(protocolPanel(card));
     if (id === "twitcasting" && mode === "official")
       root.append(TwitCasting.panel(room));
+    if (id === "kick") root.append(KickOutput.panel(room));
     if (localHint(mode)) root.append(localGuide(card));
     if (mode === "tikfinity") {
       const how = node("div", "extra-how", tikHint());

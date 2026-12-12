@@ -175,28 +175,26 @@ namespace Destinations {
     canvas.height = 48;
     canvas.setAttribute("aria-label", label + I18n.t("最近输出码率"));
     const detail = node("p", "help");
-    article.append(
-      legend,
-      canvas,
-      detail,
-      button(I18n.t("检查接入点"), async () => {
-        const r = await http<{ elapsedMs: number; tls: boolean }>(
-          "/api/destinations/" + id + "/probe",
-          "POST",
-          {},
-        );
-        notify(
-          label +
-            " · " +
-            (r.tls ? "RTMPS" : "RTMP") +
-            I18n.t(" 握手成功，耗时 ") +
-            r.elapsedMs +
-            " ms。",
-          true,
-        );
-      }),
-    );
-    if (id === "twitcasting") article.querySelector("button")?.remove();
+    article.append(legend, canvas, detail);
+    if (id !== "twitcasting" && id !== "kick")
+      article.append(
+        button(I18n.t("检查接入点"), async () => {
+          const r = await http<{ elapsedMs: number; tls: boolean }>(
+            "/api/destinations/" + id + "/probe",
+            "POST",
+            {},
+          );
+          notify(
+            label +
+              " · " +
+              (r.tls ? "RTMPS" : "RTMP") +
+              I18n.t(" 握手成功，耗时 ") +
+              r.elapsedMs +
+              " ms。",
+            true,
+          );
+        }),
+      );
     charts.append(article);
     const c = { canvas, legend, detail, samples: [], stamp: 0, alerted: 0 };
     history.set(id, c);
@@ -209,6 +207,7 @@ namespace Destinations {
       ...(statusData?.twitcasting?.ready
         ? [{ id: "twitcasting", label: "TwitCasting" }]
         : []),
+      ...(statusData?.kickOutput?.ready ? [{ id: "kick", label: "Kick" }] : []),
     ];
     for (const [id, c] of history) {
       if (!list.some((t) => t.id === id)) {
@@ -272,7 +271,10 @@ namespace Destinations {
   export function status(outputs: Partial<Record<string, Health>>) {
     latest = outputs;
     if (!listing) return;
-    if (!!statusData?.twitcasting?.ready !== history.has("twitcasting"))
+    if (
+      !!statusData?.twitcasting?.ready !== history.has("twitcasting") ||
+      !!statusData?.kickOutput?.ready !== history.has("kick")
+    )
       syncCharts();
     for (const badge of listing.querySelectorAll<HTMLElement>(
       "[data-custom-state]",

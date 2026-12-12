@@ -47,9 +47,12 @@ namespace I18n {
         : language === "zh-TW"
           ? traditionalCatalog
           : undefined;
-    return catalog && Object.prototype.hasOwnProperty.call(catalog, key)
-      ? catalog[key]
-      : key.replace(/：operator action required$/, "");
+    if (catalog && Object.prototype.hasOwnProperty.call(catalog, key))
+      return catalog[key];
+    const plain = key.replace(/：operator action required$/, "");
+    return catalog && Object.prototype.hasOwnProperty.call(catalog, plain)
+      ? catalog[plain]
+      : plain;
   }
   export function f(key: string, ...args: unknown[]): string {
     return t(key).replace(/\{(\d+)\}/g, (placeholder, index) =>

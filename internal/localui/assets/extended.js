@@ -477,6 +477,8 @@ var ExtraRooms;
             root.append(protocolPanel(card));
         if (id === "twitcasting" && mode === "official")
             root.append(TwitCasting.panel(room));
+        if (id === "kick")
+            root.append(KickOutput.panel(room));
         if (localHint(mode))
             root.append(localGuide(card));
         if (mode === "tikfinity") {

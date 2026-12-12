@@ -30,35 +30,45 @@ func clientContext(ctx context.Context) context.Context {
 }
 
 func Authorize(ctx context.Context, settings chat.Config, conf oauth2.Config, launch func(string) error, callbacks <-chan chat.Callback, opts ...oauth2.AuthCodeOption) error {
+	token, err := TemporaryToken(ctx, conf, launch, callbacks, opts...)
+	if err != nil {
+		return err
+	}
+	return StoreGrant(settings, token)
+}
+
+// TemporaryToken obtains a grant without writing a browser authorization or
+// a refresh token to the credential store. The caller limits its lifetime.
+func TemporaryToken(ctx context.Context, conf oauth2.Config, launch func(string) error, callbacks <-chan chat.Callback, opts ...oauth2.AuthCodeOption) (*oauth2.Token, error) {
 	if conf.ClientID == "" {
-		return fmt.Errorf("请先填写 OAuth Client ID：%w", chat.ErrAction)
+		return nil, fmt.Errorf("请先填写 OAuth Client ID：%w", chat.ErrAction)
 	}
 	ctx, cancel := context.WithTimeout(clientContext(ctx), 5*time.Minute)
 	defer cancel()
 	state, verifier := oauth2.GenerateVerifier(), oauth2.GenerateVerifier()
 	opts = append(opts, oauth2.S256ChallengeOption(verifier))
 	if err := launch(conf.AuthCodeURL(state, opts...)); err != nil {
-		return fmt.Errorf("无法打开系统浏览器，请检查默认浏览器：%w", chat.ErrAction)
+		return nil, fmt.Errorf("无法打开系统浏览器，请检查默认浏览器：%w", chat.ErrAction)
 	}
 	for {
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("授权已取消或超时，请重新授权：%w", chat.ErrAction)
+			return nil, fmt.Errorf("授权已取消或超时，请重新授权：%w", chat.ErrAction)
 		case cb, ok := <-callbacks:
 			if !ok {
-				return errors.New("授权窗口已关闭")
+				return nil, errors.New("授权窗口已关闭")
 			}
 			if subtle.ConstantTimeCompare([]byte(state), []byte(cb.State)) != 1 {
 				continue
 			}
 			if cb.Code == "" {
-				return fmt.Errorf("授权未获同意，请重新授权：%w", chat.ErrAction)
+				return nil, fmt.Errorf("授权未获同意，请重新授权：%w", chat.ErrAction)
 			}
 			token, err := conf.Exchange(ctx, cb.Code, oauth2.VerifierOption(verifier))
 			if err != nil {
-				return tokenError(err)
+				return nil, tokenError(err)
 			}
-			return StoreGrant(settings, token)
+			return token, nil
 		}
 	}
 }

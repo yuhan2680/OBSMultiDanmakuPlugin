@@ -20,6 +20,7 @@
     "rooms.ts",
     "extended.ts",
     "twitcasting.ts",
+    "kick-output.ts",
     "destinations.ts"
   ]
 }

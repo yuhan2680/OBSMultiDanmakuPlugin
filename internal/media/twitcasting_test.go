@@ -24,6 +24,9 @@ func TestTwitCastingKeepsServerSignatureSeparateFromPublishName(t *testing.T) {
 			if err := e.SetTarget("twitcasting", base, "c:chan", true); err != nil {
 				t.Fatal(err)
 			}
+			if err := e.SetTarget("kick", "rtmps://server.global-contribute.live-video.net:443/app/", "opaque-key", true); err != nil {
+				t.Fatal(err)
+			}
 		}
 		if first {
 			toggle()
@@ -42,6 +45,13 @@ func TestTwitCastingKeepsServerSignatureSeparateFromPublishName(t *testing.T) {
 		e.RemoveTarget("twitcasting")
 		if _, ok := e.Status().Targets["twitcasting"]; ok {
 			t.Fatal("session still present")
+		}
+		if _, ok := e.Status().Targets["kick"]; !ok {
+			t.Fatal("other creator output was removed")
+		}
+		e.RemoveTarget("kick")
+		if len(e.Status().Targets) != 12 {
+			t.Fatal("expected four built-in and eight custom targets")
 		}
 	}
 }

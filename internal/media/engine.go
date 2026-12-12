@@ -221,6 +221,10 @@ func (e *Engine) stop(onlyStandby bool) bool {
 	return true
 }
 
+func temporaryTarget(id string) bool {
+	return id == "twitcasting" || id == "kick"
+}
+
 func (e *Engine) SetTarget(id, baseURL, key string, enabled bool) error {
 	var u *url.URL
 	var err error
@@ -234,13 +238,14 @@ func (e *Engine) SetTarget(id, baseURL, key string, enabled bool) error {
 	defer e.mu.Unlock()
 	t, ok := e.targets[id]
 	if !ok {
-		// One optional in-memory TwitCasting endpoint is separate from the
-		// eight custom targets and is removed when the grant is discarded.
-		customCount := len(e.targets) - 4
-		if e.targets["twitcasting"] != nil {
-			customCount--
+		// A creator endpoint never consumes a custom destination slot.
+		customCount := 0
+		for existing := range e.targets {
+			if config.IsCustomID(existing) {
+				customCount++
+			}
 		}
-		if id != "twitcasting" && (!config.IsCustomID(id) || customCount >= 8) {
+		if !temporaryTarget(id) && (!config.IsCustomID(id) || customCount >= 8) {
 			return errEndpoint
 		}
 		t = &target{status: TargetStatus{State: "DISABLED"}}
@@ -261,7 +266,7 @@ func (e *Engine) SetTarget(id, baseURL, key string, enabled bool) error {
 // RemoveTarget invalidates queued media and pending callbacks before a custom
 // destination disappears from the operator's list.
 func (e *Engine) RemoveTarget(id string) {
-	if !config.IsCustomID(id) && id != "twitcasting" {
+	if !config.IsCustomID(id) && !temporaryTarget(id) {
 		return
 	}
 	e.mu.Lock()

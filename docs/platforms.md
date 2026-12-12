@@ -43,6 +43,10 @@ Twitch 的 [EventSub 通知](https://dev.twitch.tv/docs/chat/irc-migration/)与 
 3. 用自己的主播账号打开互动应用中心，找到「身份码」并复制到「主播身份码」。需要核对目标房间时，在「直播间号」填平台返回的实际数字房间号。保存应用 ID、两项开发密钥、身份码和批准状态，然后在哔哩哔哩聊天栏点击「连接聊天」。[互动应用中心](https://play-live.bilibili.com/) · [身份码与项目 ID 常见问题](https://open-live.bilibili.com/document/5dffc297-6fd2-41ff-bd45-6e8b89e2a68e)
 4. 程序使用签名请求开启互动场次，按返回的房间和 WebSocket 地址连接，接收官方文本弹幕。断开时会尝试结束场次。若提示结束未确认，请在开放平台检查上一场次，再重新连接。若主播刷新了身份码或轮换了开发密钥，请更新本机对应字段。[项目开启、心跳与结束](https://open-live.bilibili.com/document/eba8e2e1-847d-e908-2e5c-7a1ec7d9266f)
 
+## Kick
+
+[网页只读与官方事件](rooms.md)供聊天使用。要取得主播本人频道的推流码，在直播间卡片选择 **Kick 主播取码**，使用本机回调。程序不保存这个流程的应用密钥和令牌。[设置与停止方法](kick-ingest.md)
+
 ## TwitCasting
 
 在频道卡片中配置应用。公开评论只需应用读取权限，接收礼物需主播本人授权，取得临时推流信息还需 Broadcast 权限。仅从当前会话读取已核对频道的推流信息。开启明文 RTMP 前须另行确认。[设置与限制](twitcasting.md)

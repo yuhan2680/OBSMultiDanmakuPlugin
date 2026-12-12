@@ -107,6 +107,10 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice, desktopConfirme
 		if id == twitID && a.twit != nil && a.twit.status.Enabled {
 			return RoomConnection{}, errTwitStop
 		}
+		changedRoom := settings.Extra[id] != r.Room
+		if changedRoom && id == kickID && a.kick != nil && a.kick.status.Enabled {
+			return RoomConnection{}, errKickStop
+		}
 		replacing := settings.Extra[id] != ""
 		if mode != settings.ExtraMode(id) {
 			if settings.ExtraModes == nil {
@@ -120,6 +124,9 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice, desktopConfirme
 		settings.Extra[id] = r.Room
 		if err := a.store.Update(&settings, nil, false); err != nil {
 			return RoomConnection{}, err
+		}
+		if changedRoom && id == kickID {
+			a.forgetKick()
 		}
 		a.closeExtra(id)
 		if replacing {
@@ -199,6 +206,7 @@ func (a *App) closeExtra(id string) {
 }
 
 func (a *App) stopExtra() {
+	a.forgetKick()
 	for id := range a.store.Settings().Extra {
 		a.closeExtra(id)
 	}
@@ -231,6 +239,9 @@ func (a *App) ExtraAction(profile, id, room, action string) error {
 		if id == twitID && a.twit != nil && a.twit.status.Enabled {
 			return errTwitStop
 		}
+		if id == kickID && a.kick != nil && a.kick.status.Enabled {
+			return errKickStop
+		}
 		delete(s.Extra, id)
 		delete(s.ExtraModes, id)
 		changes := map[string]string{}
@@ -239,6 +250,9 @@ func (a *App) ExtraAction(profile, id, room, action string) error {
 		}
 		if err := a.store.Update(&s, changes, false); err != nil {
 			return err
+		}
+		if id == kickID {
+			a.forgetKick()
 		}
 		a.closeExtra(id)
 		a.resetEmotes()
