@@ -2,6 +2,7 @@ package extra
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -133,8 +134,15 @@ func kickEvent(room string, ids kickRoom, name string, raw []byte) (chat.Event, 
 		}
 		e.Kind, e.Text = "gift", strings.TrimSpace(d.Gift.Name+" "+note)
 		e.Amount = &chat.Money{Decimal: strconv.FormatInt(d.Gift.Amount, 10), Currency: "KICKs"}
-		if tx := kickID(d.Transaction); tx != "" {
-			e.EventID = "kicks:" + tx
+		tx := kickID(d.Transaction)
+		if tx == "" {
+			tx = e.EventID
+		}
+		if tx != "" {
+			// Preserve replay protection without including the raw payment
+			// reference in browser events or saved chat.
+			digest := sha256.Sum256([]byte(tx))
+			e.EventID = fmt.Sprintf("kicks:%x", digest[:16])
 		}
 	case "RewardRedeemedEvent":
 		title := d.RewardTitle

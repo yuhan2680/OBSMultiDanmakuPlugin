@@ -211,7 +211,9 @@ func (a *App) watchInput() {
 			return
 		case <-tick.C:
 			if !time.Now().Before(nextDiscovery) {
-				a.Events.ExpireYouTube(time.Now())
+				now := time.Now()
+				a.Events.Expire(now)
+				a.emoteCache.Load().Expire(now)
 				nextDiscovery = time.Now().Add(15 * time.Second)
 				a.op.Lock()
 				for _, t := range a.store.Settings().Targets {

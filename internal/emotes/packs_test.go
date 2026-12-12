@@ -114,6 +114,64 @@ func TestManifestRateLimitAndRasterValidation(t *testing.T) {
 	}
 }
 
+func TestTwitchPackExpiry(t *testing.T) {
+	for _, read := range []string{"timer", "image", "snapshot"} {
+		c := New()
+		defer c.Close()
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+			t.Fatal(err)
+		}
+		c.client.Transport = transport(func(r *http.Request) (*http.Response, error) {
+			if r.URL.String() != imageURL("twitch", "25") {
+				t.Fatal("unexpected image")
+			}
+			return fixture(200, buf.Bytes()), nil
+		})
+		start := time.Now()
+		if _, err := c.Sync(t.Context(), "twitch", func(context.Context) ([]Item, error) {
+			return []Item{{ID: "25", Name: "Kappa"}}, nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.Import("twitch", "[local]", buf.Bytes()); err != nil {
+			t.Fatal(err)
+		}
+		items, rev := c.Snapshot()
+		pack := c.packs["twitch"]
+		if len(items) != 2 || rev != 2 || pack.expires.Before(start.Add(23*time.Hour)) || pack.expires.After(time.Now().Add(23*time.Hour)) {
+			t.Fatal("cache lifetime")
+		}
+		if c.Expire(start.Add(22*time.Hour)) != rev {
+			t.Fatal("early removal")
+		}
+		if read == "timer" {
+			c.Expire(start.Add(24 * time.Hour))
+		} else {
+			pack.expires = start.Add(-time.Hour)
+			c.packs["twitch"] = pack
+			if read == "image" {
+				if _, ok := c.Image("twitch", "25"); ok {
+					t.Fatal("expired image")
+				}
+			}
+		}
+		items, updated := c.Snapshot()
+		if len(items) != 1 || items[0].Provider != "twitch-local" || updated != rev+1 {
+			t.Fatal("wrong cache cleared or version not advanced")
+		}
+		if _, ok := c.Image("twitch", "25"); ok {
+			t.Fatal("CDN asset still readable")
+		}
+		if _, ok := c.Image("twitch-local", items[0].ID); !ok {
+			t.Fatal("local asset missing")
+		}
+		if c.Clear() != nil || c.Expire(time.Now()) != updated+1 {
+			t.Fatal("clear not visible")
+		}
+	}
+}
+
 func TestLocalImportsArePlatformScopedAndAtomicallyReplaced(t *testing.T) {
 	var small, large bytes.Buffer
 	_ = png.Encode(&small, image.NewRGBA(image.Rect(0, 0, 8, 8)))

@@ -122,6 +122,7 @@ async function http(path, method = "GET", payload) {
             (inSettings ||
                 path.startsWith("/api/targets/") ||
                 path.startsWith("/api/destinations/") ||
+                path === "/api/chat/export" ||
                 path === "/api/platform/setup" ||
                 path === "/api/session/start" ||
                 path === "/api/rooms/twitcasting" ||
@@ -322,8 +323,7 @@ function render(s) {
         s.statusSerial < statusData.statusSerial)
         return;
     if (cfg && cfg.profileID !== s.profileID) {
-        EmotePacks.session = "";
-        EmotePacks.setItems([]);
+        EmotePacks.reset("");
         ChatViews.snapshot([]);
         location.reload();
         return;
@@ -416,7 +416,7 @@ function render(s) {
         input.bitrate > 0 && enabled > 0
             ? I18n.f("{0} 路输出预计占用 {1} 上行，建议可用上行至少 {2}。", enabled, bitrate(input.bitrate * enabled), bitrate(input.bitrate * enabled * 1.3))
             : I18n.t("6 Mbps × 3 路输出约需 18 Mbps 上行，建议预留至 24 Mbps。各平台的开播状态请在创作中心确认。");
-    ChatViews.emoteSession(s.emoteSession);
+    ChatViews.emoteSession(s.emoteSession, s.emoteRevision);
     const connected = Object.values(s.chats ?? {}).filter((v) => v?.state === "CONNECTED").length;
     const available = new Set([...platforms, ...Object.keys(s.extraRooms ?? {})])
         .size;

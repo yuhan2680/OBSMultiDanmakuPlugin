@@ -48,7 +48,7 @@ func TestProfileChangeClearsViewAndRejectsStaleWrites(t *testing.T) {
 		func() error { return a.Chat(from.ProfileID, "twitch", "revoke", false) },
 		func() error { return a.FetchIngest(t.Context(), from.ProfileID, "twitch", "", false) },
 		func() error { _, err := a.Broadcasts(t.Context(), from.ProfileID); return err },
-		func() error { _, err := a.ChatExport(from.ProfileID, "twitch"); return err },
+		func() error { _, err := a.ChatExport(from.ProfileID, from.Revision, "twitch"); return err },
 	} {
 		if err := action(); err == nil || !strings.Contains(err.Error(), "方案") {
 			t.Fatal("old console action crossed profile", err)

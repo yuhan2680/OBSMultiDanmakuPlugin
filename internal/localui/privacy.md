@@ -6,7 +6,7 @@ OBS 多平台直播台由主播在自己的设备上运行。设置、凭据引�
 
 启用输出后，应用直接向所选接入点发送 OBS 音视频。连接聊天时，应用向选定的平台请求该房间及授权所需的频道、场次或消息数据，并在本机显示来源、用户名、消息和平台返回的富事件。自动等待开播等选项会在后台查询已选平台。授权读取推流信息、手动发言和回复均为独立操作。上传、分享或更改直播间可见范围由主播在相应创作后台控制。
 
-聊天最多保留最近 5,000 条。YouTube 事件会在约 29 天后从内存清除。应用退出后，本次聊天随进程释放。「清空」清除本机保留的消息；它不会修改平台上的原始聊天。下载聊天记录需要选定平台并确认，下载文件由主播自行保存和删除。脱敏诊断只含环境、状态与计数。主动同步表情包时会访问所选服务，启用版本提醒时会定期连接本仓库的 GitHub Releases。
+聊天最多保留最近 5,000 条。YouTube 事件会在约 29 天后从内存清除。Twitch 聊天与官方表情约 23 小时后清除，自行导入的图片分开管理。应用退出后，本次聊天随进程释放。「清空」清除本机保留的消息；它不会修改平台上的原始聊天。下载聊天记录需要选定平台并确认，下载文件由主播自行保存和删除。脱敏诊断只含环境、状态与计数。主动同步表情包时会访问所选服务，启用版本提醒时会定期连接本仓库的 GitHub Releases。
 
 停止使用某个平台时，可断开连接、撤销 OAuth，并在平台设置中清除该方案的本机凭据。可在 Google 或 Twitch 账户中检查和撤销第三方访问。使用 YouTube 的功能须遵守其服务条款和隐私政策。
 
@@ -58,7 +58,7 @@ SOOP 公開聊天室採訪客連線，無須登入。實況主模式只將本頻
 
 本程式直接將 OBS 音視訊傳送至主播指定的端點，並在本機讀取和顯示選定房間的訊息、使用者名稱及平台事件。憑證預設存放於系統憑證庫，也可只在本次執行的記憶體中保留。OBS 配對密碼只用於當前連線。自動等待開播會查詢選定平台，讀取串流金鑰與傳送訊息均需另外啟用。
 
-最近 5,000 個聊天事件保存在記憶體中，YouTube 事件約 29 天後清除。結束程式、清空本機記錄，或在平台設定中撤銷授權、清除憑證，即可管理本機資料。自行下載的聊天檔案由主播保存與刪除。匿名化診斷僅含環境、狀態與計數。手動同步表情包會聯絡選定服務，啟用版本提醒則會檢查 GitHub Releases。
+最近 5,000 個聊天事件保存在記憶體中，YouTube 事件約 29 天後清除。Twitch 聊天與官方表情約 23 小時後清除，自行匯入的圖片另行管理。結束程式、清空本機記錄，或在平台設定中撤銷授權、清除憑證，即可管理本機資料。自行下載的聊天檔案由主播保存與刪除。匿名化診斷僅含環境、狀態與計數。手動同步表情包會聯絡選定服務，啟用版本提醒則會檢查 GitHub Releases。
 
 嗶哩嗶哩 Web 登入資料與推流金鑰採用相同的儲存方式。AcFun 訪客連線由獨立子程序執行。擴充平台的房間識別碼和協定選擇隨方案儲存和匯出，官方介面憑證預設僅於本次執行保留。瀏覽器擴充功能只在手動開啟後轉送所選公開區域的新增作者、留言文字和自選的互動類型、訊息編號、徽章、表情文字、金額、單位及撤回標記，不讀取 Cookie。請勿選取私聊、付費區域或個人資料。停止接收或切換方案會結束該次接收。
 
@@ -74,7 +74,7 @@ The console runs on the broadcaster’s computer. It sends OBS audio and video d
 
 Kick stream key lookup is independent of chat and only requests read access to the channel and stream key. The client secret and OAuth tokens are used for that lookup only. After verification, the address and key stay in memory. Forgetting the key stops that output. To revoke platform access, remove the app in your Kick account.
 
-The system keyring holds credentials unless the operator chooses session-only storage. The OBS pairing password stays in memory for the connection. Up to 5,000 chat events are retained in memory, with YouTube events removed after approximately 29 days. Exiting the app clears the session. Clearing local history leaves the original platform messages intact. The operator can explicitly export one channel’s messages and is responsible for deleting the downloaded file. Redacted diagnostics contain environment information, states and counters. Syncing emotes contacts the selected providers. Enabling release notices contacts this repository’s GitHub Releases endpoint.
+The system keyring holds credentials unless the operator chooses session-only storage. The OBS pairing password stays in memory for the connection. Up to 5,000 chat events are retained in memory, with YouTube events removed after approximately 29 days. Twitch messages and official emotes expire after about 23 hours. Your own imported images are separate. Exiting the app clears the session. Clearing local history leaves the original platform messages intact. The operator can explicitly export one channel’s messages and is responsible for deleting the downloaded file. Redacted diagnostics contain environment information, states and counters. Syncing emotes contacts the selected providers. Enabling release notices contacts this repository’s GitHub Releases endpoint.
 
 Authorized read-only access to Huya, Kuaishou and TwitCasting requires a fresh confirmation for each connection. Kuaishou reads the public room page and sends the broadcast ID and page cursor to livev.m.chenzhongtech.com. This mode uses no login cookies or credentials from platform applications.
 

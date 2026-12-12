@@ -97,7 +97,7 @@ func TestSilentItemRemoval(t *testing.T) {
 		}
 		b.Publish(Event{Clear: ClearItem, Platform: "youtube", RoomID: "video"})
 		b.Publish(Event{Clear: ClearItem, RelatedID: "other", RoomID: "video"})
-		b.ExpireYouTube(time.Now().Add(28 * 24 * time.Hour))
+		b.Expire(time.Now().Add(28 * 24 * time.Hour))
 		if b.size != count || len(b.retracted) != 1 {
 			t.Fatal("duplicate or expired tombstone", b.size, count)
 		}
@@ -122,8 +122,10 @@ func TestSilentItemRemoval(t *testing.T) {
 		if len(h) != 2 || h[0].RoomID != "other" || h[1].Platform != "twitch" {
 			t.Fatal("removal escaped its room")
 		}
-		b.ExpireYouTube(time.Now().Add(30 * 24 * time.Hour))
-		if b.size != 1 || len(b.retracted) != 0 || len(b.seen) != 1 {
+		foreign.Platform = "bilibili"
+		b.Publish(foreign)
+		b.Expire(time.Now().Add(30 * 24 * time.Hour))
+		if b.size != 1 || len(b.retracted) != 0 || len(b.seen) != 1 || len(b.Snapshot("bilibili")) != 1 {
 			t.Fatal("expired tombstone retained")
 		}
 	}

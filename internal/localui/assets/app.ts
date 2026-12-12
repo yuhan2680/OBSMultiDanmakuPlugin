@@ -64,6 +64,7 @@ type Status = {
   rooms?: Partial<Record<Platform, string>>;
   youtubeMixCandidate?: ChatViews.MixCandidate;
   emoteSession?: string;
+  emoteRevision?: number;
   youtubeMixSession?: string;
   youtubeMixUntil?: string;
   profileID: string;
@@ -229,6 +230,7 @@ async function http<T>(
       (inSettings ||
         path.startsWith("/api/targets/") ||
         path.startsWith("/api/destinations/") ||
+        path === "/api/chat/export" ||
         path === "/api/platform/setup" ||
         path === "/api/session/start" ||
         path === "/api/rooms/twitcasting" ||
@@ -458,8 +460,7 @@ function render(s: Status) {
   )
     return;
   if (cfg && cfg.profileID !== s.profileID) {
-    EmotePacks.session = "";
-    EmotePacks.setItems([]);
+    EmotePacks.reset("");
     ChatViews.snapshot([]);
     location.reload();
     return;
@@ -558,7 +559,7 @@ function render(s: Status) {
       : I18n.t(
           "6 Mbps × 3 路输出约需 18 Mbps 上行，建议预留至 24 Mbps。各平台的开播状态请在创作中心确认。",
         );
-  ChatViews.emoteSession(s.emoteSession);
+  ChatViews.emoteSession(s.emoteSession, s.emoteRevision);
   const connected = Object.values(s.chats ?? {}).filter(
     (v) => v?.state === "CONNECTED",
   ).length;

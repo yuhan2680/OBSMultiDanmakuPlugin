@@ -1,6 +1,8 @@
 "use strict";
 // Traditional Chinese interface strings. Placeholders are filled with original values.
 const traditionalCatalog = {
+    "设置已变化，请重新核对聊天来源和保存权限": "設定已變更，請重新核對聊天來源與儲存權限",
+    "Twitch 聊天会在约 23 小时后从内存清除。导出的文件需自行保管并按许可期限删除。": "Twitch 聊天會在約 23 小時後從記憶體清除。匯出的檔案需自行保管並按許可期限刪除。",
     "快手 · 获准的只读直连": "快手 · 獲准的唯讀直連",
     "无法核对快手公开直播、频道或访问权限": "無法核對快手公開直播、頻道或存取權限",
     "快手评论未获准、已中断或场次改变，请重新核对许可": "快手評論未獲准、已中斷或場次改變，請重新核對許可",

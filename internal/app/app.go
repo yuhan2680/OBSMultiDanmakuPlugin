@@ -143,7 +143,8 @@ func (a *App) status(profileID string) map[string]any {
 	kick := a.kickStatus
 	a.mu.Unlock()
 	mix, until := a.Events.MixStatus()
-	return map[string]any{"biliLive": bili, "configRevision": a.store.Revision(), "emoteSession": a.EmoteCache().Session, "youtubeMixCandidate": a.Events.MixCandidate(), "youtubeMixSession": mix, "youtubeMixUntil": until, "profileID": profileID, "extraRooms": settings.Extra, "extraModes": settings.ExtraModes, "extraReady": a.extraReady(settings), "rooms": rooms, "armed": m.Input != "IDLE", "obsURL": fmt.Sprintf("rtmp://127.0.0.1:%d/live", settings.Port),
+	emoteCache := a.EmoteCache()
+	return map[string]any{"biliLive": bili, "configRevision": a.store.Revision(), "emoteSession": emoteCache.Session, "emoteRevision": emoteCache.Expire(time.Now()), "youtubeMixCandidate": a.Events.MixCandidate(), "youtubeMixSession": mix, "youtubeMixUntil": until, "profileID": profileID, "extraRooms": settings.Extra, "extraModes": settings.ExtraModes, "extraReady": a.extraReady(settings), "rooms": rooms, "armed": m.Input != "IDLE", "obsURL": fmt.Sprintf("rtmp://127.0.0.1:%d/live", settings.Port),
 		"kickOutput": kick, "twitcasting": twit, "chzzk": cz, "cime": ci, "input": map[string]any{"state": m.Input, "error": m.Error, "bitrate": m.InputBitrate, "codec": m.Codec, "uptime": m.Uptime}, "outputs": m.Targets, "chats": states, "setups": setups, "studio": studio}
 }
 

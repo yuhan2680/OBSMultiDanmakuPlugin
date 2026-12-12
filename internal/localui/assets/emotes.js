@@ -16,6 +16,15 @@ var EmotePacks;
     };
     let count = 0;
     EmotePacks.session = "";
+    EmotePacks.revision = 0;
+    let generation = 0, requested = 0;
+    function reset(next) {
+        generation++;
+        EmotePacks.revision = requested = 0;
+        EmotePacks.session = next;
+        setItems([]);
+    }
+    EmotePacks.reset = reset;
     function setItems(items) {
         packs.clear();
         count = 0;
@@ -35,15 +44,29 @@ var EmotePacks;
         ExtraRooms.refreshEmotes();
     }
     EmotePacks.setItems = setItems;
-    async function init(repaint) {
-        const before = EmotePacks.session;
-        const data = await http("/api/emotes");
-        if (EmotePacks.session !== before && EmotePacks.session !== data.session)
+    async function init(repaint, expected = 0) {
+        if (expected && expected <= requested)
             return;
-        EmotePacks.session = data.session;
-        setItems(data.items);
-        if (count)
-            repaint();
+        const before = EmotePacks.session, current = ++generation;
+        requested = expected;
+        try {
+            const data = await http("/api/emotes");
+            if (current !== generation ||
+                before !== EmotePacks.session ||
+                (before && data.session !== before) ||
+                data.revision < Math.max(expected, EmotePacks.revision))
+                return;
+            const hadItems = count > 0;
+            EmotePacks.session = data.session;
+            EmotePacks.revision = data.revision;
+            setItems(data.items);
+            if (hadItems || count)
+                repaint();
+        }
+        finally {
+            if (current === generation)
+                requested = 0;
+        }
     }
     EmotePacks.init = init;
     function render(e) {
@@ -163,17 +186,15 @@ var EmotePacks;
             const pack = await http("/api/emotes/sync", "POST", { provider, platform, confirm: true });
             if (EmotePacks.session !== expected)
                 return;
-            setItems(pack.items);
+            await init(repaint);
             update(pack.skipped);
-            repaint();
         });
         clear.onclick = () => void run(async () => {
             await http("/api/emotes/clear", "POST", {});
             if (EmotePacks.session !== expected)
                 return;
-            setItems([]);
+            await init(repaint);
             update(0);
-            repaint();
         });
         update(0);
         const actions = node("div", "setting-actions");
@@ -207,18 +228,17 @@ var EmotePacks;
             let data = "";
             for (const b of bytes)
                 data += String.fromCharCode(b);
-            const items = await http("/api/emotes/import", "POST", {
+            await http("/api/emotes/import", "POST", {
                 platform: destination.value,
                 name,
                 data: btoa(data),
             });
             if (EmotePacks.session !== expected)
                 return;
-            setItems(items);
+            await init(repaint);
             file.value = "";
             code.value = "";
             update(0);
-            repaint();
         });
         local.append(add);
         section.append(actions, local, status);

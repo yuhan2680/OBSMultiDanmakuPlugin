@@ -92,7 +92,7 @@ func TestRetainedYouTubeAge(t *testing.T) {
 	b := NewBuffer()
 	b.Publish(Event{Platform: "youtube", Text: "old"})
 	b.Publish(Event{Platform: "bilibili", Text: "keep"})
-	b.ExpireYouTube(time.Now().Add(30 * 24 * time.Hour))
+	b.Expire(time.Now().Add(30 * 24 * time.Hour))
 	if len(b.Snapshot("youtube")) != 0 || len(b.Snapshot("bilibili")) != 1 {
 		t.Fatal("incorrect retention")
 	}

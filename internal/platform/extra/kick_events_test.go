@@ -1,6 +1,7 @@
 package extra
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -87,13 +88,35 @@ func TestKickPusherFeeds(t *testing.T) {
 	}
 	if got[0].Text != "hello" || got[1].Kind != "gift" || got[1].AuthorID != "17" || got[1].Text != "Star great [emote:123:Wave]" ||
 		got[1].Emotes != "Wave(123)" || got[1].Amount == nil || *got[1].Amount != (chat.Money{Decimal: "500", Currency: "KICKs"}) ||
-		got[1].EventID != "kicks:9007199254740993" || got[2].AuthorName != "host" || got[2].SourceUnits != "× 2" ||
+		!strings.HasPrefix(got[1].EventID, "kicks:") || got[2].AuthorName != "host" || got[2].SourceUnits != "× 2" ||
 		got[3].AuthorName != "viewer" || !strings.Contains(got[3].Text, "歌 点歌") || got[4].RelatedID != "original" || got[5].Clear != chat.ClearRoom {
 		t.Fatal(got)
 	}
 	for _, e := range got {
 		if e.RoomID != "test" {
 			t.Fatal(e)
+		}
+	}
+}
+
+func TestKickTransactionIsOpaque(t *testing.T) {
+	event := func(id string) chat.Event {
+		e, ok := kickEvent("demo", kickRoom{}, "KicksGifted", []byte(`{`+id+`,"gift":{"name":"Star","amount":7}}`))
+		if !ok || !strings.HasPrefix(e.EventID, "kicks:") {
+			t.Fatal("missing gift")
+		}
+		return e
+	}
+	first := event(`"gift_transaction_id":9007199254740992`)
+	second := event(`"gift_transaction_id":9007199254740993`)
+	if first.EventID == second.EventID || second.EventID != event(`"gift_transaction_id":"9007199254740993"`).EventID ||
+		second.EventID != event(`"id":"9007199254740993"`).EventID {
+		t.Fatal("loss of precision or unstable ID")
+	}
+	for _, format := range []string{"json", "csv", "txt"} {
+		var w bytes.Buffer
+		if chat.WriteExport(&w, format, []chat.Event{first, second}) != nil || strings.Contains(w.String(), "900719925474099") {
+			t.Fatal("raw payment reference in " + format)
 		}
 	}
 }

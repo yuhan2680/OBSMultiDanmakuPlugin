@@ -26,12 +26,16 @@ func TestConsoleSession(t *testing.T) {
 	const base = "http://" + host
 	s := New(a, host, func() {})
 	var cookie *http.Cookie
+	exportRevision := ""
 	req := func(method, path, payload, origin, csrf string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, base+path, strings.NewReader(payload))
 		r.Header.Set("Origin", origin)
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("X-CSRF-Token", csrf)
 		r.Header.Set("X-Profile-ID", "default")
+		if path == "/api/chat/export" {
+			r.Header.Set("X-Config-Revision", exportRevision)
+		}
 		if cookie != nil {
 			r.AddCookie(cookie)
 		}
@@ -81,6 +85,14 @@ func TestConsoleSession(t *testing.T) {
 	if req("POST", "/api/chat/export", `{"platform":"twitch","format":"csv"}`, base, boot.CSRF).Code != 400 {
 		t.Fatal("missing export consent")
 	}
+	for _, revision := range []string{"", "stale"} {
+		exportRevision = revision
+		w = req("POST", "/api/chat/export", `{"platform":"twitch","format":"csv","confirm":true}`, base, boot.CSRF)
+		if w.Code < 400 || strings.Contains(w.Body.String(), "fixture") {
+			t.Fatal("unconfirmed source revision exported")
+		}
+	}
+	exportRevision = store.Revision()
 	w = req("POST", "/api/chat/export", `{"platform":"twitch","format":"csv","confirm":true}`, base, boot.CSRF)
 	if w.Code != 200 || !strings.Contains(w.Body.String(), "'=operator") || !strings.Contains(w.Body.String(), "private fixture") || strings.Contains(w.Body.String(), "unrelated fixture") {
 		t.Fatal("export escaping or platform isolation")

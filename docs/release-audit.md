@@ -39,6 +39,8 @@ git diff --exit-code -- go.mod go.sum scripts/license-review.json internal/local
 
 同时启用内置 Twitch 和另一个推流目标时，工作台会显示可展开的提醒。自定义目标只参与数量统计，程序不会根据显示名称推断平台。通过自定义地址接入 Twitch 的用户也要自行核对。允许捕获其他来源的悬浮窗时，确认框会提示检查 OBS。界面无法代替对最终画面、音轨和互动行为的人工核验。
 
+按 [Twitch 开发者协议](https://legal.twitch.com/legal/developer-agreement)第 VI 节及 API 使用附表核对数据处理。当前构建按约 23 小时清理 Twitch 聊天与官方表情缓存，本机导入图片由用户管理。聊天文件需要自行确认保存权和期限，程序无法删除用户保存的副本。更换账号、撤销授权和公开分发前也需核对平台实际要求。不得把 Twitch 提供的用户资料转交给未获准的第三方。
+
 ## 发布者仍需确认的事项
 
 | 平台或事项 | 待核实证据 |

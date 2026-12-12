@@ -720,6 +720,7 @@ namespace ExtraRooms {
     card.root.scrollIntoView({ block: "nearest" });
   }
   async function download(id: string, format: string) {
+    const expected = cfg.revision;
     if (
       !confirm(
         text(
@@ -730,21 +731,7 @@ namespace ExtraRooms {
       )
     )
       return;
-    const response = await fetch("/api/chat/export", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-CSRF-Token": csrf,
-        "X-Profile-ID": cfg.profileID,
-      },
-      body: JSON.stringify({ platform: id, format, confirm: true }),
-    });
-    if (!response.ok) throw new Error(I18n.t("导出失败"));
-    const a = node("a");
-    a.download = id + "-chat." + format;
-    a.href = URL.createObjectURL(await response.blob());
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    await OperatorControls.downloadChat(id, format, cfg.profileID, expected);
   }
   function protocolPanel(card: Card) {
     const { site, room } = card;

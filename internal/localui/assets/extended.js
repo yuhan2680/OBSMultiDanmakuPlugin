@@ -560,24 +560,10 @@ var ExtraRooms;
     }
     ExtraRooms.focus = focus;
     async function download(id, format) {
+        const expected = cfg.revision;
         if (!confirm(text("将本次聊天记录保存到本机？文件中可能包含用户名和评论。", "Save chat locally? The file may contain names and comments.", "將本次聊天記錄儲存到本機？檔案可能包含使用者名稱和留言。")))
             return;
-        const response = await fetch("/api/chat/export", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "X-CSRF-Token": csrf,
-                "X-Profile-ID": cfg.profileID,
-            },
-            body: JSON.stringify({ platform: id, format, confirm: true }),
-        });
-        if (!response.ok)
-            throw new Error(I18n.t("导出失败"));
-        const a = node("a");
-        a.download = id + "-chat." + format;
-        a.href = URL.createObjectURL(await response.blob());
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        await OperatorControls.downloadChat(id, format, cfg.profileID, expected);
     }
     function protocolPanel(card) {
         const { site, room } = card;

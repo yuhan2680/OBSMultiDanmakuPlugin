@@ -150,7 +150,7 @@ func (s *Server) sourceCommand(w http.ResponseWriter, r *http.Request, p string)
 			fail(w, 400, "请选择单个平台、文件格式并确认导出")
 			return true
 		}
-		events, err := s.app.ChatExport(r.Header.Get("X-Profile-ID"), in.Platform)
+		events, err := s.app.ChatExport(r.Header.Get("X-Profile-ID"), r.Header.Get("X-Config-Revision"), in.Platform)
 		if err != nil {
 			reply(w, err)
 			return true

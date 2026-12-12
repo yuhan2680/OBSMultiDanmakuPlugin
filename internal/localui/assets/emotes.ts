@@ -20,6 +20,15 @@ namespace EmotePacks {
   };
   let count = 0;
   export let session = "";
+  export let revision = 0;
+  let generation = 0,
+    requested = 0;
+  export function reset(next: string) {
+    generation++;
+    revision = requested = 0;
+    session = next;
+    setItems([]);
+  }
   export function setItems(items: PackItem[]) {
     packs.clear();
     count = 0;
@@ -40,15 +49,32 @@ namespace EmotePacks {
     }
     ExtraRooms.refreshEmotes();
   }
-  export async function init(repaint: () => void) {
-    const before = session;
-    const data = await http<{ session: string; items: PackItem[] }>(
-      "/api/emotes",
-    );
-    if (session !== before && session !== data.session) return;
-    session = data.session;
-    setItems(data.items);
-    if (count) repaint();
+  export async function init(repaint: () => void, expected = 0) {
+    if (expected && expected <= requested) return;
+    const before = session,
+      current = ++generation;
+    requested = expected;
+    try {
+      const data = await http<{
+        session: string;
+        revision: number;
+        items: PackItem[];
+      }>("/api/emotes");
+      if (
+        current !== generation ||
+        before !== session ||
+        (before && data.session !== before) ||
+        data.revision < Math.max(expected, revision)
+      )
+        return;
+      const hadItems = count > 0;
+      session = data.session;
+      revision = data.revision;
+      setItems(data.items);
+      if (hadItems || count) repaint();
+    } finally {
+      if (current === generation) requested = 0;
+    }
   }
   export function render(e: ChatEvent): Node {
     const text = e.text || "";
@@ -186,17 +212,15 @@ namespace EmotePacks {
           { provider, platform, confirm: true },
         );
         if (session !== expected) return;
-        setItems(pack.items);
+        await init(repaint);
         update(pack.skipped);
-        repaint();
       });
     clear.onclick = () =>
       void run(async () => {
         await http("/api/emotes/clear", "POST", {});
         if (session !== expected) return;
-        setItems([]);
+        await init(repaint);
         update(0);
-        repaint();
       });
     update(0);
     const actions = node("div", "setting-actions");
@@ -230,17 +254,16 @@ namespace EmotePacks {
         if (session !== expected) return;
         let data = "";
         for (const b of bytes) data += String.fromCharCode(b);
-        const items = await http<PackItem[]>("/api/emotes/import", "POST", {
+        await http("/api/emotes/import", "POST", {
           platform: destination.value,
           name,
           data: btoa(data),
         });
         if (session !== expected) return;
-        setItems(items);
+        await init(repaint);
         file.value = "";
         code.value = "";
         update(0);
-        repaint();
       });
     local.append(add);
     section.append(actions, local, status);

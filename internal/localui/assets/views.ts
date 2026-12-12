@@ -862,12 +862,16 @@ namespace ChatViews {
     l.pending.push(e);
     pump(l);
   }
-  export function emoteSession(session?: string) {
-    if (!session || EmotePacks.session === session) return;
-    EmotePacks.session = session;
-    EmotePacks.setItems([]);
-    paintHistory();
-    if (editor?.childElementCount) buildEditor();
+  export function emoteSession(session?: string, revision = 0) {
+    if (!session) return;
+    if (EmotePacks.session !== session) {
+      EmotePacks.reset(session);
+      paintHistory();
+      if (editor?.childElementCount) buildEditor();
+    }
+    if (revision > EmotePacks.revision) {
+      void EmotePacks.init(paintHistory, revision).catch(onError);
+    }
   }
   function paintHistory() {
     if (!host) return;

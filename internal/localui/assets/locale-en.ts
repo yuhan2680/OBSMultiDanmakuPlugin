@@ -1,4 +1,8 @@
 const englishCatalog: Record<string, string> = {
+  "设置已变化，请重新核对聊天来源和保存权限":
+    "Settings have changed. Reopen the chat controls and confirm the source and permission again.",
+  "Twitch 聊天会在约 23 小时后从内存清除。导出的文件需自行保管并按许可期限删除。":
+    "Twitch chat is removed from memory after about 23 hours. Keep any exported files private and delete them when your permission expires.",
   "快手 · 获准的只读直连": "Kuaishou · Authorized read-only access",
   "无法核对快手公开直播、频道或访问权限":
     "Could not verify the Kuaishou public broadcast, channel or access rights",

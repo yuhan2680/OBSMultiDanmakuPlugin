@@ -47,16 +47,18 @@ type collection struct {
 	items   []Item
 	images  map[string]Asset
 	targets []string
+	expires time.Time
 }
 type Cache struct {
-	Session string
-	ctx     context.Context
-	stop    context.CancelFunc
-	mu      sync.Mutex
-	packs   map[string]collection
-	next    map[string]time.Time
-	busy    bool
-	client  *http.Client
+	Session  string
+	ctx      context.Context
+	stop     context.CancelFunc
+	mu       sync.Mutex
+	packs    map[string]collection
+	revision uint64
+	next     map[string]time.Time
+	busy     bool
+	client   *http.Client
 }
 
 var idPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,96}$`)
@@ -114,13 +116,38 @@ func (c *Cache) list() []Item {
 	return out
 }
 func (c *Cache) Items() []Item {
+	items, _ := c.Snapshot()
+	return items
+}
+
+func (c *Cache) Snapshot() ([]Item, uint64) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.list()
+	c.expireLocked(time.Now())
+	return c.list(), c.revision
+}
+
+// Clients poll the revision as part of the regular status response. They
+// can drop expired images even when the chat has been idle for hours.
+func (c *Cache) Expire(now time.Time) uint64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.expireLocked(now)
+	return c.revision
+}
+
+func (c *Cache) expireLocked(now time.Time) {
+	for src, pack := range c.packs {
+		if !pack.expires.IsZero() && !now.Before(pack.expires) {
+			delete(c.packs, src)
+			c.revision++
+		}
+	}
 }
 func (c *Cache) Image(src, id string) (Asset, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.expireLocked(time.Now())
 	a, ok := c.packs[src].images[id]
 	return a, ok
 }
@@ -131,6 +158,7 @@ func (c *Cache) Clear() error {
 		return errors.New("请等待当前表情同步完成")
 	}
 	clear(c.packs)
+	c.revision++
 	return nil
 }
 
@@ -185,6 +213,8 @@ func (c *Cache) Import(platform, name string, data []byte) ([]Item, error) {
 	}
 	pack.images[id] = asset
 	c.packs[src] = pack
+	c.revision++
+	c.expireLocked(time.Now())
 	return c.list(), nil
 }
 func (c *Cache) get(ctx context.Context, dest string, limit int) ([]byte, error) {
@@ -359,10 +389,13 @@ func (c *Cache) SyncFor(ctx context.Context, src, platform string, twitch func(c
 		c.mu.Unlock()
 		return Result{}, errors.New("请等待当前表情同步完成")
 	}
+	start := time.Now()
+	c.expireLocked(start)
 	previous := c.packs[src]
 	if len(previous.items) > 0 && !slices.Contains(previous.targets, platform) {
 		previous.targets = append(previous.targets, platform)
 		c.packs[src] = previous
+		c.revision++
 		result.Items = c.list()
 		c.mu.Unlock()
 		return result, nil
@@ -392,6 +425,9 @@ func (c *Cache) SyncFor(ctx context.Context, src, platform string, twitch func(c
 		return Result{}, err
 	}
 	pack := collection{images: map[string]Asset{}, targets: previous.targets}
+	if src == "twitch" {
+		pack.expires = start.Add(23 * time.Hour)
+	}
 	if len(pack.targets) == 0 {
 		pack.targets = []string{platform}
 	}
@@ -433,5 +469,7 @@ func (c *Cache) SyncFor(ctx context.Context, src, platform string, twitch func(c
 		return Result{}, errors.New("当前直播方案已更改，请重新打开设置")
 	}
 	c.packs[src] = pack
+	c.revision++
+	c.expireLocked(time.Now())
 	return Result{Items: c.list(), Skipped: len(items) - len(pack.items)}, nil
 }

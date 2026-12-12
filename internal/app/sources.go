@@ -201,11 +201,14 @@ func (a *App) SendChat(ctx context.Context, profileID, id, recipient, text, repl
 	return errors.New("该平台当前授权的接收接口未提供发送能力")
 }
 
-func (a *App) ChatExport(profileID, platform string) ([]chat.Event, error) {
+func (a *App) ChatExport(profileID, revision, platform string) ([]chat.Event, error) {
 	a.op.Lock()
 	defer a.op.Unlock()
 	if err := a.checkProfile(profileID); err != nil {
 		return nil, err
+	}
+	if revision == "" || revision != a.store.Revision() {
+		return nil, errors.New("设置已变化，请重新核对聊天来源和保存权限")
 	}
 	return a.Events.Snapshot(platform), nil
 }

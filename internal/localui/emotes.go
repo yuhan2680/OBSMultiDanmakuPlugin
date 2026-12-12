@@ -11,7 +11,8 @@ import (
 func (s *Server) emoteRead(w http.ResponseWriter, path string) bool {
 	if path == "/api/emotes" {
 		cache := s.app.EmoteCache()
-		jsonOut(w, 200, map[string]any{"items": cache.Items(), "session": cache.Session})
+		items, revision := cache.Snapshot()
+		jsonOut(w, 200, map[string]any{"items": items, "session": cache.Session, "revision": revision})
 		return true
 	}
 	rest, ok := strings.CutPrefix(path, "/api/emotes/image/")

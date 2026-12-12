@@ -14,6 +14,7 @@ import (
 func (b *Buffer) Snapshot(platform string) []Event {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	b.expireLocked(time.Now())
 	out := make([]Event, 0)
 	for i := 0; i < b.size; i++ {
 		e := b.ring[(b.first+i)%Limit]

@@ -730,14 +730,18 @@ var ChatViews;
         l.pending.push(e);
         pump(l);
     }
-    function emoteSession(session) {
-        if (!session || EmotePacks.session === session)
+    function emoteSession(session, revision = 0) {
+        if (!session)
             return;
-        EmotePacks.session = session;
-        EmotePacks.setItems([]);
-        paintHistory();
-        if (editor?.childElementCount)
-            buildEditor();
+        if (EmotePacks.session !== session) {
+            EmotePacks.reset(session);
+            paintHistory();
+            if (editor?.childElementCount)
+                buildEditor();
+        }
+        if (revision > EmotePacks.revision) {
+            void EmotePacks.init(paintHistory, revision).catch(onError);
+        }
     }
     ChatViews.emoteSession = emoteSession;
     function paintHistory() {

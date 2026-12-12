@@ -265,6 +265,7 @@ func (b *Buffer) deliverLocked(e Event, redraw bool) {
 func (b *Buffer) Subscribe() ([]Event, <-chan Event, func()) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	b.expireLocked(time.Now())
 	h := make([]Event, 0, b.size)
 	for i := 0; i < b.size; i++ {
 		e := b.ring[(i+b.first)%Limit]
@@ -347,15 +348,35 @@ func (b *Buffer) clearLocked(platform string) {
 	b.removeLocked(func(e Event) bool { return e.Platform == platform }, true)
 }
 
-// Remove old YouTube API data even when the application remains open in a quiet room.
-func (b *Buffer) ExpireYouTube(now time.Time) {
+// Leave a margin for idle periods and scheduling delays. Only local
+// receipt times count, never a publisher's clock or a later gift update.
+const (
+	twitchRetention  = 23 * time.Hour
+	youtubeRetention = 29 * 24 * time.Hour
+)
+
+// Expire is also called on quiet streams, with no new event to evict old data.
+func (b *Buffer) Expire(now time.Time) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	cutoff := now.Add(-29 * 24 * time.Hour)
-	if b.size == 0 || b.ring[b.first].ReceivedAt.After(cutoff) {
+	b.expireLocked(now)
+}
+
+func (b *Buffer) expireLocked(now time.Time) {
+	twitchCutoff := now.Add(-twitchRetention)
+	if b.size == 0 || b.ring[b.first].ReceivedAt.After(twitchCutoff) {
 		return
 	}
-	b.removeLocked(func(e Event) bool { return e.Platform == "youtube" && !e.ReceivedAt.After(cutoff) }, false)
+	youtubeCutoff := now.Add(-youtubeRetention)
+	b.removeLocked(func(e Event) bool {
+		switch e.Platform {
+		case "youtube":
+			return !e.ReceivedAt.After(youtubeCutoff)
+		case "twitch":
+			return !e.ReceivedAt.After(twitchCutoff)
+		}
+		return false
+	}, false)
 }
 func (b *Buffer) removeLocked(remove func(Event) bool, forceSnapshot bool) {
 	n := 0
