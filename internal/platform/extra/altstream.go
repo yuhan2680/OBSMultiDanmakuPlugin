@@ -1,14 +1,10 @@
 package extra
 
 import (
-	"bufio"
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"mime"
-	"net/http"
 	"net/url"
 	"time"
 
@@ -190,67 +186,16 @@ func Altstream(ctx context.Context, c chat.Config, emit Emit, report Report) err
 }
 
 func (s *altSession) stream(ctx context.Context, emit Emit, report Report, recheck, idle time.Duration) error {
-	const limit = 512 << 10
-	active, stop := context.WithCancelCause(ctx)
-	defer stop(nil)
-	// Public SSE headers may not be flushed until the first heartbeat.
-	// Bound the initial wait and gaps between frames, not the lifetime.
-	timer := time.AfterFunc(idle, func() { stop(altNetwork) })
-	defer timer.Stop()
-	session := *client
-	session.Timeout = 0
 	address := altBase + "chat/stream?channel=" + s.timeline.room + "&lastId=" + url.QueryEscape(s.cursor)
-	req, err := http.NewRequestWithContext(active, http.MethodGet, address, nil)
-	if err != nil {
-		return protocolError
-	}
-	req.Header.Set("Accept", "text/event-stream")
-	req.Header.Set("Cache-Control", "no-cache")
-	resp, err := session.Do(req)
-	if err != nil {
-		if cause := context.Cause(active); cause != nil {
-			return cause
+	refused := func(status int) error {
+		if status == 429 {
+			return fmt.Errorf("Altstream 请求过于频繁，请稍后再试：%w", chat.ErrAction)
 		}
-		return altNetwork
-	}
-	defer resp.Body.Close()
-	media, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
-	if resp.StatusCode >= 500 {
-		return altNetwork
-	}
-	if resp.StatusCode == 429 {
-		return fmt.Errorf("Altstream 请求过于频繁，请稍后再试：%w", chat.ErrAction)
-	}
-	if resp.StatusCode != 200 {
 		return altAccess
 	}
-	if media != "text/event-stream" {
-		return protocolError
-	}
-	sc := bufio.NewScanner(resp.Body)
-	sc.Buffer(make([]byte, 4096), limit)
-	var data []byte
 	ready := false
 	next := time.Now().Add(recheck)
-	for sc.Scan() {
-		line := sc.Bytes()
-		switch {
-		case bytes.HasPrefix(line, []byte("data:")):
-			if len(data)+len(line) > limit {
-				return protocolError
-			}
-			data = append(data, bytes.TrimSpace(line[5:])...)
-			data = append(data, '\n')
-			continue
-		case len(line) == 0 && len(data) > 0:
-		case bytes.HasPrefix(line, []byte(":")):
-		default:
-			continue
-		}
-		if cause := context.Cause(active); cause != nil {
-			return cause
-		}
-		timer.Reset(idle)
+	return readPublicEvents(ctx, address, idle, altNetwork, refused, func(active context.Context, data []byte) error {
 		if !time.Now().Before(next) {
 			if err := s.verify(active); err != nil {
 				return err
@@ -258,24 +203,18 @@ func (s *altSession) stream(ctx context.Context, emit Emit, report Report, reche
 			next = time.Now().Add(recheck)
 		}
 		var rows []altLine
-		if len(line) == 0 {
-			rows, err = altBatch(data)
+		if data != nil {
+			items, err := altBatch(data)
 			if err != nil {
 				return err
 			}
-			data = data[:0]
+			rows = items
 		}
 		if !ready {
 			report("CONNECTED", "")
 			ready = true
 		}
 		s.timeline.deliver(rows, emit)
-	}
-	if cause := context.Cause(active); cause != nil {
-		return cause
-	}
-	if errors.Is(sc.Err(), bufio.ErrTooLong) {
-		return protocolError
-	}
-	return altNetwork
+		return nil
+	})
 }

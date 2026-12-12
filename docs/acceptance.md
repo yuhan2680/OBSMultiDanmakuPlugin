@@ -25,6 +25,13 @@
 - NicoNico 公开节目通过访客连接在 2.46 秒内进入，持续 83.54 秒，收到 35 条带时间的评论，其中 29 条带徽章。没有操作真实直播间的屏蔽设置。[N Air 用户屏蔽事件](https://github.com/n-air-app/nicolive-comment-protobuf/blob/ce9ba3c2fcbe4b775247c358dff0d1385b944d2e/proto/dwango/nicolive/chat/data/atoms/moderator.proto)使用本机样本验证。仅处理可核实节目、时间和用户标识的新增规则，忽略关键词、命令、移除规则和缺少用户标识的通知。保留赠礼和较新的消息，不尝试识别匿名用户。
 - 可在本机设置 `MULTISTREAM_TEST_SHOWROOM_ROOM`（别名或 `id_数字`）或 `MULTISTREAM_TEST_NICONICO_PROGRAM`（`lv数字`），对获准访问的公开直播运行 `go test -count=1 -v -run "TestShowroomLiveRead|TestNicoPublicProgram" ./internal/platform/extra ./internal/platform/niconico`。没有指定房间时会跳过。测试只输出耗时和各类消息数量，不上传内容。
 
+### Rumble
+
+使用平台发布的两条公开教程核对观看页与弹出聊天室编号。程序经嵌入信息接口得到 `60729383` 和 `297068996`，与页面对应。开发环境可设置 `MULTISTREAM_TEST_RUMBLE_PREVIEW=1` 单独运行 `TestRumblePublicPreview`。无需账号，不连接聊天室。
+
+官方直播 API 与单独许可的只读事件流使用本机模拟对端。覆盖多场并存、首屏历史、重复报告、按美分计算、赠订与撤回、频道署名、拒绝、限流和换场。Chrome 与 Edge 检查误粘贴的秘密网址、临时凭据、导出脱敏和保存时立即清空密码框。另以 Chrome for Testing 159 安装扩展验证弹出聊天室格式的本地测试页。尚未使用真实主播 API 网址或连接真实网页聊天。
+
+
 ### Altstream
 
 同一公开频道的多次查询中，开播时间在不同节点相差最多约 35 秒。初版按时间戳完全相同来判断，分别在第 46 秒和第 4 秒误判结束。调整后实时流和轮询都运行 75 秒，前者在 15.876 秒收到心跳，后者在 571 毫秒就绪并收到 1 条新评论。另一轮同一频道的 165 秒对照中，实时流返回一条旧消息，期间实时流和近期接口均无新评论。实时新消息、打赏和管理事件使用本机对端验证，尚未在公网实时流观测到新发言。

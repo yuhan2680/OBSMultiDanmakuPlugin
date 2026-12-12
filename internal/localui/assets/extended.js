@@ -22,6 +22,10 @@ var ExtraRooms;
         return text("先在本机 TikFinity 连接同一主播。此方式需要手动核对频道。", "Connect the same streamer in TikFinity Desktop and verify the channel manually.", "先在本機 TikFinity 連接同一主播。此方式需要手動核對頻道。");
     }
     ExtraRooms.tikHint = tikHint;
+    function rumbleHint() {
+        return text("仅限主播自己的公开直播。粘贴完整的直播 API 网址，约每 10 秒读取一次新留言。网址含密钥，仅在本次运行使用，切换场次后清除。", "For your own public broadcast. Paste the entire private Live Stream API URL to check for new messages every 10 seconds. It is cleared on exit or stream change.", "僅限實況主自己的公開直播。貼上完整的直播 API 網址，約每 10 秒讀取一次新留言。網址含金鑰，僅在本次執行使用，切換場次後清除。");
+    }
+    ExtraRooms.rumbleHint = rumbleHint;
     function altstreamHint(poll) {
         return poll
             ? text("免登录。每三秒读取公开频道最近的评论，消息密集时可能漏收。", "No sign-in. Checks recent public messages every three seconds. Busy rooms may skip messages.", "免登入。每三秒讀取公開頻道最近的留言，訊息密集時可能漏收。")
@@ -119,6 +123,7 @@ var ExtraRooms;
             live17: "17直播 17live OBS",
             soop: "afreecatv",
             picarto: "PMI",
+            rumble: "Rants",
             tiktok: "抖音国际版",
             twitcasting: "ツイキャス",
         };
@@ -588,6 +593,9 @@ var ExtraRooms;
         const callback = site.accountKind === "partner";
         const tokenOnly = site.accountKind === "token";
         const picarto = site.id === "picarto";
+        const rumble = site.id === "rumble";
+        if (rumble)
+            inputs.append(link(text("管理 Rumble 直播 API", "Manage Rumble Live Stream API", "管理 Rumble 直播 API"), "https://rumble.com/account/livestream-api"));
         if (picarto)
             inputs.append(link(text("获取 Picarto 机器人令牌", "Get a Picarto bot token", "取得 Picarto 機器人權杖"), "https://oauth.picarto.tv/chat/bot"));
         const account = field(inputs, site.id + "-account", callback
@@ -599,11 +607,13 @@ var ExtraRooms;
             account.closest("label")?.remove();
         const credential = field(inputs, site.id + "-credential", callback
             ? text("服务器配对密钥", "Server pairing key", "伺服器配對金鑰")
-            : picarto
-                ? text("机器人令牌", "Bot token", "機器人權杖")
-                : tokenOnly
-                    ? "Access Token"
-                    : "Client Secret", "", "", "password");
+            : rumble
+                ? text("直播 API 网址", "Live Stream API URL", "直播 API 網址")
+                : picarto
+                    ? text("机器人令牌", "Bot token", "機器人權杖")
+                    : tokenOnly
+                        ? "Access Token"
+                        : "Client Secret", "", "", "password");
         credential.maxLength = 2048;
         const temporary = checkbox(inputs, site.id + "-session", text("仅用于本次运行", "Only for this session", "僅用於本次執行"), true);
         if (statusData?.liveCheck || tokenOnly) {
@@ -627,6 +637,9 @@ var ExtraRooms;
                 !clear &&
                 !confirm(text("应用更改会断开原连接并清空本房间记录。继续吗？", "Applying changes disconnects and clears this room. Continue?", "套用變更會中斷原連線並清空本房間紀錄。繼續嗎？")))
                 return;
+            // A status update can arrive before the POST resolves. Clear the
+            // password field synchronously, including on slow or failed saves.
+            credential.value = "";
             await http("/api/rooms/protocol", "POST", {
                 revision,
                 platform: site.id,
@@ -707,6 +720,10 @@ var ExtraRooms;
                 hint.textContent = altstreamHint(select.value === "poll");
                 return;
             }
+            if (rumble && official) {
+                hint.textContent = rumbleHint();
+                return;
+            }
             if (picarto && official) {
                 hint.textContent = text("用本频道主播账号获取机器人令牌。只接收已开播、无年龄限制的公开聊天，不能导出。切换频道或退出后清除令牌。请勿填写密码或 Cookie。", "Use the owner's bot token for a live, public channel without age restrictions. Export is disabled. The token is cleared on channel change or exit. Never enter a password or cookie.", "請用本頻道實況主帳號取得機器人權杖。只接收已開播、無年齡限制的公開聊天，無法匯出。切換頻道或結束程式後會清除權杖。請勿填寫密碼或 Cookie。");
                 return;
@@ -727,7 +744,11 @@ var ExtraRooms;
                                         : text("非官方只读连接，可能受平台规则、风控或协议变化影响。请先确认读取权限。", "Unofficial read-only access. Check platform rules and permission. Site changes or limits may interrupt it.", "非官方唯讀連線，可能受平台規則、風控或協定變更影響。請先確認讀取權限。");
         };
         sync();
-        select.addEventListener("change", sync);
+        select.addEventListener("change", () => {
+            if (select.value !== "official")
+                credential.value = "";
+            sync();
+        });
         panel.addEventListener("input", pinRevision);
         panel.addEventListener("toggle", () => {
             if (panel.open) {

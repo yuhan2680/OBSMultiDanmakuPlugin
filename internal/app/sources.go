@@ -37,6 +37,7 @@ var sources = map[string]map[string]source{
 	"kick":        {"web": {label: "只读直连", run: extra.Kick}, "official": {label: "Kick 官方事件", run: partnerSource("kick")}},
 	"soop":        {"web": {label: "只读直连", run: extra.SoopWeb}, "official": {label: "SOOP 官方聊天室", run: extra.SoopOfficial}},
 	"picarto":     {"official": {label: "Picarto · 官方机器人", run: extra.Picarto}},
+	"rumble":      {"official": {label: "Rumble · 官方直播 API", run: extra.Rumble}, "web": {label: "Rumble · 获准的只读直连", run: extra.RumbleWeb}},
 	"altstream":   {"official": {label: "Altstream · 官方实时事件", run: extra.Altstream}, "poll": {label: "Altstream · 官方轮询", run: extra.AltstreamPoll}},
 	"cime":        {"web": {label: "只读直连", run: extra.CiMeWeb}, "official": {label: "CiMe 官方事件", run: creatorSource(nil)}},
 	"chzzk":       {"web": {label: "只读直连", run: extra.ChzzkWeb}, "official": {label: "CHZZK 官方事件", run: creatorSource(nil)}},

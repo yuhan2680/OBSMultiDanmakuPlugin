@@ -23,3 +23,12 @@ func stringOrUint(raw json.RawMessage) string {
 	}
 	return ""
 }
+
+// Unknown privacy flag values are treated as set.
+func viewerFlag(raw json.RawMessage) bool {
+	switch string(raw) {
+	case "", "false", "0", "null", `""`, `"false"`, `"0"`:
+		return false
+	}
+	return true
+}

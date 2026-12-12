@@ -25,6 +25,7 @@ var Sites = []Site{
 	{"kick", "Kick", "https://kick.com/", "channel", false, regexp.MustCompile("^[a-z0-9_][a-z0-9_-]{0,59}$")},
 	{"soop", "SOOP · 숲", "https://play.sooplive.com/", "channel", false, regexp.MustCompile("^[a-z0-9][a-z0-9_]{0,24}(/[1-9][0-9]{0,17})?$")},
 	{"picarto", "Picarto", "https://picarto.tv/", "Artist", false, regexp.MustCompile("^[A-Za-z0-9_][A-Za-z0-9_-]{0,39}$")},
+	{"rumble", "Rumble", "https://rumble.com/chat/popup/", "60729383", false, regexp.MustCompile("^[1-9][0-9]{0,15}$")},
 	{"altstream", "Altstream", "https://altstream.online/", "channel", false, regexp.MustCompile("^[a-z0-9_-]{1,64}$")},
 	{"chzzk", "CHZZK · 치지직", "https://chzzk.naver.com/live/", "0123456789abcdef0123456789abcdef", false, regexp.MustCompile("^[a-f0-9]{32}$")},
 	{"cime", "CiMe · 씨미", "https://ci.me/@", "channel", false, regexp.MustCompile("^[a-zA-Z0-9_][a-zA-Z0-9_-]{0,63}$")},
@@ -61,6 +62,11 @@ func Extra(platform, room string) (Room, error) {
 	if platform == "kick" {
 		switch room {
 		case "categories", "directory", "browse", "following", "search", "video", "settings", "dashboard", "auth", "login", "signup", "account", "subscriptions", "clips", "popout", "store", "terms-of-service", "creator-dashboard":
+			return Room{}, errLink
+		}
+	}
+	if platform == "rumble" {
+		if _, err := strconv.ParseUint(room, 10, 53); err != nil {
 			return Room{}, errLink
 		}
 	}
@@ -123,6 +129,16 @@ func extraURL(u *url.URL, path string, parts []string) (Room, error) {
 	case "altstream.online":
 		if len(parts) == 1 || len(parts) == 2 && parts[1] == "chat" {
 			return Extra("altstream", strings.ToLower(parts[0]))
+		}
+	case "rumble.com", "www.rumble.com":
+		if !rumblePublicURL(u) {
+			return Room{}, errLink
+		}
+		if len(parts) == 3 && parts[0] == "chat" && parts[1] == "popup" {
+			return Extra("rumble", parts[2])
+		}
+		if len(parts) == 2 && parts[0] == "embed" && strings.HasPrefix(parts[1], "v") {
+			return Extra("rumble", RumbleVideoID(parts[1][1:]))
 		}
 	case "picarto.tv", "www.picarto.tv":
 		if len(parts) == 2 && parts[0] == "chatpopout" {

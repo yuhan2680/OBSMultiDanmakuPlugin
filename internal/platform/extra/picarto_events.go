@@ -27,14 +27,6 @@ func pmiID(room, kind, value string) string {
 	return hex.EncodeToString(mac.Sum(nil)[:16])
 }
 
-func pmiFlag(raw json.RawMessage) bool {
-	switch string(raw) {
-	case "", "false", "0", "null", `""`, `"false"`, `"0"`:
-		return false
-	}
-	return true
-}
-
 type pmiPublic struct {
 	Type      string          `json:"t"`
 	LongType  string          `json:"type"`
@@ -52,8 +44,8 @@ type pmiPublic struct {
 func (c pmiPublic) allows(id, room string) bool {
 	return (c.Type == "" || c.LongType == "" || c.Type == c.LongType) &&
 		(len(c.Channel) == 0 || stringOrUint(c.Channel) == id || strings.EqualFold(stringOrUint(c.Channel), room)) &&
-		!pmiFlag(c.IsWhisper) && !pmiFlag(c.Direct) &&
-		!pmiFlag(c.Private) && !pmiFlag(c.Locked) && !pmiFlag(c.Hidden) && !pmiFlag(c.Whisper) && !pmiFlag(c.Paginated) && !pmiFlag(c.Past)
+		!viewerFlag(c.IsWhisper) && !viewerFlag(c.Direct) &&
+		!viewerFlag(c.Private) && !viewerFlag(c.Locked) && !viewerFlag(c.Hidden) && !viewerFlag(c.Whisper) && !viewerFlag(c.Paginated) && !viewerFlag(c.Past)
 }
 
 func (c pmiPublic) kind() string {
@@ -136,7 +128,7 @@ func (l pmiLine) event(room, id, kind string) (chat.Event, bool) {
 	if key == "" {
 		key = stringOrUint(l.Alt)
 	}
-	anon := pmiFlag(l.Anonymous) || pmiFlag(l.AnonGift)
+	anon := viewerFlag(l.Anonymous) || viewerFlag(l.AnonGift)
 	e := chat.Event{RoomID: room, PublishedAt: time.Now().UTC()}
 	t := l.kind()
 	if t != "" && t != kind && !(kind == "c" && t == "ct" || kind == "ct" && t == "c") {
@@ -160,7 +152,7 @@ func (l pmiLine) event(room, id, kind string) (chat.Event, bool) {
 			return chat.Event{}, false
 		}
 		e.Kind, e.Text = "subscription", "订阅"
-		if pmiFlag(l.Gift) {
+		if viewerFlag(l.Gift) {
 			e.Text = "赠送订阅"
 		}
 		if !anon {
@@ -183,7 +175,7 @@ func (l pmiLine) event(room, id, kind string) (chat.Event, bool) {
 	}
 	_ = json.Unmarshal(l.Text, &e.Text)
 	e.Text = strings.TrimSpace(e.Text)
-	if kind == "ct" || t == "ct" || pmiFlag(l.Tipping) {
+	if kind == "ct" || t == "ct" || viewerFlag(l.Tipping) {
 		n, err := strconv.ParseUint(stringOrUint(l.Chips), 10, 53)
 		if err != nil || n == 0 {
 			return chat.Event{}, false

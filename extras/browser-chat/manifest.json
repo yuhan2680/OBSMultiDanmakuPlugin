@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "多平台直播台 · 公开评论导入",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "将所选直播间新增的公开评论与可见互动信息送到本机直播台。",
   "permissions": ["activeTab", "scripting"],
   "host_permissions": ["http://127.0.0.1/*"],

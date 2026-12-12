@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// No permission or request is ever sent to either platform. Intercept even the final
+// No permission or request is ever sent to any platform. Intercept even the final
 // click to verify the browser sends only the platform, room and the explicit grant.
 func TestWebPermissionDialog(t *testing.T) {
 	f := startBrowser(t, `
@@ -26,11 +26,12 @@ func TestWebPermissionDialog(t *testing.T) {
   };
   window.confirm=q=>{question=q;return allow};
   const link=find("#room-link");
-  for(const [id,base] of [["huya","https://www.huya.com/"],["kuaishou","https://live.kuaishou.com/u/"],["twitcasting","https://twitcasting.tv/"]]){
+  for(const [id,base] of [["huya","https://www.huya.com/"],["kuaishou","https://live.kuaishou.com/u/"],["twitcasting","https://twitcasting.tv/"],["rumble","https://rumble.com/chat/popup/"]]){
   grant=null;question="";allow=false;
-  link.value=base+"alice";
+  const room=id==="rumble"?"36":"alice";
+  link.value=base+room;
   link.dispatchEvent(new Event("input"));
-  await wait(()=>find('#room-protocol-mode [value="web"]')&&find('#room-protocol-mode [value="official"]')&&find("#room-protocol-mode").value==="browser");
+  await wait(()=>find('#room-protocol-mode [value="web"]')&&find('#room-protocol-mode [value="official"]')&&find("#room-protocol-mode").value===(id==="rumble"?"official":"browser"));
   const select=find("#room-protocol-mode");
   select.value="web";
   select.dispatchEvent(new Event("change"));
@@ -40,12 +41,12 @@ func TestWebPermissionDialog(t *testing.T) {
   await wait(()=>connect()?.textContent.includes("核对并连接")&&statusData.chats[id]?.state==="ACTION_REQUIRED");
   if(grant||question||!find('#extra-'+id+' a[href$="/docs/'+id+'.md"]'))throw Error("unexpected connection or missing documentation");
   connect().click();
-  await wait(()=>question.includes("alice")&&question.includes("书面许可")&&!connect().disabled);
+  await wait(()=>question.includes(room)&&question.includes("书面许可")&&!connect().disabled);
   if(grant)throw Error("cancel was ignored");
   allow=true;
   connect().click();
   await wait(()=>grant&&!connect().disabled);
-  if(grant.rev!==cfg.revision||!grant.rev||Object.keys(grant.body).length!==3||grant.body.platform!==id||grant.body.room!=="alice"||grant.body.writtenPermission!==true)throw Error("stale or incorrect grant");
+  if(grant.rev!==cfg.revision||!grant.rev||Object.keys(grant.body).length!==3||grant.body.platform!==id||grant.body.room!==room||grant.body.writtenPermission!==true)throw Error("stale or incorrect grant");
   }
   await report("ok");
  }catch(e){await report(String(e.stack||e))}

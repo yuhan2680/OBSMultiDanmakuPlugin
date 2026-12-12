@@ -59,6 +59,13 @@ export function sourceRoom(raw) {
     if (!room || ["categories","directory","browse","following","search","video","settings","dashboard","auth","login","signup","account","subscriptions","clips","popout","store","terms-of-service","creator-dashboard"].includes(room)) return null;
     return {platform: "kick", room};
   }
+  if (["rumble.com","www.rumble.com"].includes(u.hostname)) {
+    if ([...u.searchParams.keys()].some(k => k.toLowerCase()==="key") || /key=/i.test(u.hash)) return null;
+    // Bind only to the popup's numeric ID. Watch slugs are not chat IDs.
+    const room = /^\/chat\/popup\/([1-9][0-9]{0,15})\/?$/.exec(u.pathname)?.[1];
+    if (!room || !Number.isSafeInteger(Number(room))) return null;
+    return {platform: "rumble", room};
+  }
   if (u.hostname === "altstream.online") {
     const room = /^\/([a-zA-Z0-9_-]{1,64})(?:\/chat)?\/?$/.exec(u.pathname)?.[1].toLowerCase();
     if (!room || ["api","documentation","support","terms","guidelines","privacy","login","register","signup","logout","auth","oauth","dashboard","settings","account","profile","browse","discover","following","directory","category","categories","search","teams","notifications","clips","videos","admin","blog","about","help","chat","embed","contact","status","partners","rules"].includes(room)) return null;

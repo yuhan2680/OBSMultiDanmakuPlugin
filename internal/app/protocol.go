@@ -131,6 +131,9 @@ func (a *App) SetProtocol(profile string, in ProtocolEdit) error {
 }
 
 func validateAccount(id, account, credential string) error {
+	if id == "rumble" && !extra.ValidRumbleGrant(credential) {
+		return errors.New("请从 Rumble 账户设置复制完整的直播 API 网址")
+	}
 	if id == "picarto" && !extra.ValidPicartoToken(credential) {
 		return errors.New("平台接口凭据格式无效")
 	}

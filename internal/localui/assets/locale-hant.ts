@@ -109,6 +109,20 @@ const traditionalCatalog: Record<string, string> = {
   赠送订阅: "贈送訂閱",
   "SOOP 官方聊天室": "SOOP 官方聊天室",
   "Picarto · 官方机器人": "Picarto · 官方機器人",
+  "Rumble · 官方直播 API": "Rumble · 官方直播 API",
+  "Rumble · 获准的只读直连": "Rumble · 獲准的唯讀直連",
+  "Rumble 聊天已断开，请在确认许可后重连":
+    "Rumble 聊天已中斷，請在確認許可後重新連線",
+  "请核对 Rumble 公开聊天室和本场书面许可":
+    "請核對 Rumble 公開聊天室和本場書面許可",
+  "请核对 Rumble 直播 API 网址、所选账号和直播间":
+    "請核對 Rumble 直播 API 網址、所選帳號和直播間",
+  "Rumble 请求频率过高，请稍后再连接": "Rumble 請求過於頻繁，請稍後再連線",
+  "Rumble 直播 API 暂时无法访问": "Rumble 直播 API 暫時無法連線",
+  "请从 Rumble 账户设置复制完整的直播 API 网址":
+    "請從 Rumble 帳戶設定複製完整的直播 API 網址",
+  "未能取得 Rumble 聊天室编号，请复制弹出聊天室或嵌入播放器链接":
+    "無法取得 Rumble 聊天室編號，請複製彈出聊天室或嵌入播放器連結",
   "Altstream · 官方实时事件": "Altstream · 官方即時事件",
   "Altstream 公开频道链接或名称": "Altstream 公開頻道網址或名稱",
   "Altstream · 官方轮询": "Altstream · 官方輪詢",

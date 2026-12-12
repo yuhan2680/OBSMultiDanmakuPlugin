@@ -152,7 +152,10 @@ func resolve(ctx context.Context, raw string, client *http.Client) (Room, error)
 	if err != nil {
 		return Room{}, err
 	}
-	// Only Bilibili's known sharing host is fetched. Redirects are examined
+	if (u.Host == "rumble.com" || u.Host == "www.rumble.com") && rumbleWatch.MatchString(u.Path) {
+		return resolveRumbleVideo(ctx, client, u)
+	}
+	// Only Bilibili's known sharing host can expand a short URL. Redirects are examined
 	// before following them; loopback, arbitrary hosts and ports never run.
 	for hop := 0; u.Host == "b23.tv"; hop++ {
 		if hop == 3 || !shortID.MatchString(u.Path) {

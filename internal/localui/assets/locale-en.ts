@@ -114,6 +114,22 @@ const englishCatalog: Record<string, string> = {
   赠送订阅: "Gifted a subscription",
   "SOOP 官方聊天室": "SOOP broadcaster chat",
   "Picarto · 官方机器人": "Picarto · Official bot",
+  "Rumble · 官方直播 API": "Rumble · Live Stream API",
+  "Rumble · 获准的只读直连": "Rumble · Read-only with permission",
+  "Rumble 聊天已断开，请在确认许可后重连":
+    "Rumble chat disconnected. Confirm permission before reconnecting.",
+  "请核对 Rumble 公开聊天室和本场书面许可":
+    "Check the public Rumble chat and your written permission for this stream.",
+  "请核对 Rumble 直播 API 网址、所选账号和直播间":
+    "Check your Rumble Live Stream API URL, account and broadcast.",
+  "Rumble 请求频率过高，请稍后再连接":
+    "Rumble rate limit reached. Reconnect later.",
+  "Rumble 直播 API 暂时无法访问":
+    "Rumble Live Stream API is temporarily unavailable.",
+  "请从 Rumble 账户设置复制完整的直播 API 网址":
+    "Copy the entire Live Stream API URL from Rumble account settings.",
+  "未能取得 Rumble 聊天室编号，请复制弹出聊天室或嵌入播放器链接":
+    "Unable to identify Rumble chat. Copy the pop-up chat or embedded player link.",
   "Altstream · 官方实时事件": "Altstream · Official live events",
   "Altstream 公开频道链接或名称": "Public Altstream channel URL or name",
   "Altstream · 官方轮询": "Altstream · Official polling",

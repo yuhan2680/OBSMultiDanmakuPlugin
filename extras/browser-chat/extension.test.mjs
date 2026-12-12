@@ -25,6 +25,7 @@ test("identifies public rooms, preserving case and requiring distinct ShowLive p
     ["https://ci.me/@channel_3/live?ref=list","cime","channel_3"],
     ["https://play.sooplive.com/Channel_3/123?from=live","soop","channel_3/123"],
     ["https://picarto.tv/Artist_3","picarto","Artist_3"],
+    ["https://rumble.com/chat/popup/60729383?size=large","rumble","60729383"],
     ["https://altstream.online/Artist_3","altstream","artist_3"],
     ["https://altstream.online/Artist_3/chat?ref=test","altstream","artist_3"],
     ["https://www.picarto.tv/chatpopout/Artist_3?view=chat","picarto","Artist_3"],
@@ -44,6 +45,8 @@ test("identifies public rooms, preserving case and requiring distinct ShowLive p
   for (const url of [
     "https://altstream.online/terms","https://altstream.online/api/chat","https://altstream.online/Artist/chat/x","https://altstream.online.evil/Artist","https://altstream.online/Artist/videos",
     "https://picarto.tv/site","https://picarto.tv/Artist/videos","https://picarto.tv/chatpopout/settings","https://picarto.tv.example.org/Artist",
+    "https://rumble.com/embed/v105n3b", "https://rumble.com/v12rt2h-demo.html", "https://rumble.com/chat/popup/9007199254740992",
+    "https://rumble.com/chat/popup/1?k%65y=ignored", "https://rumble.com/-livestream-api/get-data?key=ignored","https://rumble.com.invalid/chat/popup/1",
     "https://live.acfun.cn/room/0","https://m.live.acfun.cn/room/12","https://live.acfun.cn/room/12?uid=2",
     "https://live.acfun.cn/room/12?showAuthorclubOnly=true&showAuthorclubOnly=false","https://live.acfun.cn/room/12?showAuthorClubOnly=true",
     "https://live.acfun.cn/room/12?theme=foo/bar","https://www.huya.com/search","https://www.huya.com/g",

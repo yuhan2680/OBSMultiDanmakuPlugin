@@ -59,6 +59,13 @@ namespace ExtraRooms {
       "先在本機 TikFinity 連接同一主播。此方式需要手動核對頻道。",
     );
   }
+  export function rumbleHint() {
+    return text(
+      "仅限主播自己的公开直播。粘贴完整的直播 API 网址，约每 10 秒读取一次新留言。网址含密钥，仅在本次运行使用，切换场次后清除。",
+      "For your own public broadcast. Paste the entire private Live Stream API URL to check for new messages every 10 seconds. It is cleared on exit or stream change.",
+      "僅限實況主自己的公開直播。貼上完整的直播 API 網址，約每 10 秒讀取一次新留言。網址含金鑰，僅在本次執行使用，切換場次後清除。",
+    );
+  }
   export function altstreamHint(poll: boolean) {
     return poll
       ? text(
@@ -207,6 +214,7 @@ namespace ExtraRooms {
       live17: "17直播 17live OBS",
       soop: "afreecatv",
       picarto: "PMI",
+      rumble: "Rants",
       tiktok: "抖音国际版",
       twitcasting: "ツイキャス",
     };
@@ -770,6 +778,18 @@ namespace ExtraRooms {
     const callback = site.accountKind === "partner";
     const tokenOnly = site.accountKind === "token";
     const picarto = site.id === "picarto";
+    const rumble = site.id === "rumble";
+    if (rumble)
+      inputs.append(
+        link(
+          text(
+            "管理 Rumble 直播 API",
+            "Manage Rumble Live Stream API",
+            "管理 Rumble 直播 API",
+          ),
+          "https://rumble.com/account/livestream-api",
+        ),
+      );
     if (picarto)
       inputs.append(
         link(
@@ -796,11 +816,13 @@ namespace ExtraRooms {
       site.id + "-credential",
       callback
         ? text("服务器配对密钥", "Server pairing key", "伺服器配對金鑰")
-        : picarto
-          ? text("机器人令牌", "Bot token", "機器人權杖")
-          : tokenOnly
-            ? "Access Token"
-            : "Client Secret",
+        : rumble
+          ? text("直播 API 网址", "Live Stream API URL", "直播 API 網址")
+          : picarto
+            ? text("机器人令牌", "Bot token", "機器人權杖")
+            : tokenOnly
+              ? "Access Token"
+              : "Client Secret",
       "",
       "",
       "password",
@@ -851,6 +873,9 @@ namespace ExtraRooms {
         )
       )
         return;
+      // A status update can arrive before the POST resolves. Clear the
+      // password field synchronously, including on slow or failed saves.
+      credential.value = "";
       await http("/api/rooms/protocol", "POST", {
         revision,
         platform: site.id,
@@ -961,6 +986,10 @@ namespace ExtraRooms {
         hint.textContent = altstreamHint(select.value === "poll");
         return;
       }
+      if (rumble && official) {
+        hint.textContent = rumbleHint();
+        return;
+      }
       if (picarto && official) {
         hint.textContent = text(
           "用本频道主播账号获取机器人令牌。只接收已开播、无年龄限制的公开聊天，不能导出。切换频道或退出后清除令牌。请勿填写密码或 Cookie。",
@@ -1013,7 +1042,10 @@ namespace ExtraRooms {
                       );
     };
     sync();
-    select.addEventListener("change", sync);
+    select.addEventListener("change", () => {
+      if (select.value !== "official") credential.value = "";
+      sync();
+    });
     panel.addEventListener("input", pinRevision);
     panel.addEventListener("toggle", () => {
       if (panel.open) {

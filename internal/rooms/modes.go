@@ -3,7 +3,7 @@ package rooms
 // The default preserves existing profiles. Only the operator can change
 // transport. A service refusal never falls back to a different protocol.
 func (s Site) DefaultMode() string {
-	if s.ID == "picarto" || s.ID == "altstream" {
+	if s.ID == "rumble" || s.ID == "picarto" || s.ID == "altstream" {
 		return "official"
 	}
 	if s.Browser {
@@ -14,7 +14,7 @@ func (s Site) DefaultMode() string {
 
 // A saved protocol choice is never a grant to open a gated viewer socket.
 func (s Site) WebApproval() bool {
-	return s.ID == "huya" || s.ID == "kuaishou" || s.ID == "twitcasting"
+	return s.ID == "huya" || s.ID == "kuaishou" || s.ID == "twitcasting" || s.ID == "rumble"
 }
 
 func (s Site) Supports(mode string) bool {
@@ -43,7 +43,7 @@ func (s Site) AccountKind() string {
 		return "partner"
 	case "twitcasting", "chzzk", "cime":
 		return "app"
-	case "soop", "picarto":
+	case "soop", "picarto", "rumble":
 		return "token"
 	default:
 		return ""

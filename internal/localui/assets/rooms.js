@@ -89,6 +89,10 @@ var RoomSetup;
                 note.textContent = ExtraRooms.altstreamHint(select.value === "poll");
                 return;
             }
+            if (select.value === "official" && site.id === "rumble") {
+                note.textContent = ExtraRooms.rumbleHint();
+                return;
+            }
             if (select.value === "official" && site.id === "picarto") {
                 note.textContent = ExtraRooms.text("仅限自己的公开频道。连接后按提示获取机器人令牌，仅供实时显示。", "Your public channel only. Connect for bot token instructions. Live display only.", "僅限自己的公開頻道。連線後依提示取得機器人權杖，僅供即時顯示。");
                 return;
@@ -163,12 +167,29 @@ var RoomSetup;
         const field = linkField();
         field.placeholder = ExtraRooms.text("粘贴直播链接，如 YouTube、B 站、Kick、AcFun…", "Paste a live link from YouTube, Bilibili, Kick, AcFun…", "貼上直播連結，如 YouTube、B 站、Kick、AcFun…");
         ExtraRooms.mount().catch(problem);
+        function rejectGrant(value) {
+            if (!/rumble\.com(?::443)?\/-livestream-api\/get-data\b/i.test(value))
+                return false;
+            window.clearTimeout(previewTimer);
+            ++editGeneration;
+            waiting = tracked = undefined;
+            field.value = "";
+            field.setAttribute("aria-invalid", "true");
+            previewMode();
+            submit().disabled = true;
+            show(ExtraRooms.text("已清除含密钥的 Rumble API 网址。这里请粘贴观看链接，再到「接入协议」填写 API 网址。", "Private Rumble API URL cleared. Paste a public viewing link here, then enter the private URL under Connection method.", "已清除含金鑰的 Rumble API 網址。請先貼上觀看連結，再到「接入協定」填寫 API 網址。"));
+            return true;
+        }
         // A single-line input removes CR/LF on paste. Keep separators so that
         // text on the next line cannot become part of the channel name or ID.
         field.addEventListener("paste", (event) => {
             if (busy || field.readOnly)
                 return;
             const value = event.clipboardData?.getData("text/plain");
+            if (value && rejectGrant(value)) {
+                event.preventDefault();
+                return;
+            }
             if (!value)
                 return;
             const start = field.selectionStart ?? field.value.length;
@@ -197,6 +218,8 @@ var RoomSetup;
             show("");
             previewMode();
             const link = field.value.trim();
+            if (rejectGrant(link))
+                return;
             submit().disabled = !link || busy;
             if (!link)
                 return;
@@ -219,7 +242,7 @@ var RoomSetup;
         el("room-connect-form").addEventListener("submit", async (event) => {
             event.preventDefault();
             const link = field.value.trim();
-            if (!link || busy)
+            if (!link || busy || rejectGrant(link))
                 return;
             window.clearTimeout(previewTimer);
             ++editGeneration;

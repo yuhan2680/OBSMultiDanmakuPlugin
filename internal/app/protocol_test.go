@@ -272,6 +272,14 @@ func TestAltstreamWithoutCredentials(t *testing.T) {
 }
 
 func TestPicartoChannelGrant(t *testing.T) {
+	checkChannelGrant(t, "picarto", "https://picarto.tv/chatpopout/", "Artist", "OtherArtist", "fixture-pmi-credential")
+}
+
+func TestRumbleStreamGrant(t *testing.T) {
+	checkChannelGrant(t, "rumble", "https://rumble.com/chat/popup/", "60729383", "297068996", "https://rumble.com/-livestream-api/get-data?key=fixture-credential")
+}
+
+func checkChannelGrant(t *testing.T, id, base, room, other, credential string) {
 	store, err := config.Open(t.TempDir(), false)
 	if err != nil {
 		t.Fatal(err)
@@ -280,17 +288,17 @@ func TestPicartoChannelGrant(t *testing.T) {
 	defer a.Close()
 	open := func(room string) {
 		t.Helper()
-		r, err := a.ConnectRoom(t.Context(), "default", "https://picarto.tv/chatpopout/"+room, true)
-		if err != nil || r.Next != "credentials" || r.Room.Room != room || store.Settings().ExtraMode("picarto") != "official" {
+		r, err := a.ConnectRoom(t.Context(), "default", base+room, true)
+		if err != nil || r.Next != "credentials" || r.Room.Room != room || store.Settings().ExtraMode(id) != "official" {
 			t.Fatal(r, err)
 		}
 	}
-	open("Artist")
-	in := ProtocolEdit{Revision: store.Revision(), Platform: "picarto", Room: "Artist", Expected: "official", Mode: "official", Credential: "invalid?value"}
-	if a.SetProtocol("default", in) == nil || store.Has("picarto/credential") {
+	open(room)
+	in := ProtocolEdit{Revision: store.Revision(), Platform: id, Room: room, Expected: "official", Mode: "official", Credential: "invalid?value"}
+	if a.SetProtocol("default", in) == nil || store.Has(id+"/credential") {
 		t.Fatal("accepted a malformed grant")
 	}
-	in.Credential = "fixture-pmi-credential"
+	in.Credential = credential
 	in.Account = "AnotherChannel"
 	if a.SetProtocol("default", in) == nil {
 		t.Fatal("accepted a different account")
@@ -299,20 +307,22 @@ func TestPicartoChannelGrant(t *testing.T) {
 	if err := a.SetProtocol("default", in); err != nil {
 		t.Fatal(err)
 	}
-	if name, err := store.Get("picarto/account"); err != nil || name != "Artist" || !store.Temporary("picarto/credential") || !store.Temporary("picarto/account") || !a.extraReady(store.Settings())["picarto"] {
+	if name, err := store.Get(id + "/account"); err != nil || name != room || !store.Temporary(id+"/credential") || !store.Temporary(id+"/account") || !a.extraReady(store.Settings())[id] {
 		t.Fatal("token not in scoped session")
 	}
 	for _, v := range []any{a.Form(), a.Status(), a.ExportSettings(), a.Diagnostics()} {
-		if raw, err := json.Marshal(v); err != nil || strings.Contains(string(raw), in.Credential) {
+		if raw, err := json.Marshal(v); err != nil || strings.Contains(string(raw), in.Credential) || strings.Contains(string(raw), "fixture-") {
 			t.Fatal("credential exposed")
 		}
 	}
-	a.Events.Publish(chat.Event{Platform: "picarto", RoomID: "Artist", Text: "live", Kind: "text"})
-	if data, err := a.ChatExport("default", store.Revision(), "picarto"); err == nil || len(data) > 0 {
-		t.Fatal("chat exported")
+	a.Events.Publish(chat.Event{Platform: id, RoomID: room, Text: "live", Kind: "text"})
+	if id == "picarto" {
+		if data, err := a.ChatExport("default", store.Revision(), id); err == nil || len(data) > 0 {
+			t.Fatal("chat exported")
+		}
 	}
-	open("OtherArtist")
-	if store.Has("picarto/credential") || store.Has("picarto/account") || len(a.Events.Snapshot("picarto")) > 0 || a.extraReady(store.Settings())["picarto"] {
+	open(other)
+	if store.Has(id+"/credential") || store.Has(id+"/account") || len(a.Events.Snapshot(id)) > 0 || a.extraReady(store.Settings())[id] {
 		t.Fatal("token or events survived room change")
 	}
 }
