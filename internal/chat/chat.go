@@ -135,7 +135,7 @@ type Buffer struct {
 	mixSession, mixVideo string
 	mixUntil             time.Time
 	mixTimer             *time.Timer
-	firstPicartoExpiry   time.Time
+	nextExpiry           time.Time
 }
 
 func NewBuffer() *Buffer {
@@ -224,9 +224,7 @@ func (b *Buffer) Publish(e Event) {
 	}
 	b.ring[(b.first+b.size)%Limit] = e
 	b.size++
-	if e.Platform == "picarto" && b.firstPicartoExpiry.IsZero() {
-		b.firstPicartoExpiry = e.ReceivedAt.Add(picartoRetention)
-	}
+	b.schedule(e)
 	if e.EventID != "" {
 		b.seen[e.key()] = struct{}{}
 	}
@@ -354,13 +352,13 @@ func (b *Buffer) Clear(platform string) {
 	b.clearLocked(platform)
 }
 func (b *Buffer) clearLocked(platform string) {
-	b.removeLocked(func(e Event) bool { return e.Platform == platform }, true)
+	b.removeLocked(func(e Event) bool { return e.Platform == platform })
 }
 
 // Leave a margin for idle periods and scheduling delays. Only local
 // receipt times count, never a publisher's clock or a later gift update.
 const (
-	twitchRetention  = 23 * time.Hour
+	dayRetention     = 23 * time.Hour
 	youtubeRetention = 29 * 24 * time.Hour
 	picartoRetention = 5 * time.Minute
 )
@@ -372,35 +370,40 @@ func (b *Buffer) Expire(now time.Time) {
 	b.expireLocked(now)
 }
 
+func expiry(e Event) time.Time {
+	switch e.Platform {
+	case "twitch", "kick":
+		return e.ReceivedAt.Add(dayRetention)
+	case "youtube":
+		return e.ReceivedAt.Add(youtubeRetention)
+	case "picarto":
+		return e.ReceivedAt.Add(picartoRetention)
+	default:
+		return time.Time{}
+	}
+}
+
+// Keep the deadline even if this item is evicted. An idle room pane,
+// paused view or an overlay can outlive its slot in the shared ring.
+func (b *Buffer) schedule(e Event) {
+	deadline := expiry(e)
+	if !deadline.IsZero() && (b.nextExpiry.IsZero() || deadline.Before(b.nextExpiry)) {
+		b.nextExpiry = deadline
+	}
+}
+
 func (b *Buffer) expireLocked(now time.Time) {
-	twitchCutoff := now.Add(-twitchRetention)
-	// A removed or evicted first Picarto event can only make this bound
-	// early. Recompute on expiry instead of scanning all sources on reads.
-	picartoDue := !b.firstPicartoExpiry.IsZero() && !now.Before(b.firstPicartoExpiry)
-	if b.size == 0 || !picartoDue && b.ring[b.first].ReceivedAt.After(twitchCutoff) {
+	if b.nextExpiry.IsZero() || now.Before(b.nextExpiry) {
 		return
 	}
-	b.firstPicartoExpiry = time.Time{}
-	youtubeCutoff := now.Add(-youtubeRetention)
 	b.removeLocked(func(e Event) bool {
-		switch e.Platform {
-		case "youtube":
-			return !e.ReceivedAt.After(youtubeCutoff)
-		case "twitch":
-			return !e.ReceivedAt.After(twitchCutoff)
-		case "picarto":
-			until := e.ReceivedAt.Add(picartoRetention)
-			if !now.Before(until) {
-				return true
-			}
-			if b.firstPicartoExpiry.IsZero() || until.Before(b.firstPicartoExpiry) {
-				b.firstPicartoExpiry = until
-			}
-		}
-		return false
-	}, false)
+		deadline := expiry(e)
+		return !deadline.IsZero() && !now.Before(deadline)
+	})
 }
-func (b *Buffer) removeLocked(remove func(Event) bool, forceSnapshot bool) {
+
+func (b *Buffer) removeLocked(remove func(Event) bool) {
+	b.nextExpiry = time.Time{}
 	n := 0
 	for i := 0; i < b.size; i++ {
 		e := b.ring[(i+b.first)%Limit]
@@ -408,14 +411,12 @@ func (b *Buffer) removeLocked(remove func(Event) bool, forceSnapshot bool) {
 			b.forget(e)
 			continue
 		}
+		b.schedule(e)
 		b.ring[(n+b.first)%Limit] = e
 		n++
 	}
 	for i := n; i < b.size; i++ {
 		b.ring[(i+b.first)%Limit] = Event{}
-	}
-	if b.size == n && !forceSnapshot {
-		return
 	}
 	b.size = n
 	b.invalidateLocked()

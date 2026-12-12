@@ -512,11 +512,17 @@ var OperatorControls;
         }
         const box = group(body, I18n.t("导出本场聊天"));
         const selectedRevision = cfg.revision;
+        const rooms = statusData?.configRevision === selectedRevision
+            ? statusData?.extraRooms
+            : undefined;
         const sources = [
             ...platforms,
-            ...ExtraRooms.availableIDs().filter((id) => id !== "picarto" && statusData?.extraRooms?.[id]),
+            ...ExtraRooms.availableIDs().filter((id) => id !== "picarto" && rooms?.[id]),
         ];
-        const platform = selectBox(sources.map((id) => [id, ExtraRooms.name(id)]), "youtube");
+        const platform = selectBox(sources.map((id) => [
+            id,
+            ExtraRooms.name(id) + (rooms?.[id] ? " · " + rooms[id] : ""),
+        ]), "youtube");
         const format = selectBox([
             ["json", "JSON"],
             ["csv", "CSV"],
@@ -524,15 +530,24 @@ var OperatorControls;
         ], "json");
         platform.id = "export-platform";
         format.id = "export-format";
-        const hint = node("p", "help", I18n.t("Twitch 聊天会在约 23 小时后从内存清除。导出的文件需自行保管并按许可期限删除。"));
-        hint.hidden = true;
+        const hint = node("p", "help");
+        hint.id = "export-notice";
+        hint.setAttribute("aria-live", "polite");
         box.append(field(I18n.t("平台"), platform), field(I18n.t("格式"), format), hint);
         const consent = check(box, I18n.t("我有权在本地保存该频道当前保留的消息"), false);
         consent.id = "export-consent";
+        consent.setAttribute("aria-describedby", hint.id);
         const reset = () => {
             consent.checked = false;
-            hint.hidden = platform.value !== "twitch";
+            hint.textContent =
+                platform.value === "kick"
+                    ? I18n.t("Kick 聊天约 23 小时后从内存清除。仅在拥有内容权利或获得 Kick 书面许可时保存，按许可期限删除文件。")
+                    : platform.value === "twitch"
+                        ? I18n.t("Twitch 聊天会在约 23 小时后从内存清除。导出的文件需自行保管并按许可期限删除。")
+                        : "";
+            hint.hidden = !hint.textContent;
         };
+        reset();
         platform.addEventListener("change", reset);
         format.addEventListener("change", reset);
         const save = command(I18n.t("下载聊天文件"), async () => {
@@ -541,7 +556,7 @@ var OperatorControls;
             consent.checked = false;
             platform.disabled = format.disabled = consent.disabled = true;
             try {
-                await downloadChat(platform.value, format.value, profileID, selectedRevision);
+                await downloadChat(platform.value, format.value, profileID, selectedRevision, () => panel.open && save.isConnected);
             }
             finally {
                 platform.disabled = format.disabled = consent.disabled = false;
@@ -550,8 +565,11 @@ var OperatorControls;
         save.id = "export-download";
         actions(box, save);
     }
-    async function downloadChat(platform, format, profileID, expected) {
-        const stale = () => !expected || cfg.profileID !== profileID || cfg.revision !== expected;
+    async function downloadChat(platform, format, profileID, expected, active = () => true) {
+        const stale = () => !expected ||
+            cfg.profileID !== profileID ||
+            cfg.revision !== expected ||
+            (!!statusData?.configRevision && statusData.configRevision !== expected);
         const changed = I18n.t("设置已变化，请重新核对聊天来源和保存权限");
         if (stale())
             throw Error(changed);
@@ -566,9 +584,13 @@ var OperatorControls;
             },
             body: JSON.stringify({ platform, format, confirm: true }),
         });
+        if (!active())
+            return;
         if (!res.ok)
             throw Error(I18n.t("无法导出当前消息") + " " + changed);
         const blob = await res.blob();
+        if (!active())
+            return;
         if (stale())
             throw Error(changed);
         const url = URL.createObjectURL(blob), link = node("a");
@@ -611,6 +633,31 @@ var OperatorControls;
         await page(which);
     }
     OperatorControls.open = open;
+    // Reuse the same per-download permission check for room shortcuts.
+    async function reviewExport(id, room, format) {
+        const version = revision + 1, expected = cfg.revision;
+        await open("chat");
+        if (!panel.open || revision !== version)
+            return;
+        const source = el("export-platform");
+        const file = el("export-format");
+        source.value = id;
+        file.value = format;
+        if (!expected ||
+            cfg.revision !== expected ||
+            statusData?.extraRooms?.[id] !== room ||
+            source.value !== id ||
+            file.value !== format) {
+            body.replaceChildren();
+            message.textContent = I18n.t("设置已变化，请重新核对聊天来源和保存权限");
+            return;
+        }
+        source.dispatchEvent(new Event("change"));
+        const consent = el("export-consent");
+        consent.scrollIntoView({ block: "center" });
+        consent.focus({ preventScroll: true });
+    }
+    OperatorControls.reviewExport = reviewExport;
     async function replyTwitch(id) {
         await open("chat");
         const reply = document.getElementById("operator-reply-id");

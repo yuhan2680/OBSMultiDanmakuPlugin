@@ -605,12 +605,6 @@ var ExtraRooms;
         card.root.scrollIntoView({ block: "nearest" });
     }
     ExtraRooms.focus = focus;
-    async function download(id, format) {
-        const expected = cfg.revision;
-        if (!confirm(text("将本次聊天记录保存到本机？文件中可能包含用户名和评论。", "Save chat locally? The file may contain names and comments.", "將本次聊天記錄儲存到本機？檔案可能包含使用者名稱和留言。")))
-            return;
-        await OperatorControls.downloadChat(id, format, cfg.profileID, expected);
-    }
     function protocolPanel(card) {
         const { site, room } = card;
         const panel = node("details", "source-method");
@@ -1115,7 +1109,11 @@ var ExtraRooms;
         for (const f of ["txt", "csv", "json"])
             format.add(new Option(f.toUpperCase(), f));
         const group = node("div", "extra-tools");
-        group.append(format, button(I18n.t("导出"), () => download(id, format.value)), button(I18n.t("清空"), async () => {
+        if (id === "picarto")
+            group.append(node("p", "help", I18n.t("Picarto 仅供实时显示，无法导出聊天记录")));
+        else
+            group.append(format, button(I18n.t("导出"), () => OperatorControls.reviewExport(id, room, format.value)));
+        group.append(button(I18n.t("清空"), async () => {
             if (confirm(text("清空本房间的聊天记录？", "Clear this chat history?", "清空本房間的聊天記錄？")))
                 await command("clear");
         }), button(I18n.t("添加推流目标"), async () => Destinations.addPlatform(name(id))), button(text("移除房间", "Remove room", "移除房間"), async () => {

@@ -48,6 +48,10 @@ git diff --exit-code -- go.mod go.sum scripts/license-review.json internal/local
 
 按 [Twitch 开发者协议](https://legal.twitch.com/legal/developer-agreement)第 VI 节及 API 使用附表核对数据处理。当前构建按约 23 小时清理 Twitch 聊天与官方表情缓存，本机导入图片由用户管理。聊天文件需要自行确认保存权和期限，程序无法删除用户保存的副本。更换账号、撤销授权和公开分发前也需核对平台实际要求。不得把 Twitch 提供的用户资料转交给未获准的第三方。
 
+## Kick 消息与保存权限
+
+按 [Kick 开发者协议](https://dev.kick.com/terms-of-service)中存储与更新内容的要求，直播台从本机接收时起约 23 小时清理 Kick 消息。房间单独显示，标题可以回到源频道。仅在拥有相应内容权利或获得 Kick 书面许可时保存记录。取得授权不等于允许再分发。收到删除请求或授权范围缩小时，及时清空记录并处理手动保存的文件。官方回调暂不提供单条聊天撤回。接收服务、代理和备份中的数据需由部署者单独管理，详见[回调部署](kick-partner.md)。
+
 ## 发布者仍需确认的事项
 
 | 平台或事项 | 待核实证据 |

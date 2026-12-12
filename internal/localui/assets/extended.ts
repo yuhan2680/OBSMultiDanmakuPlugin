@@ -792,20 +792,6 @@ namespace ExtraRooms {
     card.root.focus({ preventScroll: true });
     card.root.scrollIntoView({ block: "nearest" });
   }
-  async function download(id: string, format: string) {
-    const expected = cfg.revision;
-    if (
-      !confirm(
-        text(
-          "将本次聊天记录保存到本机？文件中可能包含用户名和评论。",
-          "Save chat locally? The file may contain names and comments.",
-          "將本次聊天記錄儲存到本機？檔案可能包含使用者名稱和留言。",
-        ),
-      )
-    )
-      return;
-    await OperatorControls.downloadChat(id, format, cfg.profileID, expected);
-  }
   function protocolPanel(card: Card) {
     const { site, room } = card;
     const panel = node("details", "source-method");
@@ -1586,9 +1572,18 @@ namespace ExtraRooms {
     for (const f of ["txt", "csv", "json"])
       format.add(new Option(f.toUpperCase(), f));
     const group = node("div", "extra-tools");
+    if (id === "picarto")
+      group.append(
+        node("p", "help", I18n.t("Picarto 仅供实时显示，无法导出聊天记录")),
+      );
+    else
+      group.append(
+        format,
+        button(I18n.t("导出"), () =>
+          OperatorControls.reviewExport(id, room, format.value),
+        ),
+      );
     group.append(
-      format,
-      button(I18n.t("导出"), () => download(id, format.value)),
       button(I18n.t("清空"), async () => {
         if (
           confirm(

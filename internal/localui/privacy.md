@@ -36,6 +36,8 @@ Owncast 仅保存公开域名和所选协议。签名回调密钥由本机生成
 
 Kick 主播取码与聊天相互独立。取码时只请求频道与推流码读取权限。应用密钥和平台令牌只用于本次请求。核对频道后，推流地址和密钥仅保存在内存。清除推流信息将停用该路，解除平台授权需在 Kick 账号中另行操作。
 
+Kick 聊天按本机接收时间约 23 小时后清除。仅在拥有内容权利或获得 Kick 书面许可时保存文件，遵守用户选择和删除请求。可选官方奖励回调的接收服务可能收到兑换附言，桌面只接收已通过的奖励信息，不接收兑换附言。
+
 选用 N Air 或本机接收时，只有掌握本次配对信息的程序才能提交事件。选用 TikFinity 时会连接本机运行的第三方应用。请核对账号和来源，并在使用前了解该应用与平台共享的数据。停止本机接收后，请按需另行关闭外部工具。
 
 可选的哔哩哔哩 Web 登录凭据与推流凭据采用相同的存储方式。AcFun 的访客连接使用独立子进程。扩展房间标识和协议选择随直播方案保存和导出，官方接口凭据默认只在本次运行中保留。可选浏览器扩展只在手动开启后转发选定公开区域的新增作者、评论文字和主动选择的互动类型、消息编号、徽章、表情文字、金额、单位及撤回标记，不读取 Cookie。请勿选择私聊、付费区或个人资料。关闭接收或切换方案会使该接收会话失效。
@@ -49,6 +51,8 @@ Kick 主播取码与聊天相互独立。取码时只请求频道与推流码读
 僅在主動啟動「實播聯調」時，程式建立暫存目錄，憑證只保留在記憶體中。退出後清理暫存方案，並在啟動目錄或使用者目錄產生本機 JSON 報告與離線 HTML 摘要，包含系統和版本、開始時間、時長、連線與授權計數、核對項目及退出結果。報告不含帳戶、金鑰、房間、聊天內容或連接埠號碼，不會自動上傳。請自行刪除不再需要的報告。強制結束可能留下暫存設定。
 
 Kick 實況主取碼與聊天彼此獨立。取碼時僅請求頻道和串流金鑰讀取權限。應用程式密鑰和平台權杖僅用於本次請求。核對頻道後，串流網址和金鑰只保存在記憶體。清除串流資訊將停用該路，解除平台授權請在 Kick 帳戶中另行操作。
+
+Kick 聊天依本機接收時間約 23 小時後清除。只在擁有內容權利或取得 Kick 書面許可時儲存檔案，並遵守使用者選擇和刪除要求。選用官方獎勵回呼時，接收服務可能收到兌換附言，桌面只收到已核准的獎勵資料，不含兌換附言。
 
 虎牙、快手和 TwitCasting 的唯讀直連需逐次確認許可。快手會讀取公開直播頁，將場次編號與分頁游標送至 livev.m.chenzhongtech.com。這些直連不使用登入 Cookie 或平台應用程式憑證。
 
@@ -95,6 +99,8 @@ Optional Bilibili partner broadcasts send authorization data, display name, acco
 The console runs on the broadcaster’s computer. It sends OBS audio and video directly to selected stream endpoints. When a chat connection is enabled, it retrieves the channel, broadcast and chat data needed for that connection, including message text, names and provider events. Optional live detection queries the selected service in the background. Reading an ingest key and sending a message require separate operator actions. The broadcaster controls visibility in the platform’s own dashboard.
 
 Kick stream key lookup is independent of chat and only requests read access to the channel and stream key. The client secret and OAuth tokens are used for that lookup only. After verification, the address and key stay in memory. Forgetting the key stops that output. To revoke platform access, remove the app in your Kick account.
+
+Kick messages expire from memory about 23 hours after local receipt. Save a file only if you hold the rights or have written permission from Kick. Respect user choices and deletion requests. If enabled, the official rewards service may receive private redemption notes. It sends accepted rewards to the desktop without those notes.
 
 The system keyring holds credentials unless the operator chooses session-only storage. The OBS pairing password stays in memory for the connection. Up to 5,000 chat events are retained in memory, with YouTube events removed after approximately 29 days. Twitch messages and official emotes expire after about 23 hours. Your own imported images are separate. Exiting the app clears the session. Clearing local history leaves the original platform messages intact. The operator can explicitly export one channel’s messages and is responsible for deleting the downloaded file. Redacted diagnostics contain environment information, states and counters. Syncing emotes contacts the selected providers. Twitch verifies your own channel for its custom emotes. Third-party directories receive only the public reference you choose to submit. The console never forwards Twitch or YouTube credentials or chat contents to those directories. Enabling release notices contacts this repository’s GitHub Releases endpoint.
 

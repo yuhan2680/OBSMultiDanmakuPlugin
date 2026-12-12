@@ -16,6 +16,7 @@ const englishCatalog = {
     "没有找到表情目录，请核对公开编号或频道": "Emote directory not found. Check the public ID or channel.",
     这个目录没有可显示的公开表情: "This directory has no eligible public emotes",
     "设置已变化，请重新核对聊天来源和保存权限": "Settings have changed. Reopen the chat controls and confirm the source and permission again.",
+    "Kick 聊天约 23 小时后从内存清除。仅在拥有内容权利或获得 Kick 书面许可时保存，按许可期限删除文件。": "Kick chat expires from memory after about 23 hours. Save only if you own the rights or have written permission from Kick. Delete the file when your permission expires.",
     "Twitch 聊天会在约 23 小时后从内存清除。导出的文件需自行保管并按许可期限删除。": "Twitch chat is removed from memory after about 23 hours. Keep any exported files private and delete them when your permission expires.",
     "快手 · 获准的只读直连": "Kuaishou · Authorized read-only access",
     "无法核对快手公开直播、频道或访问权限": "Could not verify the Kuaishou public broadcast, channel or access rights",
