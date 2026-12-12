@@ -116,6 +116,14 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice, desktopConfirme
 		}
 		mode = choice.Mode
 	}
+	if r.AcFunWidget() {
+		// An OBS display URL may select only fan club messages. The
+		// normal /live/ link remains available for full-room protocols.
+		if choice != nil && choice.Mode != "browser" {
+			return RoomConnection{}, errors.New("该平台不支持所选聊天协议")
+		}
+		mode = "browser"
+	}
 	target := config.Target{ID: id, Room: r.Room, Mode: mode}
 	adapter, ok := sourceFor(target)
 	if !ok && mode != "browser" {

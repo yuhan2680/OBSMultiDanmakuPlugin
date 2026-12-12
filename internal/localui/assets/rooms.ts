@@ -83,6 +83,7 @@ namespace RoomSetup {
     root.replaceChildren();
     if (!room) return;
     const site = ExtraRooms.lookup(room.platform);
+    const widget = ExtraRooms.acFunWidget(room);
     const target = cfg.targets.find((t) => t.id === room.platform);
     const protocols = site?.protocols ?? target?.protocols;
     if (!protocols || protocols.length < 2) return;
@@ -102,9 +103,13 @@ namespace RoomSetup {
     const select = node("select");
     select.disabled = busy;
     label.htmlFor = select.id = "room-protocol-mode";
-    for (const p of protocols) select.add(new Option(I18n.t(p.label), p.id));
-    select.value =
-      target?.id === "bilibili" && !target.mode && !target.approved
+    for (const p of protocols) {
+      if (!widget || p.id === "browser")
+        select.add(new Option(I18n.t(p.label), p.id));
+    }
+    select.value = widget
+      ? "browser"
+      : target?.id === "bilibili" && !target.mode && !target.approved
         ? "web"
         : expected;
     const note = node("span", "help");
@@ -121,6 +126,10 @@ namespace RoomSetup {
       if (!site) {
         if (target)
           note.textContent = targetHint(target, select.value, room.room);
+        return;
+      }
+      if (widget) {
+        note.textContent = ExtraRooms.acFunHint(widget === "acfun-obs-club");
         return;
       }
       const local =
@@ -387,6 +396,7 @@ namespace RoomSetup {
     }
     if (!platforms.includes(room.platform as Platform)) {
       await refresh();
+      ExtraRooms.bindAcFunPage(room);
       ExtraRooms.focus(room.platform, room.next === "credentials");
       show(
         description(

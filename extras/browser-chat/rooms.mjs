@@ -17,6 +17,24 @@ export function sourceRoom(raw) {
   if (!URL.canParse(raw)) return null;
   const u = new URL(raw);
   if (u.protocol !== "https:" || u.username || u.password || u.port) return null;
+  if (u.hostname === "live.acfun.cn" && u.pathname.startsWith("/room/")) {
+    const room = /^\/room\/([1-9][0-9]{0,17})\/?$/.exec(u.pathname)?.[1];
+    if (!room || u.search.includes(";")) return null;
+    for (const [key,value] of u.searchParams) {
+      switch (key.toLowerCase()) {
+        case "userid": case "roomid": case "uid":
+          if (u.searchParams.getAll(key).length !== 1 || value !== room) return null;
+          break;
+        case "theme":
+          if (key !== "theme" || u.searchParams.getAll(key).length !== 1 || !/^[A-Za-z0-9_-]{1,20}$/.test(value)) return null;
+          break;
+        case "showauthorclubonly": case "showavatar":
+          if (!["showAuthorclubOnly","showAvatar"].includes(key) || u.searchParams.getAll(key).length !== 1 || !["true","false"].includes(value)) return null;
+          break;
+      }
+    }
+    return {platform:"acfun",room,surface:u.searchParams.get("showAuthorclubOnly")==="true" ? "acfun-obs-club" : "acfun-obs"};
+  }
   if (["www.douyu.com", "m.douyu.com", "douyu.com"].includes(u.hostname)) {
     const id = /^\/(?:room\/share\/)?([1-9][0-9]{0,12})\/?$/.exec(u.pathname)?.[1];
     const ids = u.searchParams.getAll("rid");
@@ -60,6 +78,7 @@ export function sourceRoom(raw) {
   if (!Object.hasOwn(sources, u.hostname)) return null;
   const [platform, pattern] = sources[u.hostname];
   const match = pattern.exec(u.pathname);
+  if (platform === "huya" && match && /^(?:g|l|u|search|download|login|register|category|directory|activity|help|about|0)$/i.test(match[1])) return null;
   return match ? {platform, room: match[1]} : null;
 }
 

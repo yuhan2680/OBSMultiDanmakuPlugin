@@ -69,8 +69,10 @@ function call(method, params = {}, sessionId) {
     );
   });
 }
-const fixtureURL =
-  "https://showlive.tw/2024/viewfile.php?id=264381&webhost=showlive";
+const widget = process.argv[2] === "acfun";
+const fixtureURL = widget
+  ? "https://live.acfun.cn/room/264381?showAuthorclubOnly=true&showAvatar=false&theme=default"
+  : "https://showlive.tw/2024/viewfile.php?id=264381&webhost=showlive";
 const fixtureHTML =
   '<!doctype html><meta charset="utf-8"><section id="public"><article class="row"><b>Old</b><span>fixture-history</span></article></section>';
 function dispatch(msg) {
@@ -198,14 +200,42 @@ async function exercise() {
       'localStorage.setItem("multistream.language","en"); localStorage.setItem("multistream.theme","dark");',
   });
   await ui.send("Page.navigate", { url: consoleURL.href });
-  const card = 'document.querySelector("#extra-showlive")';
+  const card = widget
+    ? 'document.querySelector("#extra-acfun")'
+    : 'document.querySelector("#extra-showlive")';
+  if (widget) {
+    await ui.wait(
+      "document.querySelector('#ui-connection')?.classList.contains('online')",
+      "console ready",
+    );
+    await ui.evaluate(
+      `(()=>{
+      const field=document.querySelector("#room-link");
+      field.value=` +
+        JSON.stringify(fixtureURL) +
+        `;
+      field.dispatchEvent(new Event("input"));
+    })()`,
+    );
+    await ui.wait(
+      "document.querySelector('#room-protocol-mode')?.value==='browser' && document.querySelector('#room-protocol-hint')?.textContent.includes('Fan club only')",
+      "widget preview",
+    );
+    await ui.evaluate('document.querySelector("#room-connect").click()');
+    await ui.wait(
+      card +
+        '?.querySelector(".extra-head a")?.href===' +
+        JSON.stringify(fixtureURL),
+      "canonical OBS link",
+    );
+  }
   await ui.wait(
     "!!" +
       card +
       '?.querySelector(".extra-head button") && document.querySelector("#ui-connection")?.classList.contains("online")',
     "live console",
   );
-  await narrowPicker(ui);
+  if (!widget) await narrowPicker(ui);
   await ui.evaluate(
     "window.confirm=()=>true;" +
       card +
@@ -241,7 +271,11 @@ async function exercise() {
     );
     const p = await attach(target.targetId);
     await p.wait(
-      'document.querySelector("#room")?.textContent==="ShowLive.tw / 264381" && document.querySelector("#target")?.options.length===1',
+      'document.querySelector("#room")?.textContent===' +
+        JSON.stringify(
+          widget ? "AcFun / 264381 · OBS 仅粉丝团" : "ShowLive.tw / 264381",
+        ) +
+        ' && document.querySelector("#target")?.options.length===1',
       "source and target checks",
     );
     return p;

@@ -27,6 +27,7 @@ async function initialize() {
   [sourceTab] = await chrome.tabs.query({active: true, currentWindow: true});
   source = sourceRoom(sourceTab?.url);
   byId("room").textContent = source ? (siteNames[source.platform]||source.platform) + " / " + source.room : "未识别直播间";
+  if (source?.surface) byId("room").textContent += source.surface==="acfun-obs-club" ? " · OBS 仅粉丝团" : " · OBS 弹幕页";
   byId("room").title = byId("room").textContent;
   if (!source) {
     show(false, "请先打开支持的直播间，再点浏览器工具栏里的扩展图标。");
@@ -58,7 +59,7 @@ async function initialize() {
 
 async function sameRoom() {
   const current = sourceRoom((await chrome.tabs.get(sourceTab.id)).url);
-  return !!current && current.platform === source?.platform && current.room === source.room;
+  return !!current && current.platform === source?.platform && current.room === source.room && current.surface === source.surface;
 }
 
 byId("pick").addEventListener("click", async () => {

@@ -168,6 +168,7 @@
     if (!entries.length) return;
     s.sending = true;
     const message = {kind: "batch", platform: s.platform, room: s.room, target: s.target, origin: s.origin, binding:s.binding, entries};
+    if (s.surface) message.surface=s.surface;
     try {
       const response = await chrome.runtime.sendMessage(message);
       if (s !== session) return;
@@ -212,6 +213,7 @@
       origin: config.origin,
       binding: config.binding,
       platform: config.platform,
+      surface: config.surface,
       room: config.room,
       page: location.pathname + location.search,
       pending: new Set(),

@@ -22,6 +22,12 @@ func TestInstalledBrowserExtension(t *testing.T) {
 	if os.Getenv("CHAT_TEST_CFT") == "" {
 		t.Skip("set CHAT_TEST_CFT to Chrome for Testing")
 	}
+	for _, id := range []string{"showlive", "acfun"} {
+		t.Run(id, func(t *testing.T) { exerciseInstalled(t, id) })
+	}
+}
+
+func exerciseInstalled(t *testing.T, platform string) {
 	store, err := config.Open(t.TempDir(), false)
 	if err != nil {
 		t.Fatal(err)
@@ -40,14 +46,14 @@ func TestInstalledBrowserExtension(t *testing.T) {
 	defer srv.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 110*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "node", "extension.mjs")
+	cmd := exec.CommandContext(ctx, "node", "extension.mjs", platform)
 	cmd.Stdin = strings.NewReader(ui.BrowserURL())
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		t.Fatalf("extension test: %v, events in history %d\n%s", err, len(controller.Events.Snapshot("showlive")), out)
+		t.Fatalf("extension test: %v, events in history %d\n%s", err, len(controller.Events.Snapshot(platform)), out)
 	}
 	t.Log(strings.TrimSpace(string(out)))
-	got := controller.Events.Snapshot("showlive")
+	got := controller.Events.Snapshot(platform)
 	if len(got) != 2 || got[1].Kind != "deletion" || got[1].RelatedID == "" || got[0].RoomID != "264381" || got[0].Protocol != "browser" || got[0].Kind != "gift" || got[0].Amount == nil || got[0].Amount.Decimal != "12.50" || got[0].Amount.Currency != "TWD" || got[0].Text != "fixture-gift" {
 		t.Fatal("unexpected final history after deletion and stop")
 	}

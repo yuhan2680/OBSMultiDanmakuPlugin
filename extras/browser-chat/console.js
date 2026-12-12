@@ -29,9 +29,9 @@
       clearTimeout(timeout);
       respond(pair && ok ? {ok, binding} : {ok});
     });
-    const {platform, room, entries, binding}=message;
+    const {platform, room, entries, binding, surface}=message;
     const type=pair ? "multistream-public-chat-pair" : "multistream-public-chat";
-    window.postMessage({type,ticket,platform,room,entries,binding},location.origin);
+    window.postMessage({type,ticket,platform,room,entries,binding,surface},location.origin);
     return true;
   });
 })();

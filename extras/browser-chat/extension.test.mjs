@@ -35,7 +35,12 @@ test("identifies public rooms, preserving case and requiring distinct ShowLive p
     ["https://www.douyu.com/topic?rid=123","douyu","123"],
     ["https://www.douyu.com/topic/live_2026?rid=348","douyu","348"]
   ]) assert.deepEqual(sourceRoom(raw),{platform,room});
+  assert.deepEqual(sourceRoom("https://live.acfun.cn/room/984?showAvatar=false&theme=default"), {platform:"acfun",room:"984",surface:"acfun-obs"});
+  assert.deepEqual(sourceRoom("https://live.acfun.cn/room/984?showAuthorclubOnly=true&theme=default"), {platform:"acfun",room:"984",surface:"acfun-obs-club"});
   for (const url of [
+    "https://live.acfun.cn/room/0","https://m.live.acfun.cn/room/12","https://live.acfun.cn/room/12?uid=2",
+    "https://live.acfun.cn/room/12?showAuthorclubOnly=true&showAuthorclubOnly=false","https://live.acfun.cn/room/12?showAuthorClubOnly=true",
+    "https://live.acfun.cn/room/12?theme=foo/bar","https://www.huya.com/search","https://www.huya.com/g",
     "https://kick.com/settings","https://www.showroom-live.com/r/","https://live.nicovideo.jp/watch/foo",
     "https://www.douyu.com/room/share/42?rid=11","https://www.douyu.com/topic/live?rid=1&rid=2","https://www.douyu.com/?rid=1",
     "https://www.douyu.com/topic/live?rid=0","https://www.douyu.com/room/share/0","https://www.douyu.com/topic/foo/bar?rid=1",
@@ -91,6 +96,15 @@ test("relay verifies the sender, live room, chosen console and bounded plain tex
     assert.deepEqual(await send({...batch, room: "myroom"}), {ok: false});
     assert.deepEqual(await send({...batch, entries: [{author: "", text: " ".repeat(3)}]}), {ok: false});
     assert.equal(validEntries(Array(25).fill({author: "", text: "x"})), false);
+    const widget={...batch,platform:"acfun",room:"984",surface:"acfun-obs-club"};
+    const tab={...sender,url:"https://live.acfun.cn/room/984?theme=default&showAuthorclubOnly=true&extra=discard"};
+    assert.deepEqual(await send(widget,tab),{ok:true});
+    const relayed=messages.pop()[1];
+    assert.equal(relayed.surface,widget.surface);
+    assert.equal(JSON.stringify(relayed).includes("discard"),false);
+    assert.deepEqual(await send(widget,{...tab,url:"https://live.acfun.cn/live/984"}),{ok:false});
+    assert.deepEqual(await send(widget,{...tab,url:"https://live.acfun.cn/room/984"}),{ok:false});
+    assert.deepEqual(await send({...widget,surface:undefined},tab),{ok:false});
     targetURL = "http://127.0.0.1:2222/";
     assert.deepEqual(await send(), {ok: false});
     assert.equal(messages.length, 1);

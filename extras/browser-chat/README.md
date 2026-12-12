@@ -48,11 +48,17 @@
 - 若网站用同一行替换旧评论，在 **消息编号、徽章与金额** 里选择公开、唯一、稳定的消息编号。程序在可见编号变化时把该行当作下一条消息，同一编号的编辑不会重发。为避免错删，超过 64 个字符的编号会忽略。
 - 无法从画布、图像或隐藏数据推断文字和价格。若网页没有公开这些标识，请保持留空。
 
+## AcFun 官方 OBS 弹幕页
+
+从 [AcFun 主播工具](https://live.acfun.cn/settings/help)复制 OBS 弹幕页网址，粘贴到工作台。点击 **开启接收**，由房间号链接打开官方弹幕页，再点选获准显示的公开评论。扩展 1.3.0 起区分普通直播间、OBS 弹幕页和标记为“仅粉丝团”的弹幕页。请使用和工作台一致的页面。程序按网址核对显示范围，实际筛选由 AcFun 页面负责。
+
+弹幕页的样式和显示范围只用于当前标签页，方案里只记录主播 UID 和浏览器模式。关闭工作台或更改显示范围后，请重新粘贴弹幕页地址并配对。此方式没有独立的官方消息 API。
+
 ## 支持的直播页地址
 
 | 平台 | 地址示例 |
 | --- | --- |
-| AcFun | `https://live.acfun.cn/live/123456` |
+| AcFun | `https://live.acfun.cn/live/123456` 或官方 OBS 弹幕页 `https://live.acfun.cn/room/123456` |
 | NicoNico | `https://live.nicovideo.jp/watch/lv123456789` |
 | SHOWROOM | `https://www.showroom-live.com/r/room_name` |
 | Kick | `https://kick.com/channel` |

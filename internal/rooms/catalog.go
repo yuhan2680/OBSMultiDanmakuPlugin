@@ -118,6 +118,9 @@ func extraURL(u *url.URL, path string, parts []string) (Room, error) {
 		if len(parts) == 2 && parts[0] == "live" {
 			return Extra("acfun", parts[1])
 		}
+		if u.Host == "live.acfun.cn" && len(parts) == 2 && parts[0] == "room" {
+			return acFunWidget(u, parts[1])
+		}
 	case "live.nicovideo.jp", "live2.nicovideo.jp", "sp.live.nicovideo.jp":
 		if len(parts) == 2 && parts[0] == "watch" {
 			return Extra("niconico", parts[1])

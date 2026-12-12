@@ -44,7 +44,7 @@ Windows 双击运行，浏览器会自动打开控制台。macOS 和 Linux 请�
 | Twitch | 使用主播授权，或配置只读 IRC。[接入说明](docs/chat-protocols.md) |
 | Kick | 直接粘贴频道链接，也可选用自己部署的[官方事件接收服务](docs/kick-partner.md)。主播可[授权取得推流码](docs/kick-ingest.md)。 |
 | NicoNico 生放送 | 粘贴节目链接，也可以从 [N Air](docs/local-input.md) 接收评论。 |
-| AcFun、SHOWROOM、斗鱼 | 直接粘贴公开直播间链接。斗鱼请用数字房间号。[支持的链接和事件](docs/rooms.md) |
+| AcFun、SHOWROOM、斗鱼 | 直接粘贴公开直播间链接。斗鱼请用数字房间号。AcFun 官方 OBS 弹幕页也可用[扩展接收](extras/browser-chat/README.md)。[支持的链接和事件](docs/rooms.md) |
 | TwitCasting | 浏览器扩展或官方公开评论。主播可[授权收礼物并取推流码](docs/twitcasting.md)。 |
 | CHZZK（치지직） | 公开房间可直接粘贴直播链接。主播可[授权接收聊天、赞助和订阅并取码](docs/chzzk.md)。 |
 | CiMe（씨미） | 粘贴频道或直播链接。主播可[授权接收打赏、订阅并读取推流码](docs/cime.md)。服务器地址从 CiMe 工作室复制。 |

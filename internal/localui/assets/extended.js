@@ -289,6 +289,7 @@ var ExtraRooms;
             room.startsWith(card.room + "/") &&
             /^[1-9][0-9]{0,17}$/.test(room.slice(card.room.length + 1));
         if (card?.mode !== "browser" ||
+            e.data.surface !== card.browserSurface ||
             card.openingBrowser ||
             !card.session ||
             (!pinBroadcast && room !== (card.browserRoom || card.room)) ||
@@ -303,7 +304,7 @@ var ExtraRooms;
         }
         // Older extensions sent no delivery ticket. All acknowledged batches
         // must match the exact receiver instance established at startup.
-        if (((ticket !== undefined || binding !== undefined) &&
+        if (((card.browserSurface || ticket !== undefined || binding !== undefined) &&
             binding !== card.binding) ||
             !Array.isArray(entries) ||
             !entries.length ||
@@ -498,6 +499,47 @@ var ExtraRooms;
                 eventLabel(e.kind),
             ].some((v) => v?.toLocaleLowerCase().includes(query)));
     }
+    function acFunWidget(room) {
+        if (room.platform !== "acfun")
+            return;
+        const address = new URL(room.url);
+        if (address.origin !== "https://live.acfun.cn" ||
+            address.pathname !== "/room/" + room.room)
+            return;
+        return address.searchParams.get("showAuthorclubOnly") === "true"
+            ? "acfun-obs-club"
+            : "acfun-obs";
+    }
+    ExtraRooms.acFunWidget = acFunWidget;
+    function acFunHint(club) {
+        return club
+            ? text("AcFun 官方 OBS 弹幕页 · 仅粉丝团。用扩展选择该页的公开评论区。", "Official AcFun OBS page · Fan club only. Select its public comments with the extension.", "AcFun 官方 OBS 彈幕頁 · 僅粉絲團。用擴充功能選取該頁的公開留言區。")
+            : text("AcFun 官方 OBS 弹幕页。用扩展选择该页的公开评论区。", "Official AcFun OBS page. Select its public comments with the extension.", "AcFun 官方 OBS 彈幕頁。用擴充功能選取該頁的公開留言區。");
+    }
+    ExtraRooms.acFunHint = acFunHint;
+    // Keep the widget's display options in this tab only. They are never
+    // sent to the extension or written into the user's saved room ID.
+    function bindAcFunPage(room) {
+        if (room.platform !== "acfun")
+            return;
+        const card = cards.get("acfun");
+        if (!card || card.room !== room.room || card.mode !== "browser")
+            return;
+        card.session = "";
+        card.binding = undefined;
+        card.browserSurface = acFunWidget(room);
+        const link = card.root.querySelector(".extra-head a");
+        if (link)
+            link.href = card.browserSurface ? room.url : url(card.site, card.room);
+        const detail = card.root.querySelector(".acfun-page");
+        if (detail) {
+            detail.hidden = !card.browserSurface;
+            detail.textContent = card.browserSurface
+                ? acFunHint(card.browserSurface === "acfun-obs-club")
+                : "";
+        }
+    }
+    ExtraRooms.bindAcFunPage = bindAcFunPage;
     function focus(id, setup = false) {
         const card = cards.get(id);
         if (!card)
@@ -945,6 +987,12 @@ var ExtraRooms;
         if (mode === "browser") {
             const hint = node("p", "extra-how", text("点击开启接收，再打开上方房间链接，在扩展中选取公开评论。保持此页开启。", "Enable reception, open the room link and select public comments in the extension. Keep this console open.", "開啟接收後點上方房間連結，在擴充功能中選取公開留言。請保持此頁開啟。"));
             hint.append(" ", guide());
+            if (id === "acfun") {
+                const detail = node("strong", "acfun-page");
+                detail.hidden = true;
+                hint.prepend(detail, " ");
+                hint.append(" ", link(text("官方弹幕页设置", "Widget settings", "官方彈幕頁設定"), "https://live.acfun.cn/settings/"));
+            }
             root.append(hint);
         }
         const pause = button(I18n.t("暂停"), async () => {

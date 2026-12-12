@@ -2,7 +2,7 @@ import {consoleOrigin, sourceRoom, validEntries, publicEntry} from "./rooms.mjs"
 
 async function relay(message, sender) {
   const source = sourceRoom(sender.url);
-  if (!source || source.platform !== message.platform || source.room !== message.room || !/^[a-f0-9-]{36}$/.test(message.binding) ||
+  if (!source || source.platform !== message.platform || source.room !== message.room || source.surface !== message.surface || !/^[a-f0-9-]{36}$/.test(message.binding) ||
       !Number.isSafeInteger(message.target) || message.target === sender.tab.id || !validEntries(message.entries)) {
     return false;
   }
@@ -10,8 +10,7 @@ async function relay(message, sender) {
   if (!message.origin || consoleOrigin(tab.url) !== message.origin) return false;
   const reply = await chrome.tabs.sendMessage(tab.id, {
     kind: "relay",
-    platform: source.platform,
-    room: source.room,
+    ...source,
     origin: message.origin,
     binding: message.binding,
     entries: message.entries.map(publicEntry)
