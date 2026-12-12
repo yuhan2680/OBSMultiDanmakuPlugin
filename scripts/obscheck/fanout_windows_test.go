@@ -369,22 +369,30 @@ func (f *fanout) monitor(t *testing.T, ctx context.Context, controller *app.App)
 				outputs := controller.Status()["outputs"].(map[string]media.TargetStatus)
 				record := controller.Check.Snapshot()
 				t.Logf("local three-output samples=%d total=%dms longest=%dms gaps=%d", record.Samples, record.Media.TotalMS, record.Media.LongestMS, record.Gaps)
+				t.Logf("simultaneous audio/video total=%dms longest=%dms with_chat=%dms", record.AV.TotalMS, record.AV.LongestMS, record.AVChat.TotalMS)
 				// Leave time for the single intentional reconnect and status
 				// sampling. A long run must remain healthy beyond its midpoint.
 				minimum := (f.duration - 30*time.Second).Milliseconds()
-				if record.Media.TotalMS < minimum {
+				if record.AV.TotalMS < minimum || record.AV.TotalMS > record.Media.TotalMS {
 					t.Fatal("local media was not timed")
 				}
 				if f.withChats {
+					if record.AVChat.TotalMS < minimum || record.AVChat.TotalMS > record.AV.TotalMS || record.AVChat.TotalMS > record.Combined.TotalMS {
+						t.Fatal("simultaneous audio/video and chat count missing or inconsistent")
+					}
 					if record.Combined.TotalMS < minimum || record.Combined.TotalMS > record.Media.TotalMS || record.Combined.TotalMS > record.Chat.TotalMS || record.Project.Starts != 1 || record.Project.Heartbeats < 1 {
 						t.Fatal("combined media/chat samples or project heartbeat missing")
 					}
-				} else if record.Chat.TotalMS != 0 || record.Combined.TotalMS != 0 || record.Project.Starts != 0 {
+				} else if record.AVChat.TotalMS != 0 || record.Chat.TotalMS != 0 || record.Combined.TotalMS != 0 || record.Project.Starts != 0 {
 					t.Fatal("local media alone was counted as account acceptance")
 				}
 				for n, s := range f.sinks {
 					v := outputs[s.id]
 					channel := record.Channels[s.id]
+					t.Logf("%s frames=%d audio_packets=%d isolated_auto=%d restored_after_edit=%d", s.id, channel.VideoFrames, channel.AudioPackets, channel.Recovery.Automatic, channel.Recovery.Reconfigured)
+					if channel.VideoFrames == 0 || channel.AudioPackets == 0 || (channel.Recovery.Automatic > 0) != (n == 1) || channel.Recovery.Reconfigured != 0 {
+						t.Fatalf("%s: simultaneous tracks or isolated recovery not confirmed: %+v", s.id, channel)
+					}
 					if channel.WrittenBytes == 0 || (channel.OfficialEvents != 0) != f.withChats || channel.Reconnects != v.Retries || n == 1 && channel.Resumptions < 1 {
 						t.Fatalf("%s: local observations do not match the forced reconnection: %+v", s.id, channel)
 					}
@@ -397,6 +405,84 @@ func (f *fanout) monitor(t *testing.T, ctx context.Context, controller *app.App)
 			}
 		}
 	}
+}
+
+// Use the second OBS session so the interruption and timing checks in
+// the first session remain independent of the manual control path.
+func (f *fanout) checkManualRecovery(t *testing.T, ctx context.Context, a *app.App) {
+	t.Helper()
+	if f == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	tick := time.NewTicker(100 * time.Millisecond)
+	defer tick.Stop()
+	wait := func(stage string, ready func() bool) {
+		t.Helper()
+		for !ready() {
+			select {
+			case <-ctx.Done():
+				t.Fatalf("manual recovery timed out during %s", stage)
+			case <-tick.C:
+			}
+		}
+	}
+	const target = "twitch"
+	wait("stable second stream", func() bool {
+		if a.Check.Snapshot().AV.CurrentMS < 2000 {
+			return false
+		}
+		for i, s := range f.sinks {
+			want := 2
+			if i == 1 {
+				want++
+			}
+			count, seg := s.snapshot()
+			if count != want || seg.video < 30 || seg.audio < 40 {
+				return false
+			}
+		}
+		return true
+	})
+	var before [3]segment
+	var counts [3]int
+	for i, s := range f.sinks {
+		counts[i], before[i] = s.snapshot()
+	}
+	prior := a.Check.Snapshot()
+	saved := prior.Channels[target].Recovery
+	if err := a.Target(target, false); err != nil {
+		t.Fatal(err)
+	}
+	wait("disabled single output", func() bool {
+		r := a.Check.Snapshot()
+		c := r.Channels[target]
+		return r.Samples >= prior.Samples+2 && !c.Media.Active && !c.AV.Active
+	})
+	if err := a.Target(target, true); err != nil {
+		t.Fatal(err)
+	}
+	wait("restored single output", func() bool {
+		r := a.Check.Snapshot()
+		return r.AV.CurrentMS >= 1000 && r.Channels[target].Recovery.Reconfigured > saved.Reconfigured
+	})
+	after := a.Check.Snapshot()
+	for i, s := range f.sinks {
+		count, seg := s.snapshot()
+		prev, next := prior.Channels[s.id], after.Channels[s.id]
+		if prev.Reconnects != next.Reconnects || prev.QueueResets != next.QueueResets || seg.fault != "" {
+			t.Fatalf("%s: retries, resets or decode error after manual operation", s.id)
+		}
+		if s.id == target {
+			if count != counts[i]+1 || seg.video == 0 || seg.audio == 0 || next.Recovery.Automatic != saved.Automatic || next.Recovery.Reconfigured != saved.Reconfigured+1 {
+				t.Fatal("manual restart misclassified", next.Recovery, count)
+			}
+		} else if count != counts[i] || seg.video <= before[i].video || seg.audio <= before[i].audio || seg.maxVideoGap > 250*time.Millisecond || seg.maxAudioGap > 250*time.Millisecond || prev.Recovery != next.Recovery {
+			t.Fatalf("%s: peer feed interrupted by manual restart", s.id)
+		}
+	}
+	t.Logf("manual restart confirmed for %s, both peers continuous, observed window %dms", target, after.Channels[target].Recovery.LastWindowMS)
 }
 
 func (f *fanout) verify(t *testing.T) {

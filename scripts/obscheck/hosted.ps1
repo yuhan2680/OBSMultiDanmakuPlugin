@@ -70,14 +70,14 @@ function Test-ObsFanout {
             if ($event.Test -eq 'TestInstalledStudio' -and $line -match 'recording check ffmpeg=true') {
                 $cardSamples++
             }
-            if ($event.Test -eq 'TestInstalledStudio' -and $line -match 'RTMP two-track reconnect|publish P95=|decoded flash/tone pairs|local chat sessions closed|local token refresh|all sinks have audio and video') {
+            if ($event.Test -eq 'TestInstalledStudio' -and $line -match 'RTMP two-track reconnect|simultaneous audio/video|isolated_auto=|manual restart confirmed|publish P95=|decoded flash/tone pairs|local chat sessions closed|local token refresh|all sinks have audio and video') {
                 $measurements += $line.Trim()
             }
         }
         if ($event.Test -eq 'TestInstalledStudio' -and $event.Action -eq 'pass') { $verified = $true }
         if ($event.Test -eq 'TestLocalPlatformSessions' -and $event.Action -eq 'pass') { $sessions = $true }
     }
-    if ($LASTEXITCODE -or -not $verified -or -not $sessions -or $measurements.Count -ne 10) {
+    if ($LASTEXITCODE -or -not $verified -or -not $sessions -or $measurements.Count -ne 15) {
         throw 'OBS three-sink A/V, reconnect or simulated chat test failed or incomplete.'
     }
     "### OBS to three loopback sinks ($Duration)" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY

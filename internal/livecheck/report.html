@@ -75,7 +75,8 @@ footer{margin-top:22px;padding-top:13px;border-top:1px solid var(--line)}
 <div class="metrics">{{range .Metrics}}
 <article><p>{{.Name}}</p><strong>{{duration .Span.LongestMS}}</strong><small>最长连续　·　合计 {{duration .Span.TotalMS}}</small></article>
 {{end}}</div>
-<p>只累计相邻两次采样都符合条件的时段。数据写出表示本机正在发送，收看效果请以各平台播放器为准。</p>
+<p>只累计相邻两次采样都符合条件的时段。音画要求每路都写出新的视频帧与音频包。收看效果请在原生播放器确认。</p>
+<small>仅看数据量变化，三路同时写出最长 {{duration .Media.LongestMS}}，与三路授权聊天重叠最长 {{duration .Combined.LongestMS}}。</small>
 </section>
 <section>
 <h2>三个频道的记录</h2>
@@ -85,8 +86,13 @@ footer{margin-top:22px;padding-top:13px;border-top:1px solid var(--line)}
 <dl>
 <dt>写出时长</dt><dd>{{duration .Stats.Media.TotalMS}}</dd>
 <dt>写出数据量</dt><dd>{{bytes .Stats.WrittenBytes}}</dd>
+<dt>音画写出时长</dt><dd>{{duration .Stats.AV.TotalMS}}</dd>
+<dt>视频帧 / 音频包</dt><dd>{{.Stats.VideoFrames}} / {{.Stats.AudioPackets}}</dd>
 <dt>写出延迟 P95 峰值</dt><dd>{{if .Stats.WrittenBytes}}{{.Stats.PeakP95MS}} 毫秒{{else}}未观测{{end}}</dd>
 <dt>重试/恢复/队列重置</dt><dd>{{.Stats.Reconnects}} / {{.Stats.Resumptions}} / {{.Stats.QueueResets}}</dd>
+<dt>单路自动重连成功</dt><dd>{{.Stats.Recovery.Automatic}} 次</dd>
+<dt>单路重新配置后恢复</dt><dd>{{.Stats.Recovery.Reconfigured}} 次</dd>
+{{if .Stats.Recovery.LastWindowMS}}<dt>最近一次观察时段</dt><dd>{{duration .Stats.Recovery.LastWindowMS}}</dd>{{end}}
 <dt>授权聊天时长</dt><dd>{{duration .Stats.Chat.TotalMS}}</dd>
 <dt>官方互动事件</dt><dd>{{.Stats.OfficialEvents}}</dd>
 {{if .OwnerOAuth}}<dt>授权/取码/撤权确认</dt><dd>{{.Stats.Grants}} / {{.Stats.IngestReads}} / {{.Stats.Revocations}}</dd>{{end}}
@@ -96,6 +102,7 @@ footer{margin-top:22px;padding-top:13px;border-top:1px solid var(--line)}
 </div>
 <div class="flags">{{range .Checks}}{{template "flag" .}}{{end}}</div>
 <small>人工确认 {{.Checked}} / {{.Count}} 项。未勾选表示尚未核对。延迟是本机写出的采样值，不能用来判断观众端延迟。</small>
+<p>仅当另外两路的音画持续写出、期间没有采样空白时，才记录单路恢复。观察时段包括前后采样和恢复确认，实际断流时间需在播放器核对。</p>
 </section>
 <div class="block">
 <section class="box"><h2>哔哩哔哩项目场次</h2>

@@ -354,7 +354,7 @@ func TestRelayLifecycle(t *testing.T) {
 	}
 	waitQueue(t, e, "twitch")
 	frame(60, true)
-	if e.Status().Targets["youtube"].BytesSent == 0 {
+	if s := e.Status().Targets["youtube"]; s.BytesSent == 0 || s.VideoFrames == 0 || s.AudioPackets == 0 {
 		t.Fatal("missing output metrics")
 	}
 	c.Close()

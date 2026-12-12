@@ -26,11 +26,36 @@ try{
  await wait(()=>!panel.hidden,"missing live check");
  panel.querySelector("summary").click();
  check(panel.open,"collapsed");
+ const orig=(await http("/api/status")).liveCheck;
+ const copy=structuredClone(orig);
+ copy.threeOutputs.longestMs=120000;
+ copy.outputsAndChats.longestMs=100000;
+ copy.threeAudioVideo.longestMs=71000;
+ copy.audioVideoAndChats.longestMs=52000;
+ for (const [i,id] of platforms.entries()) {
+  const c=copy.channels[id];
+  c.media.active=true;
+  c.videoProgress=i!==1;
+  c.audioProgress=i!==0;
+  c.audioVideo.active=i===2;
+  c.isolatedRecovery={automatic:12345,reconfigured:67890};
+ }
+ LiveCheck.update(copy);
+ const metrics=panel.querySelectorAll(".trial-stat strong");
+ check(metrics[0].innerText==="00:01:11"&&metrics[2].innerText==="00:00:52","counted bytes alone as sound and picture");
+ const tracks=panel.querySelectorAll(".trial-tracks");
+ check(tracks.length===3&&tracks[0].innerText!==tracks[1].innerText,"missing track distinctions");
+ for(const [i,row] of tracks.entries()){
+  check(row.classList.contains("active")===(i===2),"single track shown as A/V");
+  check(row.innerText.includes("12345")&&row.innerText.includes("67890"),"lost isolated recovery measurements");
+  check(row.scrollWidth<=row.clientWidth+1,"track status overflow");
+ }
  check(panel.querySelectorAll("fieldset").length===3,"not three platforms");
  check(panel.querySelector(".trial-redirect").innerText.includes("localhost:"+location.port+"/oauth/twitch"),"wrong redirect");
  check(document.documentElement.scrollWidth<=window.innerWidth+1 && panel.scrollWidth<=panel.clientWidth+1,"horizontal overflow");
  for(const el of panel.querySelectorAll("fieldset,label,button"))
   check(el.scrollWidth<=el.clientWidth+1,"clipped "+el.innerText);
+ LiveCheck.update(orig);
  const checkboxes=panel.querySelectorAll("[data-check]");
  check(checkboxes.length===17,"checklist incomplete");
  const mark=panel.querySelector("[data-check='youtube.sync']");

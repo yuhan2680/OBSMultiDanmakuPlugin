@@ -291,6 +291,11 @@ func (e *Engine) publish(ctx context.Context, t *target, w *outputWorker, f *str
 		if t.worker == w {
 			delta := total - accounted
 			t.status.BytesSent += delta
+			if p.video != nil {
+				t.status.VideoFrames++
+			} else {
+				t.status.AudioPackets++
+			}
 			now := time.Now()
 			t.rate.add(delta, now)
 			t.latency.add(now.Sub(p.received))

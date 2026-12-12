@@ -62,7 +62,8 @@ func (a *App) sampleCheck(now time.Time) {
 		a.mu.Unlock()
 		o := m.Targets[t.ID]
 		samples[t.ID] = livecheck.Sample{
-			Generation:     o.Generation,
+			Generation:  o.Generation,
+			VideoFrames: o.VideoFrames, AudioPackets: o.AudioPackets,
 			Publishing:     m.Input == "RECEIVING" && o.State == "PUBLISHING",
 			AuthorizedChat: connected && officialChat(t) && (t.ID == "bilibili" || a.store.Has(t.ID+"/token")),
 			BytesSent:      o.BytesSent, Retries: o.Retries, Resets: o.QueueResets, LatencyP95MS: o.LatencyP95Ms,

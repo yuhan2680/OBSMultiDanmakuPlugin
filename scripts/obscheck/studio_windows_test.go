@@ -140,7 +140,7 @@ func TestInstalledStudio(t *testing.T) {
 	outputs := prepareFanout(t, controller, settings, peers != nil)
 	timeout := 75 * time.Second
 	if outputs != nil {
-		timeout += outputs.duration + 45*time.Second
+		timeout += outputs.duration + 75*time.Second
 		fixture = syncFixture(t, dir, outputs.ffmpeg)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), timeout)
@@ -315,6 +315,7 @@ func TestInstalledStudio(t *testing.T) {
 	stopStream()
 	outputs.verify(t)
 	second := startStream()
+	outputs.checkManualRecovery(t, ctx, controller)
 	stopStream()
 	// The binding owns this idle listener. Rebinding transfers ownership,
 	// unpairing releases it; an independently armed listener survives unpair.

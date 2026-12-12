@@ -67,20 +67,22 @@ var LiveCheck;
             location.port +
             "/oauth/twitch"));
         const metrics = node("div", "trial-metrics");
-        metric(metrics, "media", t("三路推流", "Three outputs", "三路推流"));
+        metric(metrics, "media", t("三路音画", "All three A/V feeds", "三路影音"));
         metric(metrics, "chat", t("三路授权聊天", "Three authorized chats", "三路授權聊天"));
-        metric(metrics, "both", t("推流和聊天同时在线", "All six online", "推流和聊天同時在線"));
-        const guide = node("p", "trial-note", t("显示最长连续时长。每秒检查是否有数据写出、官方授权聊天是否在线。请在各平台播放器和原生聊天室核对后勾选。", "Longest continuous periods, sampled every second for output writes and authenticated official chat. Check each player and native chat before marking items.", "顯示最長連續時長。每秒檢查是否有資料寫出、官方授權聊天是否在線。請在各平台播放器和原生聊天室核對後勾選。"));
+        metric(metrics, "both", t("音画和聊天同时在线", "A/V and chat together", "影音和聊天同時在線"));
+        const guide = node("p", "trial-note", t("显示最长连续时长。每秒检查音频包、视频帧和授权聊天。单路恢复只统计另外两路音画持续写出的情况。请核对播放器和聊天室后勾选。", "Longest continuous runs, checked every second for audio, video and authorized chat. A recovery counts as isolated only while both other feeds keep sending both tracks. Confirm playback and chat before checking the boxes.", "顯示最長連續時長。每秒檢查音訊封包、影格和授權聊天。單路恢復只統計另外兩路影音持續寫出的情況。請核對播放器和聊天室後勾選。"));
         const cards = node("div", "trial-cards");
         for (const id of platforms) {
             const card = node("fieldset");
             card.append(node("legend", "", names[id]));
             const status = node("p", "trial-statline");
             stats.set(id, status);
+            const tracks = node("p", "trial-statline trial-tracks");
+            stats.set(id + "-tracks", tracks);
             const details = node("p", "trial-statline");
             stats.set(id + "-details", details);
             const setup = button(t("配置频道", "Channel settings", "設定頻道"), async () => openSettings(id));
-            card.append(status, details, setup);
+            card.append(tracks, status, details, setup);
             const boxes = node("div", "trial-checks");
             mark(boxes, id + ".video", t("画面", "Video", "畫面"));
             mark(boxes, id + ".audio", t("声音", "Audio", "聲音"));
@@ -106,20 +108,36 @@ var LiveCheck;
             mount(el("live-check"));
         set("time", clock(report.elapsedMs));
         for (const [id, span] of [
-            ["media", report.threeOutputs],
+            ["media", report.threeAudioVideo],
             ["chat", report.threeOfficialChats],
-            ["both", report.outputsAndChats],
+            ["both", report.audioVideoAndChats],
         ]) {
             set(id, clock(span.longestMs), span.active);
         }
         for (const id of platforms) {
             const s = report.channels[id];
             const p = report.bilibiliProject;
+            const tracks = s.audioVideo.active
+                ? t("音画正常写出", "Sending audio and video", "影音正常寫出")
+                : s.videoProgress
+                    ? t("仅视频", "Video only", "僅影像")
+                    : s.audioProgress
+                        ? t("仅音频", "Audio only", "僅音訊")
+                        : t("等待音画", "Waiting for A/V", "等待影音");
+            set(id + "-tracks", [
+                tracks,
+                t("单路重连", "Isolated reconnects", "單路重連") +
+                    " " +
+                    s.isolatedRecovery.automatic,
+                t("改设后恢复", "After edits", "改設後恢復") +
+                    " " +
+                    s.isolatedRecovery.reconfigured,
+            ].join(" · "), s.audioVideo.active);
             set(id, [
                 t("重试", "Retries", "重試") + " " + s.retries,
                 t("恢复", "Resumed", "恢復") + " " + s.resumptions,
                 t("互动", "Events", "互動") + " " + s.officialEvents,
-            ].join(" · "), s.media.active && s.officialChat.active);
+            ].join(" · "), s.audioVideo.active && s.officialChat.active);
             const row = id === "bilibili"
                 ? [
                     t("开始", "Started", "開始") + " " + p.starts,

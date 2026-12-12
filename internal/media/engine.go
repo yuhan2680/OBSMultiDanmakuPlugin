@@ -58,7 +58,11 @@ type Status struct {
 type TargetStatus struct {
 	// Generation lets local sampling distinguish two different publishers
 	// even if a disable/enable cycle fits between successive samples.
-	Generation   uint64      `json:"-"`
+	Generation uint64 `json:"-"`
+	// Successful media writes, not RTMP headers or connection traffic.
+	// Keep these local to the opt-in acceptance sampler.
+	VideoFrames  uint64      `json:"-"`
+	AudioPackets uint64      `json:"-"`
 	QueueBytes   int         `json:"queueBytes"`
 	QueueResets  int         `json:"queueResets"`
 	LatencyP95Ms int64       `json:"latencyP95Ms"`

@@ -47,6 +47,9 @@ go test -count=1 -v -tags obscheck -run '^TestInstalledStudio$' -timeout 4m ./sc
 
 测试会在约三分之一时断开一路，检查其他两路是否持续播放、重连是否从关键帧开始、音视频时间戳是否递增。接收端在开始、重连后、每半小时及末段保留六秒样本，按原始时间戳解码，比较中央白块和提示音的出现时间。单个样本至少四对有效信号，每对时间差上限 125 毫秒。这是本项目的本地回归标准，真实平台的转码延迟及播放效果仍需在原生播放器检查。
 
+
+第二次启动 OBS 推流后，测试会等三路音画均稳定，再通过工作台的目标启停接口单独停用、恢复 Twitch 模拟目标。检查另外两路接收端连续收到音画，核对[联调报告](live-acceptance.md)里的单路恢复次数，区分自动重连和手动操作。
+
 可选设置 `$env:MULTISTREAM_OBS_SYNC_CARD = '1'`，改用[便携包测试片](media/sync.mp4)。接收端将同一批样本无重编码转为 MP4，再调用[录屏检查](live-acceptance.md#检查播放器录屏的音画同步)。需要 Windows 媒体组件和 PATH 中的 FFmpeg。没有系统媒体组件时可将值改为 `'ffmpeg'`，只运行 FFmpeg 检查。完成后执行 `Remove-Item Env:MULTISTREAM_OBS_SYNC_CARD`。
 
 ### 同时检查授权和聊天

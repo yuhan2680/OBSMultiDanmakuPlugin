@@ -49,15 +49,25 @@ func TestOfflineCheckPage(t *testing.T) {
 	render()
 	expect("尚未同时在线", "4 小时 00 分 01 秒", "1 分 02 秒", "328 毫秒", "已在 10 秒内退出", "版本 aaaaaaaaaa", "2 / 2", "间隔超过 2.5 秒", "已记录项目结束确认")
 	r.Combined = Span{TotalMS: 49900, LongestMS: 15500}
+	render()
+	expect("音画双轨待核对", "未能同时确认视频帧与音频包")
+	r.AV = r.Media
+	r.AVChat = r.Combined
 	r.Project.EndUnconfirmed = 1
 	r.Exit.WithinBudget = false
 	for k := range r.Manual {
 		r.Manual[k] = true
 	}
-	r.Channels["youtube"] = Channel{WrittenBytes: 2048, Resumptions: 1}
+	r.Channels["youtube"] = Channel{WrittenBytes: 2048, Resumptions: 1, VideoFrames: 100, AudioPackets: 150}
+	render()
+	expect("尚未记录到单路恢复", "100 / 150")
+	y := r.Channels["youtube"]
+	y.Recovery = Recovery{Automatic: 1, LastWindowMS: 3456}
+	r.Channels["youtube"] = y
 	render()
 	expect("三路推流与授权聊天曾同时在线", "15.50 秒", "人工确认 17 / 17", "2.0 KiB", "未满足本机退出", "存在未确认结束的 B 站项目")
-	if strings.Contains(out.String(), "仍有未确认的观察项") || strings.Contains(out.String(), "尚未同时记录到写出恢复") {
+	expect("3.46 秒", "单路自动重连成功")
+	if strings.Contains(out.String(), "仍有未确认的观察项") || strings.Contains(out.String(), "尚未记录到单路恢复") {
 		t.Fatal("contradictory actions")
 	}
 }

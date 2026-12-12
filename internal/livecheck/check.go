@@ -22,6 +22,7 @@ type Sample struct {
 	Generation                 uint64
 	Publishing, AuthorizedChat bool
 	BytesSent                  uint64
+	VideoFrames, AudioPackets  uint64
 	Retries, Resets            int
 	LatencyP95MS               int64
 }
@@ -47,17 +48,23 @@ func (s *Span) observe(on bool, interval time.Duration, continuous bool) {
 }
 
 type Channel struct {
-	Media          Span   `json:"media"`
-	Chat           Span   `json:"officialChat"`
-	WrittenBytes   uint64 `json:"writtenBytes"`
-	PeakP95MS      int64  `json:"peakP95Ms"`
-	Reconnects     int    `json:"retries"`
-	QueueResets    int    `json:"queueResets"`
-	Resumptions    int    `json:"resumptions"`
-	OfficialEvents uint64 `json:"officialEvents"`
-	Grants         int    `json:"oauthGrants"`
-	IngestReads    int    `json:"ingestReads"`
-	Revocations    int    `json:"confirmedRevocations"`
+	Media          Span     `json:"media"`
+	AV             Span     `json:"audioVideo"`
+	VideoProgress  bool     `json:"videoProgress"`
+	AudioProgress  bool     `json:"audioProgress"`
+	VideoFrames    uint64   `json:"videoFrames"`
+	AudioPackets   uint64   `json:"audioPackets"`
+	Recovery       Recovery `json:"isolatedRecovery"`
+	Chat           Span     `json:"officialChat"`
+	WrittenBytes   uint64   `json:"writtenBytes"`
+	PeakP95MS      int64    `json:"peakP95Ms"`
+	Reconnects     int      `json:"retries"`
+	QueueResets    int      `json:"queueResets"`
+	Resumptions    int      `json:"resumptions"`
+	OfficialEvents uint64   `json:"officialEvents"`
+	Grants         int      `json:"oauthGrants"`
+	IngestReads    int      `json:"ingestReads"`
+	Revocations    int      `json:"confirmedRevocations"`
 }
 
 type Project struct {
@@ -90,6 +97,8 @@ type Report struct {
 	Gaps      int                `json:"sampleGaps"`
 	Channels  map[string]Channel `json:"channels"`
 	Media     Span               `json:"threeOutputs"`
+	AV        Span               `json:"threeAudioVideo"`
+	AVChat    Span               `json:"audioVideoAndChats"`
 	Chat      Span               `json:"threeOfficialChats"`
 	Combined  Span               `json:"outputsAndChats"`
 	Project   Project            `json:"bilibiliProject"`
@@ -104,6 +113,7 @@ type Tracker struct {
 	prev        map[string]Sample
 	hadOutput   map[string]bool
 	interrupted map[string]bool
+	trial       recoveryTrial
 	ports       map[int]bool
 }
 
@@ -238,12 +248,16 @@ func (c *Tracker) Observe(now time.Time, input map[string]Sample) {
 	if !continuous && !c.last.IsZero() {
 		c.r.Gaps++
 	}
+	previousMS := c.r.ElapsedMS
 	c.r.ElapsedMS = now.Sub(c.start).Milliseconds()
 	c.r.Samples++
 	allMedia, allChat, mediaContinuous, chatContinuous := true, true, continuous, continuous
-	for _, id := range platforms {
+	allAV, avContinuous := true, continuous
+	var progress [len(platforms)]trackProgress
+	for i, id := range platforms {
 		s, p := input[id], c.prev[id]
 		replaced := p.Generation != s.Generation
+		reconfigured := replaced && p.Generation > 0 && s.Generation > 0
 		if replaced {
 			p = Sample{}
 		}
@@ -256,6 +270,17 @@ func (c *Tracker) Observe(now time.Time, input map[string]Sample) {
 		// A socket with no writes is not evidence of ongoing delivery.
 		active := s.Publishing && written > 0
 		sameOutput := continuous && !replaced && s.BytesSent >= p.BytesSent && p.Retries == s.Retries && p.Resets == s.Resets
+		video, audio := delta(p.VideoFrames, s.VideoFrames), delta(p.AudioPackets, s.AudioPackets)
+		ch.VideoFrames += video
+		ch.AudioPackets += audio
+		ch.VideoProgress = active && video > 0
+		ch.AudioProgress = active && audio > 0
+		av := ch.VideoProgress && ch.AudioProgress
+		sameTracks := sameOutput && s.VideoFrames >= p.VideoFrames && s.AudioPackets >= p.AudioPackets
+		progress[i] = trackProgress{steady: av && ch.AV.Active && sameTracks, retry: !replaced && s.Retries > p.Retries, reconfigured: reconfigured}
+		ch.AV.observe(av, dt, sameTracks)
+		allAV = allAV && av
+		avContinuous = avContinuous && sameTracks
 		sameChat := continuous && !c.interrupted[id]
 		if active && c.hadOutput[id] && (!ch.Media.Active || (continuous && !sameOutput)) {
 			ch.Resumptions++
@@ -268,6 +293,9 @@ func (c *Tracker) Observe(now time.Time, input map[string]Sample) {
 		c.r.Channels[id] = ch
 		c.prev[id] = s
 	}
+	c.recordRecovery(progress, previousMS, continuous)
+	c.r.AV.observe(allAV, dt, avContinuous)
+	c.r.AVChat.observe(allAV && allChat, dt, avContinuous && chatContinuous)
 	c.r.Media.observe(allMedia, dt, mediaContinuous)
 	c.r.Chat.observe(allChat, dt, chatContinuous)
 	c.r.Combined.observe(allMedia && allChat, dt, mediaContinuous && chatContinuous)

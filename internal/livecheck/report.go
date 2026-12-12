@@ -34,6 +34,7 @@ type pageData struct {
 	ElapsedMS                         int64
 	Gaps, Checked, Count              int
 	Metrics                           []metricCard
+	Media, Combined                   Span
 	Channels                          []channelCard
 	Checks                            []checkLabel
 	Project                           Project
@@ -80,7 +81,8 @@ func (r Report) page() pageData {
 		Platform: runtime.GOOS + " / " + runtime.GOARCH,
 		Samples:  r.Samples, ElapsedMS: r.ElapsedMS, Gaps: r.Gaps,
 		Exit: r.Exit, Project: r.Project,
-		Metrics: []metricCard{{"三路同时写出", r.Media}, {"三路授权聊天在线", r.Chat}, {"推流和聊天同时在线", r.Combined}},
+		Media: r.Media, Combined: r.Combined,
+		Metrics: []metricCard{{"三路同时写出音画", r.AV}, {"三路授权聊天在线", r.Chat}, {"音画和聊天同时在线", r.AVChat}},
 	}
 	if len(r.Revision) == 40 && strings.Trim(r.Revision, "0123456789abcdef") == "" {
 		p.Build = r.Revision[:10]
@@ -97,7 +99,7 @@ func (r Report) page() pageData {
 	var resumed bool
 	for _, id := range platforms {
 		c := r.Channels[id]
-		resumed = resumed || c.Resumptions > 0
+		resumed = resumed || c.Recovery.Automatic > 0 || c.Recovery.Reconfigured > 0
 		p.Channels = append(p.Channels, channelCard{
 			Name: names[id], Stats: c, OwnerOAuth: id != "bilibili",
 			Checks: []checkLabel{check(id+".video", "画面"), check(id+".audio", "声音"), check(id+".sync", "音画同步"), check(id+".chat", "聊天一致")},
@@ -111,8 +113,10 @@ func (r Report) page() pageData {
 		check("revocationChecked", "平台授权状态"),
 	}
 	switch {
-	case r.Combined.LongestMS > 0:
+	case r.AVChat.LongestMS > 0:
 		p.Summary = "三路推流与授权聊天曾同时在线"
+	case r.Combined.LongestMS > 0:
+		p.Summary = "三路数据和聊天同时在线，音画双轨待核对"
 	case r.Media.LongestMS > 0 && r.Chat.LongestMS > 0:
 		p.Summary = "三路推流与三路聊天尚未同时在线"
 	case r.Media.LongestMS > 0:
@@ -130,12 +134,16 @@ func (r Report) page() pageData {
 	}
 	if r.Media.LongestMS == 0 {
 		p.Next = append(p.Next, "若本次要验证同播，请先检查可见范围与接入点，再确认 OBS 有输入且三个目标都在持续写出。")
-	} else if !resumed || !r.Manual["independentRecovery"] {
-		p.Next = append(p.Next, "尚未同时记录到写出恢复与人工确认。单路断开再恢复时，请在另两路原生播放器核对连续播放。")
+	} else if r.AV.LongestMS == 0 {
+		p.Next = append(p.Next, "三路数据都有写出，但未能同时确认视频帧与音频包。请核对 OBS 媒体源、音轨和输出编码。")
+	} else if !resumed {
+		p.Next = append(p.Next, "尚未记录到单路恢复时另外两路音画持续写出。请在稳定推流后只停用再恢复一路，并在另外两路播放器确认连续播放。")
+	} else if !r.Manual["independentRecovery"] {
+		p.Next = append(p.Next, "已记录单路恢复。还请在另外两路原生播放器核对连续播放。")
 	}
 	if r.Chat.LongestMS == 0 {
 		p.Next = append(p.Next, "请核对三个频道的官方授权和聊天状态。公开 API Key、访客直连和浏览器导入不计入授权时长。")
-	} else if r.Media.LongestMS > 0 && r.Combined.LongestMS == 0 {
+	} else if r.AV.LongestMS > 0 && r.AVChat.LongestMS == 0 {
 		p.Next = append(p.Next, "请让三路推流和三路官方聊天在同一时段持续运行，再核对各平台的消息来源和时间。")
 	}
 	if r.Gaps > 0 {
