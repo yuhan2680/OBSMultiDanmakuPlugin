@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"math"
 	"os"
 	"os/exec"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/abema/go-mp4"
 	"github.com/bluenviron/gortmplib/pkg/message"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/livecheck"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/synccheck"
 )
 
@@ -213,10 +215,14 @@ func checkRecordedCard(t *testing.T, ffmpeg, path string) string {
 	return mp4file
 }
 
-func checkThreeRecordings(t *testing.T, paths [4]string) {
+func checkThreeRecordings(t *testing.T, paths [4]string, trial livecheck.Report) {
 	t.Helper()
-	if !useCard() {
-		return
+	// The controller closed, but this test is still running. The report
+	// must not claim a process exit, port checks or operator observations.
+	trial.Exit = &livecheck.Exit{ControllerClosed: true}
+	raw, err := json.Marshal(trial)
+	if err != nil {
+		t.Fatal(err)
 	}
 	paths[0] = "../../docs/media/sync.mp4"
 	for _, cli := range []bool{false, true} {
@@ -240,5 +246,18 @@ func checkThreeRecordings(t *testing.T, paths [4]string) {
 		if !r.WithinBudget() {
 			t.Fatal("combined player check outside reference range")
 		}
+		player, err := json.Marshal(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, err := livecheck.ReviewReports(bytes.NewReader(raw), bytes.NewReader(player))
+		if err != nil || v.LocalExit || v.Checked != 0 || v.InRange != 4 || v.AVMS == 0 || v.CombinedMS != trial.AVChat.LongestMS {
+			t.Fatal("review did not preserve actual local observations", err)
+		}
+		var page bytes.Buffer
+		if err = v.WriteHTML(&page); err != nil || !strings.Contains(page.String(), "4 / 4 份录屏在参考范围内") || !strings.Contains(page.String(), "人工确认 0 / 17") {
+			t.Fatal("review page does not match local observations", err)
+		}
+		t.Logf("offline review ffmpeg=%v measured=%d range=%d manual=%d/%d exit=%t longestAVChat=%dms", cli, v.Usable, v.InRange, v.Checked, v.Count, v.LocalExit, v.CombinedMS)
 	}
 }

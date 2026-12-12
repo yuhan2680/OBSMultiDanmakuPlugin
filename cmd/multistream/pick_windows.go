@@ -28,14 +28,22 @@ type openFileName struct {
 }
 
 func chooseRecording(ffmpeg bool, prompt string) (string, error) {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-	dlg := windows.NewLazySystemDLL("comdlg32.dll")
 	pattern := "*.mp4;*.mov;*.m4v"
 	if ffmpeg {
 		pattern += ";*.mkv;*.webm;*.flv"
 	}
-	filter := utf16.Encode([]rune("本地录屏\x00" + pattern + "\x00\x00"))
+	return chooseLocalFile(prompt, "本地录屏", pattern)
+}
+
+func chooseReport(prompt string) (string, error) {
+	return chooseLocalFile(prompt, "本机报告", "*.json")
+}
+
+func chooseLocalFile(prompt, label, pattern string) (string, error) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	dlg := windows.NewLazySystemDLL("comdlg32.dll")
+	filter := utf16.Encode([]rune(label + "\x00" + pattern + "\x00\x00"))
 	title, _ := windows.UTF16PtrFromString(prompt)
 	name := make([]uint16, 32768)
 	opts := openFileName{
@@ -48,7 +56,7 @@ func chooseRecording(ffmpeg bool, prompt string) (string, error) {
 	ret, _, _ := dlg.NewProc("GetOpenFileNameW").Call(uintptr(unsafe.Pointer(&opts)))
 	if ret == 0 {
 		if code, _, _ := dlg.NewProc("CommDlgExtendedError").Call(); code != 0 {
-			return "", errors.New("无法打开文件选择窗口，请在 -sync-check 后直接指定录像路径")
+			return "", errors.New("无法打开文件选择窗口，请在终端中直接指定本机文件路径")
 		}
 		return "", nil
 	}

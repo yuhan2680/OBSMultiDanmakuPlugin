@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>试播记录 · OBS 多平台直播台</title>
+<title>{{if .Review}}联调复核{{else}}试播记录{{end}} · OBS 多平台直播台</title>
 <style>
 :root{color-scheme:light;--ink:#142d40;--sub:#506272;--line:#d8e2e6;--paper:#fff;--back:#f2f6f7;--sea:#00675c;--mint:#dff4ed;--warn:#8c4a08;--sand:#fff2d9}
 *{box-sizing:border-box}
@@ -34,6 +34,18 @@ article .checks{padding-top:9px;border-top:1px solid var(--line);margin-top:auto
 .block{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}
 .block h2{margin-top:0;font-size:18px}
 .box p,ul{margin-top:10px}
+.playback{margin-top:20px}
+.playback h2{margin:0 0 4px}
+.playback .headline{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+.samples{margin-top:14px}
+.sample{display:grid;grid-template-columns:1.2fr 1fr repeat(3,1.1fr) 1fr;gap:8px;border-bottom:1px solid var(--line);padding:10px 0;align-items:center}
+.sample>div:first-child{font-weight:650}
+.sample b{display:block;font-size:15px}
+.sample small{display:block}
+.sample .badge{justify-self:end}
+.playback ul{border-left:3px solid var(--warn);padding:12px 18px 12px 32px;background:var(--sand);border-radius:0 8px 8px 0}
+.playback ul li::marker{color:var(--warn)}
+@media screen and (max-width:780px){.sample{grid-template-columns:repeat(2,1fr);padding:12px 0}.sample .badge{grid-row:1;grid-column:2}}
 ul{padding-left:1.4em}
 li+li{margin-top:6px}
 li::marker{color:var(--sea)}
@@ -58,6 +70,9 @@ footer{margin-top:22px;padding-top:13px;border-top:1px solid var(--line)}
  .pending{font-weight:400}
  h1{font-size:17pt}
  article strong{font-size:14pt}
+ .sample{padding:4px 0;break-inside:avoid}
+ .sample b{font-size:9pt}
+ .playback ul{padding:4px 5px 4px 20px}
  footer{padding-top:9px;margin-top:14px}
  ul, .box p{margin-top:5px}
  li+li{margin-top:3px}
@@ -66,7 +81,7 @@ footer{margin-top:22px;padding-top:13px;border-top:1px solid var(--line)}
 </head>
 <body>
 <header>
-<div class="brand">OBS 多平台直播台　/　试播记录</div>
+<div class="brand">OBS 多平台直播台　/　{{if .Review}}联调复核{{else}}试播记录{{end}}</div>
 <h1>{{.Summary}}</h1>
 <p>开始于 {{.Started}}　·　采样时长 {{duration .ElapsedMS}}　·　{{.Samples}} 次采样　·　{{.Gaps}} 处采样空白</p>
 </header>
@@ -78,6 +93,24 @@ footer{margin-top:22px;padding-top:13px;border-top:1px solid var(--line)}
 <p>只累计相邻两次采样都符合条件的时段。音画要求每路都写出新的视频帧与音频包。收看效果请在原生播放器确认。</p>
 <small>仅看数据量变化，三路同时写出最长 {{duration .Media.LongestMS}}，与三路授权聊天重叠最长 {{duration .Combined.LongestMS}}。</small>
 </section>
+{{with .Review}}
+<section class="box playback">
+<div class="headline"><h2>录屏与人工观察</h2><span class="badge {{if eq .InRange 4}}yes{{else}}pending{{end}}">{{.InRange}} / 4 份录屏在参考范围内</span></div>
+<small>比对时间 {{.MeasuredLocal}}　·　中位差为正表示声音晚于画面　·　最大偏差参考上限 {{.LimitMS}} 毫秒</small>
+<div class="samples">{{range .Samples}}
+<div class="sample">
+<div>{{.Name}}<small>{{if .Result}}{{.Pairs}} 组信号{{else}}未能测量{{end}}</small></div>
+<div><small>人工同步观察</small><b>{{if .Operator}}{{if marked .Operator}}已核对{{else}}待核对{{end}}{{else}}无需勾选{{end}}</b></div>
+<div><small>中位差</small><b>{{if .Result}}{{printf "%+.1f" .MedianMS}} 毫秒{{else}}—{{end}}</b></div>
+<div><small>相对本机</small><b>{{if .DifferenceMS}}{{printf "%+.1f" (deref .DifferenceMS)}} 毫秒{{else}}—{{end}}</b></div>
+<div><small>最大偏差</small><b>{{if .Result}}{{printf "%.1f" .PeakMS}} 毫秒{{else}}—{{end}}</b></div>
+<span class="badge {{if and .Result .WithinBudget}}yes{{else}}pending{{end}}">{{.Comment}}</span>
+</div>
+{{end}}</div>
+<ul>{{range .Notes}}<li>{{.}}</li>{{end}}</ul>
+<p>两份报告由你选择。测量以原始最大偏差为准，复核不会修改人工观察或判定平台验收通过。</p>
+</section>
+{{end}}
 <section>
 <h2>三个频道的记录</h2>
 <div class="columns">{{range .Channels}}
@@ -129,7 +162,7 @@ footer{margin-top:22px;padding-top:13px;border-top:1px solid var(--line)}
 <ul>{{range .Next}}<li>{{.}}</li>{{end}}</ul>
 </section>
 </main>
-<footer>本机离线记录　·　{{.Platform}}{{if .Build}}　·　版本 {{.Build}}{{end}}　·　仅含运行统计和人工勾选项</footer>
+<footer>本机离线记录　·　{{.Platform}}{{if .Build}}　·　版本 {{.Build}}{{end}}　·　仅含运行统计{{if .Review}}、录屏测量结果{{end}}和人工勾选项</footer>
 </body>
 </html>
 {{define "flag"}}<span class="badge {{if .Checked}}yes{{else}}pending{{end}}">{{.Text}} · {{if .Checked}}已核对{{else}}待核对{{end}}</span>{{end}}

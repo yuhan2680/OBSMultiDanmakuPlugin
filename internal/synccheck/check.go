@@ -41,6 +41,15 @@ type Result struct {
 	WithinBudget bool    `json:"withinBudget"`
 }
 
+// Consistent checks the range of an imported sample against this detector.
+// The stored peak is rounded to tenths, so 125.0 may represent a value
+// slightly above the cutoff. Never override a negative decision at the edge.
+func (r Result) Consistent() bool {
+	return r.Pairs >= minPairs && r.Pairs <= scanSeconds+2 &&
+		r.PeakMS >= math.Abs(r.MedianMS) && r.PeakMS <= float64(len(onset))*500 &&
+		((r.WithinBudget && r.PeakMS <= LimitMS) || (!r.WithinBudget && r.PeakMS >= LimitMS))
+}
+
 func localPath(name string) (string, error) {
 	if name == "" || strings.ContainsRune(name, 0) || strings.HasPrefix(name, "//") ||
 		strings.HasPrefix(name, `\\`) || strings.Contains(name, "://") {

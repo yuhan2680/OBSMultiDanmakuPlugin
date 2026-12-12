@@ -485,12 +485,11 @@ func (f *fanout) checkManualRecovery(t *testing.T, ctx context.Context, a *app.A
 	t.Logf("manual restart confirmed for %s, both peers continuous, observed window %dms", target, after.Channels[target].Recovery.LastWindowMS)
 }
 
-func (f *fanout) verify(t *testing.T) {
+func (f *fanout) verify(t *testing.T) (recordings [4]string) {
 	t.Helper()
 	if f == nil {
-		return
+		return recordings
 	}
-	var recordings [4]string
 	for i, s := range f.sinks {
 		deadline := time.Now().Add(5 * time.Second)
 		s.mu.Lock()
@@ -549,5 +548,5 @@ func (f *fanout) verify(t *testing.T) {
 		t.Logf("%s sessions=%d video=%d audio=%d max packet gaps %s/%s, %d decoded flash/tone pairs worst offset %s", s.id, len(parts), frames, samples, videoGap, audioGap, pairs, worst)
 	}
 
-	checkThreeRecordings(t, recordings)
+	return recordings
 }

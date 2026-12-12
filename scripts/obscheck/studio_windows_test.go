@@ -313,7 +313,7 @@ func TestInstalledStudio(t *testing.T) {
 	}
 	outputs.monitor(t, ctx, controller)
 	stopStream()
-	outputs.verify(t)
+	recordings := outputs.verify(t)
 	second := startStream()
 	outputs.checkManualRecovery(t, ctx, controller)
 	stopStream()
@@ -343,6 +343,9 @@ func TestInstalledStudio(t *testing.T) {
 		t.Fatal("app shutdown exceeded ten seconds")
 	}
 	shutdown := time.Since(stopTime)
+	if outputs != nil && useCard() {
+		checkThreeRecordings(t, recordings, controller.Check.Snapshot())
+	}
 	if peers != nil {
 		peers.verifyClosed(t, controller.Check.Snapshot(), true)
 		if outputs.duration >= 4*time.Hour && (peers.ytRenewals.Load() < 4 || peers.twRenewals.Load() < 4 || peers.streams.Load() < 720) {

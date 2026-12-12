@@ -141,6 +141,22 @@ def exercise(exe, folder, startup_only=False, live_check=False):
                 assert "本机退出检查" in companion and "人工确认 1 / 17" in companion
                 assert "尚未记录到完整的三路连接" in companion and "已在 10 秒内退出" in companion
                 assert not any(v in companion for v in (key, token, csrf, "fixture-private", "rtmp://", "127.0.0.1", "<script", "<iframe"))
+                # Deliberately missing inputs produce a real incomplete
+                # comparison, even on a clean VM without media components.
+                missing = [f"fixture-private-{i}.mp4" for i in range(4)]
+                batch = subprocess.run([copied, "-sync-check", "-players", "-json", *missing],
+                                       cwd=folder, env=env, capture_output=True, timeout=15)
+                assert batch.returncode != 0 and json.loads(batch.stdout)["schema"] == "multistream.player-check/v1"
+                pair = folder / "fixture-private-players.json"
+                pair.write_bytes(batch.stdout)
+                subprocess.run([copied, "-review", report, pair], cwd=folder, env=env,
+                               capture_output=True, check=True, timeout=15)
+                review, = folder.glob("multistream-review-*.html")
+                page = review.read_text(encoding="utf-8")
+                assert "录屏与人工观察" in page and "0 / 4" in page and "人工确认 1 / 17" in page
+                assert "单独的录屏无法确认同播" in page
+                assert not any(v in page for v in (key, token, csrf, "fixture-private", "<script", "127.0.0.1"))
+                assert report.read_text(encoding="utf-8") == raw and pair.read_bytes() == batch.stdout
                 media["live_check"] = data["exit"]
             return {"sha256": hashlib.sha256(copied.read_bytes()).hexdigest(),
                     "bytes": copied.stat().st_size, "startup_seconds": round(cold, 3),

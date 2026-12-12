@@ -40,6 +40,7 @@ type pageData struct {
 	Project                           Project
 	Exit                              *Exit
 	Next                              []string
+	Review                            *Review
 }
 
 //go:embed report.html
@@ -164,11 +165,17 @@ func (r Report) page() pageData {
 
 // WriteHTML renders a self-contained read-only companion to the JSON report.
 func (r Report) WriteHTML(out io.Writer) error {
+	return r.page().writeHTML(out)
+}
+
+func (p pageData) writeHTML(out io.Writer) error {
 	t, err := template.New("report").Funcs(template.FuncMap{
 		"duration": duration, "bytes": bytesWritten,
+		"deref":  func(v *float64) float64 { return *v },
+		"marked": func(v *bool) bool { return *v },
 	}).Parse(reportTemplate)
 	if err != nil {
 		return err
 	}
-	return t.Execute(out, r.page())
+	return t.Execute(out, p)
 }
