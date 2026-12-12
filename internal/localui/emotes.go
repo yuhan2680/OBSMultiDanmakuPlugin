@@ -67,9 +67,12 @@ func (s *Server) emoteCommand(w http.ResponseWriter, r *http.Request, path strin
 		}
 	case "/api/emotes/sync":
 		var data struct {
-			Provider string `json:"provider"`
-			Platform string `json:"platform"`
-			Confirm  bool   `json:"confirm"`
+			Provider       string `json:"provider"`
+			Platform       string `json:"platform"`
+			Confirm        bool   `json:"confirm"`
+			Channel        bool   `json:"channel"`
+			Reference      string `json:"reference"`
+			ShareReference bool   `json:"shareReference"`
 		}
 		if body(w, r, &data, false) {
 			if !data.Confirm {
@@ -79,7 +82,21 @@ func (s *Server) emoteCommand(w http.ResponseWriter, r *http.Request, path strin
 			if data.Platform == "" {
 				data.Platform = "twitch"
 			}
-			pack, err := cache.SyncFor(r.Context(), data.Provider, data.Platform, func(ctx context.Context) ([]emotes.Item, error) { return s.app.TwitchGlobalEmotes(ctx, cache) })
+			thirdParty := data.Channel && data.Provider != "twitch"
+			if data.ShareReference != thirdParty || (!thirdParty && data.Reference != "") {
+				fail(w, 400, "请确认向所选服务提供公开表情编号")
+				return true
+			}
+			lookup := func(ctx context.Context) ([]emotes.Item, error) {
+				return s.app.TwitchEmotes(ctx, cache, data.Channel)
+			}
+			var pack emotes.Result
+			var err error
+			if data.Channel {
+				pack, err = cache.SyncChannel(r.Context(), data.Provider, data.Platform, data.Reference, lookup)
+			} else {
+				pack, err = cache.SyncFor(r.Context(), data.Provider, data.Platform, lookup)
+			}
 			if err != nil {
 				reply(w, err)
 			} else {

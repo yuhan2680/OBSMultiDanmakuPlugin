@@ -17,11 +17,15 @@ func (a *App) EmoteCache() *emotes.Cache {
 	defer a.op.Unlock()
 	return a.emoteCache.Load()
 }
-func (a *App) TwitchGlobalEmotes(ctx context.Context, cache *emotes.Cache) ([]emotes.Item, error) {
+func (a *App) TwitchEmotes(ctx context.Context, cache *emotes.Cache, channel bool) ([]emotes.Item, error) {
 	a.op.Lock()
 	defer a.op.Unlock()
 	if a.emoteCache.Load() != cache {
 		return nil, errors.New("当前直播方案已更改，请重新打开设置")
 	}
-	return twitch.GlobalEmotes(ctx, a.credentials(ctx, a.store.Settings().Get("twitch"), a.store.Temporary("twitch/token")))
+	c := a.credentials(ctx, a.store.Settings().Get("twitch"), a.store.Temporary("twitch/token"))
+	if channel {
+		return twitch.ChannelEmotes(ctx, c)
+	}
+	return twitch.GlobalEmotes(ctx, c)
 }

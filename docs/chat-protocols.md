@@ -48,7 +48,22 @@ Web 模式默认使用访客身份。许可涵盖登录读取时，可在设置�
 
 在「聊天与弹幕 → 视图设置 → 表情包」选择 Twitch、7TV、BetterTTV 或 FrankerFaceZ，再点击「加载公共表情包」。Twitch 使用已授权的 User Access Token 获取全局表情目录。其他三项查询所选服务的公共全局目录。程序只在点击并确认时批量下载，服务端可看到本机公网 IP 和该次同步请求。图片请求只包含目录中的资源 ID。浏览器从本机内存读取图片，聊天正文、房间、用户名和令牌都不会发送给图片服务。[Twitch Global Emotes](https://dev.twitch.tv/docs/api/reference/chat/#get-global-emotes) · [7TV 公共目录](https://7tv.io/v3/emote-sets/global) · [BetterTTV 开发者](https://betterttv.com/developers) · [FrankerFaceZ 公共目录](https://www.frankerfacez.com/developers)
 
-加载前先选表情来源和适用平台。Twitch 可加载全部四种公共包。[7TV](https://github.com/SevenTV/Extension) 还支持 Kick 和 YouTube，[BetterTTV](https://betterttv.com/developers) 也可用于 YouTube。启用第二个平台时复用已有公共图片，不重复请求。只替换明确选中的平台，其他房间的原文保持不变。每来源一次最多处理 192 项和 8 MiB 图像，仅采用校验过的位图。Twitch 原生表情还会核对消息携带的表情 ID。7TV、BTTV、FFZ 采用各自在全局目录内的完整代码，FFZ 仅读取默认集合。加载失败时保留原有缓存与可读文本。切换直播方案、更换平台账号或房间、重新授权或清除凭据时，程序会取消旧目录同步并清空该会话的公共包和本机导入图片。旧图片地址随即失效。还可以在视图设置中手动清除缓存，程序退出时自动释放。
+加载前先选表情来源和适用平台。Twitch 可加载全部四种公共包。[7TV](https://github.com/SevenTV/Extension) 还支持 Kick 和 YouTube，[BetterTTV](https://betterttv.com/developers) 也可用于 YouTube。启用第二个平台时复用已有公共图片，不重复请求。只替换明确选中的平台，其他房间的原文保持不变。每个公共包一次最多处理 192 项和 8 MiB 图像，仅采用校验过的位图。Twitch 原生表情还会核对消息携带的表情 ID。7TV、BTTV、FFZ 采用各自在全局目录内的完整代码，FFZ 公共包仅读取默认集合。加载失败时保留原有缓存与可读文本。切换直播方案、更换平台账号或房间、重新授权或清除凭据时，程序会取消旧目录同步并清空该会话的公共包、指定集合和本机导入图片。旧图片地址随即失效。还可以在视图设置中手动清除缓存，程序退出时自动释放。
+
+### 频道或指定集合
+
+把表情目录从 **公共表情包** 切到 **频道或指定集合**，选择适用平台。按表格填写，再点 **加载指定表情** 并确认。只填写你有权向该服务提供的公开资料，不粘贴令牌、Cookie 或含登录参数的链接。
+
+| 表情来源 | 用在哪个聊天栏 | 需要填写什么 |
+| --- | --- | --- |
+| [Twitch 频道表情](https://dev.twitch.tv/docs/api/reference/chat/#get-channel-emotes) | Twitch | 无需填编号。用当前账号授权核对本人频道，支持订阅、关注和 Bits 表情。 |
+| [7TV 表情集](https://github.com/SevenTV/SevenTV/blob/main/apps/api/src/http/v3/rest/emote_sets.rs) | Twitch、YouTube、Kick | 在 7TV 打开集合，粘贴 `https://7tv.app/emote-sets/集合编号` 或编号。只采用公开列出的表情。 |
+| [BetterTTV](https://betterttv.com/developers) | Twitch、YouTube | 填该服务关联的 Twitch 数字编号或以 `UC` 开头的 YouTube 频道 ID。可用频道和共享表情，保留别名。 |
+| [FrankerFaceZ](https://api.frankerfacez.com/docs/) | Twitch、YouTube | 填 FFZ 频道页链接、Twitch 登录名，或为 YouTube 填以 `UC` 开头的频道 ID。只加载对应房间选定的公开集合。 |
+
+第三方目录只接收手动指定的公开标识，程序不会从平台授权中提取账号交给第三方。每种来源在每个平台保留一个指定集合，最多 192 项和 4 MiB 图片。本机导入优先，同一来源的指定集合优先于公共包。未找到目录时请核对编号和开放状态，限流后等待服务恢复。可用性见[实测范围](acceptance.md#频道表情和公共目录)。
+
+### 自己导入图片
 
 所有平台都支持导入拥有使用权的本机图片。在「导入本机表情」选择平台、填写原始代码并选择 PNG、JPEG、GIF 或 WebP，单张限 64 KiB 和 384 × 384 像素，每个平台最多 64 项，全部导入图片合计最多 12 MiB。程序按平台匹配完整代码，同一个代码可对应不同的图片。方括号包围的本机代码也能紧贴中文或连续出现，如 `你好[微笑][微笑]`。每条最多显示 32 张，加载失败时还原代码。登记只影响本机显示，导出或复制消息仍使用源文本。平台专属、订阅专属及频道自定义表情可通过此方式补充。
 

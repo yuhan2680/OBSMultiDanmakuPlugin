@@ -86,8 +86,24 @@ func TestEmotesArePrivateToTheCurrentProfileAndSource(t *testing.T) {
 	if _, err := old.Import("youtube", ":private:", out.Bytes()); err == nil {
 		t.Fatal("retired cache accepted a late import")
 	}
-	if _, err := a.TwitchGlobalEmotes(t.Context(), old); err == nil {
-		t.Fatal("old request gained access to new account")
+	for _, channel := range []bool{true, false} {
+		if _, err := a.TwitchEmotes(t.Context(), old, channel); err == nil {
+			t.Fatal("old request gained access to new account")
+		}
+	}
+	for _, payload := range []string{
+		`{"confirm":true,"channel":true,"provider":"7tv","platform":"kick","reference":"01JH0VF0VXCK1WM83GC8WFMCDR"}`,
+		`{"confirm":true,"channel":true,"provider":"twitch","platform":"twitch","reference":"other"}`,
+		`{"confirm":true,"provider":"bttv","platform":"youtube","shareReference":true}`,
+		`{"confirm":true,"provider":"ffz","platform":"twitch","reference":"other"}`,
+	} {
+		req := httptest.NewRequest("POST", "/api/emotes/sync", strings.NewReader(payload))
+		req.Header.Set("X-Emote-Session", now.Session)
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		if !s.emoteCommand(w, req, "/api/emotes/sync") || w.Code != 400 {
+			t.Fatalf("expected reference rejection, status %d", w.Code)
+		}
 	}
 	if err := a.SelectProfile(previous); err != nil {
 		t.Fatal(err)

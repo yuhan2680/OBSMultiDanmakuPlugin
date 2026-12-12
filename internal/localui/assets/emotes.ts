@@ -4,6 +4,7 @@ namespace EmotePacks {
     id: string;
     name: string;
     platform?: string;
+    channel?: boolean;
   };
   const providers: Record<string, string> = {
     twitch: "Twitch",
@@ -18,6 +19,10 @@ namespace EmotePacks {
     bttv: ["twitch", "youtube"],
     ffz: ["twitch"],
   };
+  function applicable(provider: string, channel: boolean) {
+    if (provider === "ffz" && channel) return ["twitch", "youtube"];
+    return destinations[provider];
+  }
   let count = 0;
   export let session = "";
   export let revision = 0;
@@ -35,7 +40,9 @@ namespace EmotePacks {
     for (const item of items) {
       if (
         !(Object.prototype.hasOwnProperty.call(providers, item.provider)
-          ? destinations[item.provider].includes(item.platform || "twitch")
+          ? applicable(item.provider, !!item.channel).includes(
+              item.platform || "twitch",
+            )
           : /^[a-z][a-z0-9]{0,31}-local$/.test(item.provider)) ||
         !/^[A-Za-z0-9_-]{1,96}$/.test(item.id) ||
         !item.name ||
@@ -116,7 +123,9 @@ namespace EmotePacks {
         "/api/emotes/image/" +
         encodeURIComponent(session) +
         "/" +
-        item.provider +
+        (item.channel
+          ? item.provider + "-channel-" + item.platform
+          : item.provider) +
         "/" +
         item.id;
       img.onerror = () => img.replaceWith(document.createTextNode(code));
@@ -158,14 +167,55 @@ namespace EmotePacks {
     source.setAttribute("aria-label", I18n.t("表情包"));
     const target = node("select");
     target.setAttribute("aria-label", I18n.t("适用平台"));
+    const scope = node("select");
+    source.id = "emote-provider";
+    target.id = "emote-platform";
+    scope.id = "emote-scope";
+    scope.setAttribute("aria-label", I18n.t("表情目录"));
+    scope.add(new Option(I18n.t("公共表情包"), "global"));
+    scope.add(new Option(I18n.t("频道或指定集合"), "channel"));
+    const refBox = node("label", "field"),
+      refLabel = node("span"),
+      reference = node("input");
+    reference.id = "emote-reference";
+    reference.maxLength = 256;
+    reference.autocomplete = "off";
+    reference.spellcheck = false;
+    refBox.append(refLabel, reference);
+    const sync = node("button", "", I18n.t("加载公共表情包")),
+      clear = node("button", "", I18n.t("清除本机表情包"));
+    sync.id = "emote-sync";
+    const showReference = () => {
+      reference.value = "";
+      const channel = scope.value === "channel";
+      refBox.hidden = !channel || source.value === "twitch";
+      sync.textContent = I18n.t(channel ? "加载指定表情" : "加载公共表情包");
+      if (refBox.hidden) return;
+      if (source.value === "7tv") {
+        refLabel.textContent = I18n.t("7TV 公开表情集链接或编号");
+        reference.placeholder = "https://7tv.app/emote-sets/…";
+      } else if (target.value === "youtube") {
+        refLabel.textContent = I18n.t("YouTube 公开频道 ID");
+        reference.placeholder = "UC…";
+      } else if (source.value === "ffz") {
+        refLabel.textContent = I18n.t("FFZ 频道页面或登录名");
+        reference.placeholder = "https://www.frankerfacez.com/channel/…";
+      } else {
+        refLabel.textContent = I18n.t("BetterTTV 关联的 Twitch 数字编号");
+        reference.placeholder = "12345678";
+      }
+    };
     const selectProvider = () => {
       const before = target.value;
       target.replaceChildren();
-      const ids = destinations[source.value];
+      const ids = applicable(source.value, scope.value === "channel");
       for (const id of ids) target.add(new Option(ExtraRooms.name(id), id));
       if (ids.includes(before)) target.value = before;
       target.disabled = ids.length === 1;
+      showReference();
     };
+    scope.addEventListener("change", selectProvider);
+    target.addEventListener("change", showReference);
     source.addEventListener("change", selectProvider);
     selectProvider();
     const status = node("p", "help");
@@ -175,13 +225,18 @@ namespace EmotePacks {
         ? I18n.f("已缓存 {0} 个表情，{1} 个未载入。", count, skipped)
         : I18n.t("本机表情缓存为空");
     };
-    const sync = node("button", "", I18n.t("加载公共表情包")),
-      clear = node("button", "", I18n.t("清除本机表情包"));
     sync.type = clear.type = "button";
     const add = node("button", "", I18n.t("导入本机表情"));
     add.type = "button";
     const run = async (op: () => Promise<void>) => {
-      sync.disabled = clear.disabled = add.disabled = true;
+      sync.disabled =
+        clear.disabled =
+        add.disabled =
+        source.disabled =
+        scope.disabled =
+        target.disabled =
+        reference.disabled =
+          true;
       try {
         if (!expected || expected !== session)
           throw Error(I18n.t("当前直播方案已更改，请重新打开设置"));
@@ -189,30 +244,56 @@ namespace EmotePacks {
       } catch (err) {
         status.textContent = err instanceof Error ? err.message : String(err);
       } finally {
-        sync.disabled = clear.disabled = add.disabled = false;
+        sync.disabled =
+          clear.disabled =
+          add.disabled =
+          source.disabled =
+          scope.disabled =
+          reference.disabled =
+            false;
+        target.disabled = target.options.length === 1;
       }
     };
     sync.onclick = () =>
       void run(async () => {
         const provider = source.value,
           platform = target.value;
-        if (
-          !confirm(
-            I18n.f(
-              "为 {1} 加载 {0} 公共表情包？有缓存时会复用本机图片。",
+        const channel = scope.value === "channel",
+          shareReference = channel && provider !== "twitch";
+        const value = shareReference ? reference.value.trim() : "";
+        if (shareReference && (!value || /[?#%\\\s]/.test(value)))
+          throw Error(I18n.t("表情集链接或公开编号不正确"));
+        const notice = shareReference
+          ? I18n.f(
+              "允许向 {0} 查询「{1}」，仅用于 {2} 的本机显示？只填写你有权提供的公开资料。不会发送聊天或登录凭据。",
               providers[provider],
+              value,
               ExtraRooms.name(platform),
-            ),
-          )
-        )
-          return;
+            )
+          : channel
+            ? I18n.t("使用当前 Twitch 授权核对本人频道并加载频道表情？")
+            : I18n.f(
+                "为 {1} 加载 {0} 公共表情包？有缓存时会复用本机图片。",
+                providers[provider],
+                ExtraRooms.name(platform),
+              );
+        if (!confirm(notice) || expected !== session) return;
+        status.textContent = I18n.t("正在加载表情，请稍候…");
         const pack = await http<{ items: PackItem[]; skipped: number }>(
           "/api/emotes/sync",
           "POST",
-          { provider, platform, confirm: true },
+          {
+            provider,
+            platform,
+            channel,
+            reference: value,
+            shareReference,
+            confirm: true,
+          },
         );
         if (session !== expected) return;
         await init(repaint);
+        reference.value = "";
         update(pack.skipped);
       });
     clear.onclick = () =>
@@ -224,7 +305,9 @@ namespace EmotePacks {
       });
     update(0);
     const actions = node("div", "setting-actions");
-    actions.append(source, target, sync, clear);
+    const choice = node("div", "setting-actions");
+    choice.append(source, scope, target);
+    actions.append(sync, clear);
     const local = node("details", "cv-advanced");
     local.append(node("summary", "", I18n.t("导入本机表情")));
     const destination = node("select");
@@ -266,6 +349,6 @@ namespace EmotePacks {
         update(0);
       });
     local.append(add);
-    section.append(actions, local, status);
+    section.append(choice, refBox, actions, status, local);
   }
 }

@@ -28,6 +28,26 @@ func GlobalEmotes(ctx context.Context, c chat.Config) ([]emotes.Item, error) {
 	return response.Data, nil
 }
 
+// ChannelEmotes resolves only the authorized broadcaster. The user's
+// channel ID is sent back to Helix, never to a third-party directory.
+func ChannelEmotes(ctx context.Context, c chat.Config) ([]emotes.Item, error) {
+	a := newAPI(ctx, c)
+	return a.channelEmotes(ctx, c)
+}
+
+func (a *api) channelEmotes(ctx context.Context, c chat.Config) ([]emotes.Item, error) {
+	user, err := a.ownerScoped(ctx, c.Room, scopeFor(c))
+	if err != nil {
+		return nil, err
+	}
+	var response struct{ Data []emotes.Item }
+	path := a.helix + "/chat/emotes?" + url.Values{"broadcaster_id": {user.ID}}.Encode()
+	if err := a.request(ctx, http.MethodGet, path, nil, &response); err != nil {
+		return nil, err
+	}
+	return response.Data, nil
+}
+
 func Send(ctx context.Context, c chat.Config, text, replyID string) error {
 	if !c.SendEnabled {
 		return fmt.Errorf("请先启用发送并重新授权：%w", chat.ErrAction)

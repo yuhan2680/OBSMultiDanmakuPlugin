@@ -1,0 +1,92 @@
+package browserload_test
+
+import (
+	"encoding/json"
+	"testing"
+)
+
+func TestBrowserChannelEmotes(t *testing.T) {
+	for _, size := range []string{"1280,840", "390,780"} {
+		t.Run(size, func(t *testing.T) {
+			f := startBrowserAtSize(t, `
+(async()=>{
+ const send=window.fetch.bind(window),report=x=>send("/test-result",{method:"POST",body:JSON.stringify(x)});
+ const wait=async f=>{for(let i=0;i<150;i++){if(f())return;await new Promise(r=>setTimeout(r,20))}throw Error("timeout: "+f)};
+ const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+ const by=id=>document.getElementById(id);
+ const change=(el,v)=>{el.value=v;el.dispatchEvent(new Event("change"))};
+ try{
+  await wait(()=>document.querySelector("#ui-connection.online")&&EmotePacks.session);
+  const language=by("console-language"), lang=language.value;
+  by("cv-settings-open").click();
+  await wait(()=>by("emote-provider"));
+  const source=by("emote-provider"),scope=by("emote-scope"),platform=by("emote-platform"),input=by("emote-reference"),load=by("emote-sync");
+  const box=source.closest("fieldset")||source.parentElement.parentElement;
+  let requests=[],question="",allow=false;
+  window.confirm=q=>{question=q;return allow};
+  window.fetch=(url,options)=>{
+    if(url==="/api/emotes/sync"){
+      requests.push([JSON.parse(options.body),new Headers(options.headers).get("X-Emote-Session")]);
+      return Promise.resolve(new Response(JSON.stringify({items:[],skipped:0}),{headers:{"Content-Type":"application/json"}}));
+    }
+    return send(url,options)
+  };
+  const sync=async()=>{load.click();await wait(()=>!load.disabled)};
+  const label={"zh-CN":"加载指定表情","zh-TW":"載入指定表情","en":"Load selected emotes"}[lang];
+  check(scope.value==="global"&&!input.offsetWidth,"default changed");
+  change(scope,"channel");
+  check(load.textContent===label&&platform.value==="twitch"&&!input.offsetWidth,"native scope or language");
+  await sync();
+  check(!requests.length&&question.includes("Twitch"),"ignored cancel");
+  allow=true;await sync();
+  let [native,session]=requests[0];
+  check(native.channel&&!native.shareReference&&!native.reference&&native.provider==="twitch"&&session===EmotePacks.session,"native authorization shape");
+  change(source,"7tv");change(platform,"kick");
+  check(input.offsetWidth&&input.placeholder.includes("7tv.app"),"missing set input");
+  const link="https://7tv.app/emote-sets/0123456789abcdef01234567";
+  input.value=link+"?private";
+  question="";await sync();
+  check(requests.length===1&&!question,"query accepted");
+  input.value=link;
+  allow=false;await sync();
+  check(requests.length===1&&question.includes("7TV")&&question.includes(link)&&question.includes("Kick"),"missing scope consent");
+  allow=true;await sync();
+  const data=requests[1][0];
+  check(data.reference===link&&data.platform==="kick"&&data.shareReference&&data.channel&&input.value==="","wrong public request");
+  change(source,"ffz");change(platform,"youtube");
+  check(input.placeholder.startsWith("UC")&&!input.value,"FFZ YouTube channel option");
+  input.value="UCabcdefghij0123456789ab";
+  change(source,"bttv");
+  check(!input.value,"inherited public reference");
+  check(box.scrollWidth<=box.clientWidth+2,"emote panel overflow");
+  change(scope,"global");
+  check(!input.offsetWidth,"reference visible in global mode");
+  await sync();
+  check(requests.length===3&&!requests[2][0].shareReference&&!requests[2][0].channel&&!requests[2][0].reference,"global request sent channel");
+  EmotePacks.setItems([
+    {provider:"7tv",channel:true,id:"custom",name:"Cat",platform:"kick"},
+    {provider:"7tv",id:"default",name:"Cat",platform:"kick"},
+    {provider:"twitch",channel:true,id:"emotesv2_12",name:"Same",platform:"twitch"},
+    {provider:"ffz",channel:true,id:"125",name:"Third",platform:"youtube"}
+  ]);
+  const render=(p,text,emotes)=>EmotePacks.render({platform:p,text,emotes}).querySelector("img")?.src;
+  check(render("kick","Cat").endsWith("/7tv-channel-kick/custom")&&!render("youtube","Cat"),"crossed target");
+  check(render("twitch","Same","Same(emotesv2_12)").endsWith("/twitch-channel-twitch/emotesv2_12")&&!render("twitch","Same"),"native emote id mismatch");
+  check(render("youtube","Third").endsWith("/ffz-channel-youtube/125"),"missing FFZ");
+  if(lang==="zh-CN"){change(language,"en");return}
+  if(lang==="en"){change(language,"zh-TW");return}
+  await report("ok")
+ }catch(e){await report(e.stack||String(e))}
+})();`, size)
+			select {
+			case data := <-f.result:
+				var msg string
+				if json.Unmarshal(data, &msg) != nil || msg != "ok" {
+					t.Fatal(string(data))
+				}
+			case <-f.ctx.Done():
+				t.Fatal("channel emotes timeout")
+			}
+		})
+	}
+}

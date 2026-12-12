@@ -1,4 +1,23 @@
 const englishCatalog: Record<string, string> = {
+  表情目录: "Emote directory",
+  公共表情包: "Global emotes",
+  频道或指定集合: "Channel or set",
+  加载指定表情: "Load selected emotes",
+  "7TV 公开表情集链接或编号": "Public 7TV emote set link or ID",
+  "YouTube 公开频道 ID": "Public YouTube channel ID",
+  "FFZ 频道页面或登录名": "FFZ channel page or login",
+  "BetterTTV 关联的 Twitch 数字编号": "Numeric Twitch ID linked to BetterTTV",
+  表情集链接或公开编号不正确: "Check the set link or public ID",
+  "允许向 {0} 查询「{1}」，仅用于 {2} 的本机显示？只填写你有权提供的公开资料。不会发送聊天或登录凭据。":
+    "Look up “{1}” on {0} for local display in {2}? Only provide public details you have permission to share. No chat or login credentials will be sent.",
+  "使用当前 Twitch 授权核对本人频道并加载频道表情？":
+    "Verify your own channel and load its emotes using the current Twitch authorization?",
+  "正在加载表情，请稍候…": "Loading emotes…",
+  请确认向所选服务提供公开表情编号:
+    "Confirm sharing the public reference with the selected service",
+  "没有找到表情目录，请核对公开编号或频道":
+    "Emote directory not found. Check the public ID or channel.",
+  这个目录没有可显示的公开表情: "This directory has no eligible public emotes",
   "设置已变化，请重新核对聊天来源和保存权限":
     "Settings have changed. Reopen the chat controls and confirm the source and permission again.",
   "Twitch 聊天会在约 23 小时后从内存清除。导出的文件需自行保管并按许可期限删除。":

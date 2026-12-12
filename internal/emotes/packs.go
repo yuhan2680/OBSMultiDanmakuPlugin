@@ -34,6 +34,7 @@ type Item struct {
 	Name     string `json:"name"`
 	Provider string `json:"provider,omitempty"`
 	Platform string `json:"platform,omitempty"`
+	Channel  bool   `json:"channel,omitempty"`
 }
 type Asset struct {
 	Data []byte
@@ -104,7 +105,12 @@ func (c *Cache) list() []Item {
 	for _, site := range rooms.Sites {
 		out = append(out, c.packs[site.ID+"-local"].items...)
 	}
+	// Local imports come first. Within a provider, a specifically
+	// selected set takes precedence over the global dictionary.
 	for _, src := range []string{"twitch", "7tv", "bttv", "ffz"} {
+		for _, dest := range []string{"twitch", "kick", "youtube"} {
+			out = append(out, c.packs[channelKey(src, dest)].items...)
+		}
 		p := c.packs[src]
 		for _, platform := range p.targets {
 			for _, item := range p.items {
@@ -236,6 +242,8 @@ func (c *Cache) get(ctx context.Context, dest string, limit int) ([]byte, error)
 			until = time.Now().Add(time.Duration(seconds) * time.Second)
 		}
 		return nil, &retryLimit{until}
+	case http.StatusNotFound:
+		return nil, notFound
 	case http.StatusForbidden, http.StatusUnauthorized:
 		return nil, denied
 	default:
@@ -249,6 +257,9 @@ func (c *Cache) get(ctx context.Context, dest string, limit int) ([]byte, error)
 }
 func (c *Cache) manifest(ctx context.Context, src string, twitch func(context.Context) ([]Item, error)) ([]Item, error) {
 	if src == "twitch" {
+		if twitch == nil {
+			return nil, unavailable
+		}
 		return twitch(ctx)
 	}
 	endpoint := map[string]string{"7tv": "https://7tv.io/v3/emote-sets/global", "bttv": "https://api.betterttv.net/3/cached/emotes/global", "ffz": "https://api.frankerfacez.com/v1/set/global"}[src]
@@ -380,6 +391,16 @@ func (c *Cache) SyncFor(ctx context.Context, src, platform string, twitch func(c
 	if !supported(src, platform) {
 		return Result{}, errors.New("表情来源无效")
 	}
+	return c.syncPack(ctx, src, platform, false, func(ctx context.Context) ([]Item, error) {
+		return c.manifest(ctx, src, twitch)
+	})
+}
+
+func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool, load func(context.Context) ([]Item, error)) (result Result, err error) {
+	key := src
+	if channel {
+		key = channelKey(src, platform)
+	}
 	c.mu.Lock()
 	if c.ctx.Err() != nil {
 		c.mu.Unlock()
@@ -391,36 +412,41 @@ func (c *Cache) SyncFor(ctx context.Context, src, platform string, twitch func(c
 	}
 	start := time.Now()
 	c.expireLocked(start)
-	previous := c.packs[src]
+	previous := c.packs[key]
 	if len(previous.items) > 0 && !slices.Contains(previous.targets, platform) {
 		previous.targets = append(previous.targets, platform)
-		c.packs[src] = previous
+		c.packs[key] = previous
 		c.revision++
 		result.Items = c.list()
 		c.mu.Unlock()
 		return result, nil
 	}
-	if time.Now().Before(c.next[src]) {
+	if start.Before(c.next[key]) || start.Before(c.next["server:"+src]) {
 		c.mu.Unlock()
 		return Result{}, limited
 	}
 	c.busy = true
-	c.next[src] = time.Now().Add(10 * time.Minute)
+	c.next[key] = time.Now().Add(10 * time.Minute)
 	c.mu.Unlock()
 	defer func() {
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		c.busy = false
 		var limit *retryLimit
-		if errors.As(err, &limit) && limit.until.After(c.next[src]) {
-			c.next[src] = limit.until
+		if errors.As(err, &limit) {
+			if limit.until.After(c.next[key]) {
+				c.next[key] = limit.until
+			}
+			c.next["server:"+src] = c.next[key]
+		} else if channel && (errors.Is(err, notFound) || errors.Is(err, noPublicEmotes)) {
+			c.next[key] = time.Now().Add(30 * time.Second)
 		}
 	}()
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	stop := context.AfterFunc(c.ctx, cancel)
 	defer stop()
-	items, err := c.manifest(ctx, src, twitch)
+	items, err := load(ctx)
 	if err != nil {
 		return Result{}, err
 	}
@@ -430,6 +456,10 @@ func (c *Cache) SyncFor(ctx context.Context, src, platform string, twitch func(c
 	}
 	if len(pack.targets) == 0 {
 		pack.targets = []string{platform}
+	}
+	budget := maxPackBytes
+	if channel {
+		budget = 4 << 20
 	}
 	bytesUsed := 0
 	for _, item := range items[:min(maxItems, len(items))] {
@@ -451,13 +481,15 @@ func (c *Cache) SyncFor(ctx context.Context, src, platform string, twitch func(c
 			if !ok {
 				continue
 			}
-			if bytesUsed+len(b) > maxPackBytes {
+			if bytesUsed+len(b) > budget {
 				break
 			}
 			bytesUsed += len(b)
 			pack.images[item.ID] = a
 		}
 		item.Provider = src
+		item.Channel = channel
+		item.Platform = platform
 		pack.items = append(pack.items, item)
 	}
 	if len(pack.items) == 0 {
@@ -468,7 +500,7 @@ func (c *Cache) SyncFor(ctx context.Context, src, platform string, twitch func(c
 	if c.ctx.Err() != nil {
 		return Result{}, errors.New("当前直播方案已更改，请重新打开设置")
 	}
-	c.packs[src] = pack
+	c.packs[key] = pack
 	c.revision++
 	c.expireLocked(time.Now())
 	return Result{Items: c.list(), Skipped: len(items) - len(pack.items)}, nil

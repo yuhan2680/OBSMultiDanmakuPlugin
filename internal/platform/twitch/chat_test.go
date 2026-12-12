@@ -28,6 +28,11 @@ func TestHelixValidationOwnChannelAndSubscription(t *testing.T) {
 			fmt.Fprint(w, `{"client_id":"app","user_id":"7","scopes":["user:read:chat"]}`)
 		case "/users":
 			fmt.Fprint(w, `{"data":[{"id":"7","login":"owner"}]}`)
+		case "/chat/emotes":
+			if r.Method != "GET" || r.URL.RawQuery != "broadcaster_id=7" {
+				t.Error("wrong emote owner")
+			}
+			fmt.Fprint(w, `{"data":[{"id":"emotesv2_token","name":"ownerHello"}]}`)
 		case "/eventsub/subscriptions":
 			var s subscription
 			err := json.NewDecoder(r.Body).Decode(&s)
@@ -55,6 +60,19 @@ func TestHelixValidationOwnChannelAndSubscription(t *testing.T) {
 	}
 	if _, err := a.owner(t.Context(), "other"); !errors.Is(err, chat.ErrAction) {
 		t.Fatal("foreign channel accepted")
+	}
+	c.Room = "Owner"
+	if got, err := a.channelEmotes(t.Context(), c); err != nil || len(got) != 1 || got[0].Name != "ownerHello" {
+		t.Fatal("channel emotes", err)
+	}
+	c.Room = "other"
+	if _, err := a.channelEmotes(t.Context(), c); !errors.Is(err, chat.ErrAction) {
+		t.Fatal("foreign emote directory")
+	}
+	c.Room = "Owner"
+	c.Mode = "irc"
+	if _, err := a.channelEmotes(t.Context(), c); !errors.Is(err, ErrMissingScope) {
+		t.Fatal("wrong chat grant", err)
 	}
 }
 
