@@ -99,6 +99,23 @@ func TestKickPusherFeeds(t *testing.T) {
 	}
 }
 
+func TestKickRepliesAndRedemptions(t *testing.T) {
+	for _, tc := range []struct{ extra, want string }{
+		{`"metadata":{"original_message":{"id":"m-1","content":"do not echo"},"original_sender":{"username":"hidden"}},"thread_parent_id":"root"`, "m-1"},
+		{`"thread_parent_id":9007199254740993`, "9007199254740993"},
+		{`"metadata":null`, ""}, {`"thread_parent_id":"self"`, ""}, {`"thread_parent_id":"a\nb"`, ""},
+	} {
+		e, ok := kickEvent("test", kickRoom{}, "ChatMessageEvent", []byte(`{"id":"self","content":"new",`+tc.extra+`}`))
+		if !ok || e.RelatedID != tc.want || (tc.want != "" && e.Text != "↩ new") || (tc.want == "" && e.Text != "new") {
+			t.Fatal(e)
+		}
+	}
+	e, ok := kickEvent("test", kickRoom{}, "RewardRedeemedEvent", []byte(`{"id":"internal","reward":{"title":"Color","cost":99},"status":"accepted","user":{"id":7,"username":"N"}}`))
+	if !ok || e.Kind != "reward" || e.Text != "Color" || e.SourceUnits != "99 频道积分" || e.Amount != nil || !strings.HasPrefix(e.EventID, "kick-reward:") || strings.Contains(e.EventID, "internal") {
+		t.Fatal(e)
+	}
+}
+
 func TestKickTransactionIsOpaque(t *testing.T) {
 	event := func(id string) chat.Event {
 		e, ok := kickEvent("demo", kickRoom{}, "KicksGifted", []byte(`{`+id+`,"gift":{"name":"Star","amount":7}}`))
@@ -141,6 +158,9 @@ func TestKickAnonymityAndEventValidation(t *testing.T) {
 		{"ChatroomClearEvent", `{"chatroom_id":4}`},
 		{"MessageDeletedEvent", `{"message":{}}`},
 		{"RewardRedeemedEvent", `{"user_input":"text"}`},
+		{"RewardRedeemedEvent", `{"reward_title":"Song","status":"pending"}`},
+		{"RewardRedeemedEvent", `{"reward_title":"Song","status":"rejected"}`},
+		{"RewardRedeemedEvent", `{"reward":{"title":"Song","cost":-1}}`},
 	} {
 		if e, ok := kickEvent("demo", ids, tc.name, []byte(tc.data)); ok {
 			t.Fatal(e)

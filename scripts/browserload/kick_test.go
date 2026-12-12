@@ -36,6 +36,71 @@ func (p kickProvider) RoundTrip(r *http.Request) (*http.Response, error) {
 
 // A real loopback callback with a local mock for the provider's two HTTPS
 // responses. No OBS input, live publisher or public chat is started.
+// Feed synthetic normalized events into the installed view. Neither the
+// browser nor the desktop contacts a platform or needs a credential.
+func TestBrowserRewardFilters(t *testing.T) {
+	for _, mode := range []string{"official", "web"} {
+		t.Run(mode, func(t *testing.T) {
+			store, err := config.Open(t.TempDir(), false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			settings := store.Settings()
+			settings.Extra = map[string]string{"kick": "demo", "cime": "fixture", "altstream": "demo"}
+			settings.ExtraModes = map[string]string{"kick": mode, "cime": "official", "altstream": "poll"}
+			if err := store.Update(&settings, nil, true); err != nil {
+				t.Fatal(err)
+			}
+			f := startWithStore(t, `
+(async()=>{
+ const report=s=>fetch("/test-result",{method:"POST",body:JSON.stringify(s)});
+ const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+ const change=(el,v)=>{el.value=v;el.dispatchEvent(new Event("change"))};
+ try{
+  for(let i=0;i<250&&!document.querySelector("#extra-kick .extra-filter");i++)await new Promise(r=>setTimeout(r,20));
+  const locale=document.getElementById("console-language");
+  const card=document.getElementById("extra-kick"), filter=card.querySelector(".extra-filter");
+  for(const id of ["kick","altstream","cime"])check(document.querySelector("#extra-"+id+" .extra-filter option[value=reward]"),"no reward option "+id);
+  const sample={platform:"kick",roomID:"demo",protocol:"`+mode+`",receivedAt:new Date().toISOString(),authorName:"fixture"};
+  const entries=[
+   {...sample,eventID:"1",text:"↩ new",kind:"text",relatedID:"removed"},
+   {...sample,eventID:"2",text:"Color",kind:"reward",sourceUnits:"72 频道积分"},
+   {...sample,eventID:"3",text:"Other",kind:"reward",roomID:"different"},
+   {...sample,eventID:"4",text:"Other protocol",kind:"reward",protocol:"local"},
+   {...sample,eventID:"5",text:"Member",kind:"subscription",sourceUnits:"2 个月"}
+  ];
+  const rows=()=>[...card.querySelectorAll(".extra-message")].map(e=>e.textContent);
+  const expected={"zh-CN":["72 频道积分","2 个月"],"en":["72 Channel Points","2 mo"],"zh-TW":["72 頻道點數","2 個月"]}[locale.value];
+  ExtraRooms.history(entries);
+  change(filter,"reward");
+  check(rows().length===1&&rows()[0].includes("Color")&&rows()[0].includes(expected[0]),"reward units "+JSON.stringify(rows()));
+  ExtraRooms.search(expected[0]);
+  check(rows().length===1,"translated unit search");
+  ExtraRooms.search("");
+  change(filter,"chat");
+  check(rows().length===1&&rows()[0].includes("↩ new"),"reply hidden");
+  change(filter,"support");
+  check(rows().length===1&&rows()[0].includes(expected[1]),"subscription duration");
+  change(filter,"all");
+  check(rows().length===3,"cross-source history leak");
+  check(filter.scrollWidth<=filter.clientWidth+3,"filter overflow");
+  if(locale.value==="zh-CN"){change(locale,"en");return}
+  if(locale.value==="en"){change(locale,"zh-TW");return}
+  await report("ok");
+ }catch(e){await report(e.message)}
+})();`, "390,844", store)
+			select {
+			case raw := <-f.result:
+				if string(raw) != `"ok"` {
+					t.Fatal(string(raw))
+				}
+			case <-f.ctx.Done():
+				t.Fatal("reward filter timeout")
+			}
+		})
+	}
+}
+
 func TestBrowserKickCreator(t *testing.T) {
 	for _, size := range []string{"390,844", "1366,900"} {
 		t.Run(size, func(t *testing.T) {
@@ -65,6 +130,7 @@ func TestBrowserKickCreator(t *testing.T) {
   await wait(()=>document.querySelector("#ui-connection.online")&&panel(),"load");
   document.querySelector("#extra-kick").scrollIntoView();
   check(!panel().open&&!dest(),"unexpected output or expanded form");
+  check(!document.querySelector("#extra-kick option[value=reward]"),"unavailable reward filter in browser mode");
   check(!control("authorize").hidden&&control("start").hidden&&control("forget").hidden,"uninitialized Kick controls");
   panel().querySelector("summary").click();
   const [id,secret]=panel().querySelectorAll("input");

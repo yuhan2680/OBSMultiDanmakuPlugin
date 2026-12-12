@@ -791,10 +791,7 @@ var ChatViews;
         }
     }
     function append(e) {
-        if (!e ||
-            !platforms.includes(e.platform) ||
-            typeof e.receivedAt !== "string" ||
-            typeof e.kind !== "string")
+        if (!primaryEvent(e))
             return;
         if (e.updated) {
             const prior = updateGift(history, e);
@@ -830,12 +827,7 @@ var ChatViews;
     }
     ChatViews.append = append;
     function snapshot(items) {
-        history = items
-            .filter((e) => e &&
-            platforms.includes(e.platform) &&
-            typeof e.receivedAt === "string" &&
-            typeof e.kind === "string")
-            .slice(-5000);
+        history = items.filter(primaryEvent).slice(-5000);
         const wasSpeaking = spoken;
         if (wasSpeaking &&
             !history.some((e) => e.platform === wasSpeaking.platform &&

@@ -50,6 +50,8 @@ const englishCatalog: Record<string, string> = {
   "徽章等级 {0} Bits": "{0} Bits badge",
   "连续 {0} 场": "Watch streak ×{0}",
   "{0} 频道积分": "{0} Channel Points",
+  "{0} 个月": "{0} mo",
+  "{0} 人获奖": "Winners ×{0}",
   "担任房管 {0} 个月": "{0} mo as a mod",
   "{0} 人获赠": "Recipients ×{0}",
   频道积分: "Channel Points",

@@ -6,6 +6,15 @@ const names = {
     twitch: "Twitch",
 };
 const marks = { youtube: "YT", bilibili: "BL", twitch: "TW" };
+function validRoomEvent(e) {
+    return (!!e &&
+        typeof e.platform === "string" &&
+        typeof e.receivedAt === "string" &&
+        typeof e.kind === "string");
+}
+function primaryEvent(e) {
+    return validRoomEvent(e) && platforms.some((p) => p === e.platform);
+}
 // A cumulative gift update can only amend a known row. It cannot
 // introduce a new item after the row was cleared or scrolled out.
 function updateGift(items, e) {
@@ -482,9 +491,12 @@ function listen() {
     });
     source.addEventListener("chat", (e) => {
         const item = JSON.parse(e.data);
-        if (platforms.includes(item.platform))
+        if (!validRoomEvent(item))
+            return;
+        if (primaryEvent(item))
             ChatViews.append(item);
-        ExtraRooms.push(item);
+        else
+            ExtraRooms.push(item);
     });
     source.addEventListener("status", (e) => {
         const status = JSON.parse(e.data);

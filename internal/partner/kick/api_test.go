@@ -28,6 +28,7 @@ type upstream struct {
 	key                    *rsa.PrivateKey
 	mu                     sync.Mutex
 	rejectChat, failDelete bool
+	rewards                bool
 	removed                []string
 	keyRequests            int
 }
@@ -74,7 +75,11 @@ func (a *upstream) RoundTrip(r *http.Request) (*http.Response, error) {
 			Events []sub
 			Method string
 		}
-		if json.NewDecoder(r.Body).Decode(&v) != nil || v.User != 42 || v.Method != "webhook" || len(v.Events) != len(types)-1 {
+		want := len(types) - 1
+		if a.rewards {
+			want++
+		}
+		if json.NewDecoder(r.Body).Decode(&v) != nil || v.User != 42 || v.Method != "webhook" || len(v.Events) != want || slices.Contains(v.Events, sub{rewardEvent, 1}) != a.rewards {
 			a.t.Error("wrong subscription request")
 		}
 		var result []any
@@ -129,7 +134,16 @@ func setup(t *testing.T, rejectChat, failDelete bool) (*Server, *upstream, *http
 }
 
 func TestSignedEvents(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		t.Run(map[bool]string{false: "default", true: "with-rewards"}[enabled], func(t *testing.T) {
+			checkSignedEvents(t, enabled)
+		})
+	}
+}
+
+func checkSignedEvents(t *testing.T, rewards bool) {
 	s, api, server := setup(t, false, true)
+	s.cfg.Rewards, api.rewards = rewards, rewards
 	var client struct{ Session string }
 	url := server.URL + "/kick/"
 	post := func(endpoint, token string, body, out any) error {
@@ -167,7 +181,7 @@ func TestSignedEvents(t *testing.T) {
 	}
 	const prefix = `{"broadcaster":{"user_id":42,"channel_slug":"room"},`
 	const sender = `"sender":{"user_id":99,"username":"test","identity":{"badges":[{"type":"subscriber","count":3}]}},`
-	const msg = prefix + sender + `"message_id":"msg-5","content":"hello [emote:1:Hi] [emote:1:Hi]"}`
+	const msg = prefix + sender + `"message_id":"msg-5","replies_to":{"message_id":"reply-2","content":"PRIVATE_COPY","sender":{"username":"PRIVATE_NAME"}},"content":"hello [emote:1:Hi] [emote:1:Hi]"}`
 	const kind = "chat.message.sent"
 	const subID = "owned-" + kind
 	send("tamper", subID, kind, msg, 0, true, 401)
@@ -185,6 +199,13 @@ func TestSignedEvents(t *testing.T) {
 	}
 	send("anon", "owned-channel.subscription.gifts", "channel.subscription.gifts", prefix+`"gifter":{"is_anonymous":true,"user_id":123,"username":"hidden"},"giftees":[{},{}]}`, 0, false, 204)
 	send("gift", "owned-kicks.gifted", "kicks.gifted", prefix+sender+`"gift":{"name":"Star","message":"go","amount":600}}`, 0, false, 204)
+	const reward = prefix + `"id":"REDEMPTION_CODE","user_input":"PRIVATE_REQUEST","status":"accepted","redeemed_at":"2025-12-02T22:54:19.323Z","reward":{"id":"REWARD_CODE","title":"选颜色","cost":1000,"description":"PRIVATE_DESC"},"redeemer":{"username":"guest","user_id":6}}`
+	for _, status := range []string{"pending", "rejected", "future", "accepted", "accepted"} {
+		send("rk-"+status, "owned-"+rewardEvent, rewardEvent, strings.Replace(reward, "accepted", status, 1), 0, false, 204)
+	}
+	send("rk-duplicate", "owned-"+rewardEvent, rewardEvent, reward, 0, false, 204)
+	send("rk-anon", "owned-"+rewardEvent, rewardEvent, strings.Replace(strings.Replace(reward, "REDEMPTION_CODE", "OTHER_CODE", 1), `"username":"guest"`, `"is_anonymous":true,"username":"PRIVATE_NAME"`, 1), 0, false, 204)
+	send("rk-invalid", "owned-"+rewardEvent, rewardEvent, strings.Replace(strings.Replace(reward, "REDEMPTION_CODE", "MISSING_CODE", 1), `"cost":1000`, `"cost":-1`, 1), 0, false, 204)
 	var reply struct {
 		Events []chat.Event
 		Cursor int
@@ -193,8 +214,22 @@ func TestSignedEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := reply.Events
-	if len(e) != 6 || reply.Cursor != 6 || e[0].EventID != "msg-5" || e[0].Emotes != "Hi(1)" || e[0].Badges != "subscriber 3" || e[1].Kind != "follow" || e[2].SourceUnits != "2 个月" || e[3].Kind != "subscription" || e[4].AuthorName != "" || e[4].AuthorID != "" || e[4].SourceUnits != "× 2" || e[5].Amount == nil || e[5].Amount.Decimal != "600" || e[5].Amount.Currency != "KICKs" {
+	want, owned := 6, len(types)-1
+	if rewards {
+		want += 2
+		owned++
+	}
+	if len(e) != want || reply.Cursor != want || e[0].RelatedID != "reply-2" || !strings.HasPrefix(e[0].Text, "↩ hello ") || e[0].EventID != "msg-5" || e[0].Emotes != "Hi(1)" || e[0].Badges != "subscriber 3" || e[1].Kind != "follow" || e[2].SourceUnits != "2 个月" || e[3].Kind != "subscription" || e[4].AuthorName != "" || e[4].AuthorID != "" || e[4].SourceUnits != "× 2" || e[5].Amount == nil || e[5].Amount.Decimal != "600" || e[5].Amount.Currency != "KICKs" {
 		t.Fatalf("unexpected feed %#v", e)
+	}
+	raw, _ := json.Marshal(reply)
+	if strings.Contains(string(raw), "PRIVATE_") || strings.Contains(string(raw), "_CODE") {
+		t.Fatal("redemption details or parent chat leaked")
+	}
+	if rewards {
+		if e[6].Kind != "reward" || e[6].Text != "选颜色" || e[6].SourceUnits != "1000 频道积分" || e[6].Amount != nil || e[6].AuthorName != "guest" || e[6].PublishedAt.UnixMilli() != 1764716059323 || e[6].EventID == e[7].EventID || e[7].AuthorID != "" || e[7].AuthorName != "" {
+			t.Fatal("wrong reward or anonymous identity", e[6:])
+		}
 	}
 	if err := post("disconnect", client.Session, struct{}{}, &struct{}{}); !errors.Is(err, partner.ErrUnavailable) {
 		t.Fatal("failed removal not reported", err)
@@ -208,7 +243,7 @@ func TestSignedEvents(t *testing.T) {
 	}
 	api.mu.Lock()
 	defer api.mu.Unlock()
-	if len(api.removed) != len(types)-1 || api.keyRequests != 1 {
+	if len(api.removed) != owned || api.keyRequests != 1 {
 		t.Fatal("cleanup or key caching", api.removed, api.keyRequests)
 	}
 }

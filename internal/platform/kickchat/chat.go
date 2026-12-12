@@ -3,6 +3,8 @@
 package kickchat
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"regexp"
 	"strconv"
 	"strings"
@@ -17,6 +19,24 @@ type Badge struct {
 }
 
 var emotes = regexp.MustCompile(`\[emote:([0-9]{1,22}):([^\]\r\n:]{1,80})\]`)
+
+var parentID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
+
+// Keep a reply linked, but never retain the quoted name or text. The
+// original may have been retracted by the time the reply arrives.
+func MarkReply(e *chat.Event, id string) {
+	if id != e.EventID && parentID.MatchString(id) {
+		e.RelatedID, e.Text = id, "↩ "+e.Text
+	}
+}
+
+func RewardID(id string) string {
+	if id == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(id))
+	return "kick-reward:" + hex.EncodeToString(sum[:16])
+}
 
 func Decorate(e *chat.Event, badges []Badge) {
 	var tags, icons []string

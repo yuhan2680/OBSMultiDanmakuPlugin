@@ -35,11 +35,11 @@ namespace ExtraRooms {
     paused?: Set<string>;
     show: HTMLSelectElement;
     pending: number;
-    queue: ChatEvent[];
+    queue: RoomEvent[];
   };
   const sites = new Map<string, Site>(),
     cards = new Map<string, Card>();
-  const buffer = new Map<string, ChatEvent[]>();
+  const buffer = new Map<string, RoomEvent[]>();
   const cap = 500;
   let latest: Status | undefined;
   export function text(cn: string, en: string, tw: string) {
@@ -590,7 +590,7 @@ namespace ExtraRooms {
   }
   // Store the view choice by platform only. Never persist room IDs,
   // chat content, or the set of events visible when pause was pressed.
-  function messageFilter(id: string) {
+  function messageFilter(id: string, mode: string) {
     const menu = node("select", "extra-filter");
     menu.setAttribute(
       "aria-label",
@@ -607,6 +607,12 @@ namespace ExtraRooms {
       ["chat", text("只看聊天", "Chat only", "只看聊天")],
       ["support", text("礼物与会员", "Gifts & members", "禮物與會員")],
     ];
+    if (
+      (id === "kick" && (mode === "web" || mode === "official")) ||
+      (id === "cime" && mode === "official") ||
+      (id === "altstream" && (mode === "official" || mode === "poll"))
+    )
+      choices.push(["reward", text("只看奖励", "Rewards only", "只看獎勵")]);
     for (const [value, label] of choices) menu.add(new Option(label, value));
     const key = "multistream.extra.messages." + id;
     try {
@@ -628,7 +634,7 @@ namespace ExtraRooms {
     };
     return menu;
   }
-  function pauseKey(e: ChatEvent) {
+  function pauseKey(e: RoomEvent) {
     // ReceivedAt is assigned on the local server, including for events
     // that lack an upstream ID. It is stable across a new SSE snapshot.
     return e.receivedAt + "|" + e.kind + "|" + (e.eventID || "");
@@ -660,7 +666,32 @@ namespace ExtraRooms {
     "paid_message",
     "promotion",
   ]);
-  function matches(card: Card, e: ChatEvent) {
+  function unitsLabel(e: RoomEvent) {
+    const units = e.sourceUnits;
+    if (!units || (e.protocol !== "web" && e.protocol !== "official"))
+      return units;
+    if (
+      e.platform === "kick" &&
+      e.kind === "reward" &&
+      /^\d+ 频道积分$/.test(units)
+    )
+      return I18n.f("{0} 频道积分", units.split(" ")[0]);
+    if (
+      e.platform === "kick" &&
+      e.kind === "subscription" &&
+      /^\d+ 个月$/.test(units)
+    )
+      return I18n.f("{0} 个月", units.split(" ")[0]);
+    if (
+      e.platform === "cime" &&
+      e.kind === "reward" &&
+      /^\d+ 人获奖$/.test(units)
+    )
+      return I18n.f("{0} 人获奖", units.split(" ")[0]);
+    return units;
+  }
+
+  function matches(card: Card, e: RoomEvent) {
     if (card.paused && !card.paused.has(pauseKey(e))) return false;
     switch (card.show.value) {
       case "quiet":
@@ -668,6 +699,9 @@ namespace ExtraRooms {
         break;
       case "chat":
         if (!comments.has(e.kind)) return false;
+        break;
+      case "reward":
+        if (e.kind !== "reward") return false;
         break;
       case "support":
         if (!support.has(e.kind)) return false;
@@ -681,6 +715,7 @@ namespace ExtraRooms {
         e.badges,
         e.emotes,
         e.sourceUnits,
+        unitsLabel(e),
         e.amount?.currency,
         e.amount?.decimal,
         eventLabel(e.kind),
@@ -1449,7 +1484,7 @@ namespace ExtraRooms {
       nav: entry,
       session: "",
       active: false,
-      show: messageFilter(id),
+      show: messageFilter(id, mode),
       pending: 0,
       queue: [],
     };
@@ -1615,8 +1650,8 @@ namespace ExtraRooms {
     };
     return Object.hasOwnProperty.call(map, kind) ? map[kind] : "";
   }
-  const giftRows = new WeakMap<Element, ChatEvent>();
-  function message(e: ChatEvent) {
+  const giftRows = new WeakMap<Element, RoomEvent>();
+  function message(e: RoomEvent) {
     const line = node("div", "extra-message");
     const date = new Date(e.publishedAt || e.receivedAt);
     line.append(
@@ -1667,7 +1702,7 @@ namespace ExtraRooms {
       line.append(node("small", "extra-emotes", e.emotes));
     for (const v of [
       e.amount && e.amount.decimal + " " + e.amount.currency,
-      e.sourceUnits,
+      unitsLabel(e),
     ])
       if (v) line.append(node("strong", "", v));
     return line;
@@ -1682,7 +1717,7 @@ namespace ExtraRooms {
     while (list.childElementCount > cap) list.firstElementChild!.remove();
     if (follow) list.scrollTop = list.scrollHeight;
   }
-  function belongsTo(card: Card, e: ChatEvent) {
+  function belongsTo(card: Card, e: RoomEvent) {
     return e.roomID === card.room && (!e.protocol || e.protocol === card.mode);
   }
   function redraw(card: Card) {
@@ -1692,8 +1727,9 @@ namespace ExtraRooms {
       if (belongsTo(card, e) && matches(card, e)) card.list.append(message(e));
     card.list.scrollTop = card.list.scrollHeight;
   }
-  function remember(e: ChatEvent) {
-    if (platforms.includes(e.platform) || e.kind === "redacted") return false;
+  function remember(e: RoomEvent) {
+    if (!validRoomEvent(e) || primaryEvent(e) || e.kind === "redacted")
+      return false;
     const items = buffer.get(e.platform) ?? [];
     if (e.kind === "deletion" && e.relatedID) {
       const index = items.findIndex(
@@ -1709,12 +1745,12 @@ namespace ExtraRooms {
     buffer.set(e.platform, items);
     return true;
   }
-  export function history(events: ChatEvent[]) {
+  export function history(events: RoomEvent[]) {
     buffer.clear();
     events.forEach(remember);
     for (const c of cards.values()) redraw(c);
   }
-  export function push(e: ChatEvent) {
+  export function push(e: RoomEvent) {
     if (e.updated) {
       const prior = updateGift(buffer.get(e.platform) ?? [], e);
       const card = cards.get(e.platform);

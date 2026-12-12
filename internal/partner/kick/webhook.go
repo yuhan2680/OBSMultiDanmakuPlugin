@@ -29,6 +29,16 @@ type user struct {
 }
 
 type event struct {
+	RepliesTo struct {
+		MessageID string `json:"message_id"`
+	} `json:"replies_to"`
+	ID, Status string
+	RedeemedAt string `json:"redeemed_at"`
+	Reward     struct {
+		Title string
+		Cost  *int64
+	}
+	Redeemer                                          user
 	Broadcaster, Sender, Follower, Subscriber, Gifter user
 	Giftees                                           []user
 	Content                                           string `json:"content"`
@@ -53,6 +63,20 @@ func (d event) normalize(room, kind, id string, at time.Time) (chat.Event, bool)
 			return chat.Event{}, false
 		}
 		e.Kind, e.EventID, e.Text = "text", d.MessageID, d.Content
+		kickchat.MarkReply(&e, d.RepliesTo.MessageID)
+	case rewardEvent:
+		// Never forward user_input or the description to any desktop. A
+		// pending request may be rejected or contain a private appeal.
+		title := strings.TrimSpace(d.Reward.Title)
+		stamp, err := time.Parse(time.RFC3339Nano, d.RedeemedAt)
+		if d.Status != "accepted" || len(d.ID) > 128 || strings.TrimSpace(d.ID) == "" || title == "" || err != nil ||
+			d.Reward.Cost == nil || *d.Reward.Cost < 0 {
+			return chat.Event{}, false
+		}
+		who = d.Redeemer
+		e.Kind, e.Text, e.PublishedAt = "reward", title, stamp
+		e.SourceUnits = fmt.Sprintf("%d 频道积分", *d.Reward.Cost)
+		e.EventID = kickchat.RewardID(d.ID)
 	case "channel.followed":
 		who = d.Follower
 		e.Kind, e.Text = "follow", "关注了主播"

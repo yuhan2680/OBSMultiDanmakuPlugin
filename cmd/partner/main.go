@@ -57,7 +57,14 @@ func configure(mux *http.ServeMux, env func(string) string) (*services, error) {
 			return nil, duplicate
 		}
 		keys[pair] = true
-		server, err := kick.NewServer(kick.Config{Room: env("KICK_CHANNEL"), PairKey: pair, ClientID: env("KICK_CLIENT_ID"), Secret: env("KICK_CLIENT_SECRET")}, nil)
+		rewards := env("KICK_REWARDS")
+		if rewards != "" && rewards != "true" && rewards != "false" {
+			return nil, errors.New("KICK_REWARDS 只接受 true 或 false")
+		}
+		server, err := kick.NewServer(kick.Config{
+			Room: env("KICK_CHANNEL"), PairKey: pair, ClientID: env("KICK_CLIENT_ID"),
+			Secret: env("KICK_CLIENT_SECRET"), Rewards: rewards == "true",
+		}, nil)
 		if err != nil {
 			return nil, errors.New("Kick 频道、配对密钥或应用设置无效")
 		}

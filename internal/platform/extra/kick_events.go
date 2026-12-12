@@ -57,6 +57,8 @@ func kickEvent(room string, ids kickRoom, name string, raw []byte) (chat.Event, 
 	var d struct {
 		ID, Message       json.RawMessage
 		MessageID         json.RawMessage `json:"message_id"`
+		ThreadParent      json.RawMessage `json:"thread_parent_id"`
+		Metadata          json.RawMessage
 		Transaction       json.RawMessage `json:"gift_transaction_id"`
 		ChatroomID        int64           `json:"chatroom_id"`
 		ChannelID         int64           `json:"channel_id"`
@@ -72,8 +74,12 @@ func kickEvent(room string, ids kickRoom, name string, raw []byte) (chat.Event, 
 			Amount        int64
 		}
 		RewardTitle string `json:"reward_title"`
-		Reward      struct{ Title string }
-		Input       string `json:"user_input"`
+		Reward      struct {
+			Title string
+			Cost  *int64
+		}
+		Status string
+		Input  string `json:"user_input"`
 	}
 	if json.Unmarshal(raw, &d) != nil || (d.ChatroomID != 0 && d.ChatroomID != ids.ID) ||
 		(d.ChannelID != 0 && ids.ChannelID > 0 && d.ChannelID != ids.ChannelID) {
@@ -88,6 +94,14 @@ func kickEvent(room string, ids kickRoom, name string, raw []byte) (chat.Event, 
 			return chat.Event{}, false
 		}
 		e.Kind, e.Text = "text", d.Content
+		var meta struct {
+			Original struct{ ID json.RawMessage } `json:"original_message"`
+		}
+		parent := kickID(d.ThreadParent)
+		if json.Unmarshal(d.Metadata, &meta) == nil && kickID(meta.Original.ID) != "" {
+			parent = kickID(meta.Original.ID)
+		}
+		kickchat.MarkReply(&e, parent)
 	case "ChatroomClearEvent":
 		return chat.Event{RoomID: room, Clear: chat.ClearRoom}, true
 	case "MessageDeletedEvent", "ChatMessageDeletedEvent":
@@ -149,13 +163,17 @@ func kickEvent(room string, ids kickRoom, name string, raw []byte) (chat.Event, 
 		if title == "" {
 			title = d.Reward.Title
 		}
-		if strings.TrimSpace(title) == "" {
+		if strings.TrimSpace(title) == "" || (d.Status != "" && d.Status != "accepted") || (d.Reward.Cost != nil && *d.Reward.Cost < 0) {
 			return chat.Event{}, false
 		}
 		if who.Username == "" {
 			who = d.User
 		}
-		e.Kind, e.Text = "notice", strings.TrimSpace("兑换频道奖励 "+title+" "+d.Input)
+		e.Kind, e.Text = "reward", strings.TrimSpace(title+" "+d.Input)
+		e.EventID = kickchat.RewardID(e.EventID)
+		if d.Reward.Cost != nil {
+			e.SourceUnits = fmt.Sprintf("%d 频道积分", *d.Reward.Cost)
+		}
 	default:
 		return chat.Event{}, false
 	}

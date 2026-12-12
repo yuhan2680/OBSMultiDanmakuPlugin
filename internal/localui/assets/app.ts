@@ -82,10 +82,10 @@ type Status = {
   outputs: Partial<Record<Platform, Output>>;
   chats: Partial<Record<Platform, ChatStatus>>;
 };
-type ChatEvent = {
+type ChatEvent<P extends string = Platform> = {
   updated?: boolean;
   mixSession?: string;
-  platform: Platform;
+  platform: P;
   roomID?: string;
   eventID?: string;
   kind: string;
@@ -101,9 +101,23 @@ type ChatEvent = {
   publishedAt?: string;
 };
 
+// The event stream is shared by the main lanes and the extra rooms.
+type RoomEvent = ChatEvent<string>;
+function validRoomEvent(e: RoomEvent): boolean {
+  return (
+    !!e &&
+    typeof e.platform === "string" &&
+    typeof e.receivedAt === "string" &&
+    typeof e.kind === "string"
+  );
+}
+function primaryEvent(e: RoomEvent): e is ChatEvent {
+  return validRoomEvent(e) && platforms.some((p) => p === e.platform);
+}
+
 // A cumulative gift update can only amend a known row. It cannot
 // introduce a new item after the row was cleared or scrolled out.
-function updateGift(items: ChatEvent[], e: ChatEvent) {
+function updateGift<T extends RoomEvent>(items: T[], e: T) {
   if (!e.eventID || e.kind !== "gift" || !e.sourceUnits) return;
   const prior = items.find(
     (v) =>
@@ -622,16 +636,17 @@ function listen() {
     el("ui-connection").textContent = I18n.t("连接中断 · 等待重连");
   };
   source.addEventListener("snapshot", (e) => {
-    const history = JSON.parse(e.data) as ChatEvent[];
+    const history = JSON.parse(e.data) as RoomEvent[];
     if (Array.isArray(history)) {
       ChatViews.snapshot(history);
       ExtraRooms.history(history);
     }
   });
   source.addEventListener("chat", (e) => {
-    const item = JSON.parse(e.data);
-    if (platforms.includes(item.platform)) ChatViews.append(item);
-    ExtraRooms.push(item);
+    const item: RoomEvent = JSON.parse(e.data);
+    if (!validRoomEvent(item)) return;
+    if (primaryEvent(item)) ChatViews.append(item);
+    else ExtraRooms.push(item);
   });
   source.addEventListener("status", (e) => {
     const status: Status = JSON.parse(e.data);

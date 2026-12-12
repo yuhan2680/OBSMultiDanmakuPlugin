@@ -920,14 +920,8 @@ namespace ChatViews {
       }
     }
   }
-  export function append(e: ChatEvent) {
-    if (
-      !e ||
-      !platforms.includes(e.platform) ||
-      typeof e.receivedAt !== "string" ||
-      typeof e.kind !== "string"
-    )
-      return;
+  export function append(e: RoomEvent) {
+    if (!primaryEvent(e)) return;
     if (e.updated) {
       const prior = updateGift(history, e);
       if (!prior) return;
@@ -954,16 +948,8 @@ namespace ChatViews {
     display(l, e, true);
     if (allowedIn(l, e) && visible(e)) alertFor(e);
   }
-  export function snapshot(items: ChatEvent[]) {
-    history = items
-      .filter(
-        (e) =>
-          e &&
-          platforms.includes(e.platform) &&
-          typeof e.receivedAt === "string" &&
-          typeof e.kind === "string",
-      )
-      .slice(-5000);
+  export function snapshot(items: RoomEvent[]) {
+    history = items.filter(primaryEvent).slice(-5000);
     const wasSpeaking = spoken;
     if (
       wasSpeaking &&

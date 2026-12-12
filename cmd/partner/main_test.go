@@ -28,6 +28,11 @@ func TestSelectServices(t *testing.T) {
 	vars["KICK_CLIENT_SECRET"] = "example"
 	vars["KICK_PAIR_KEY"] = partner.Key()
 	kickOnly := makeService(true)
+	vars["KICK_REWARDS"] = "on"
+	makeService(false)
+	vars["KICK_REWARDS"] = "true"
+	makeService(true)
+	delete(vars, "KICK_REWARDS")
 	has := func(m *http.ServeMux, path string) bool {
 		_, route := m.Handler(httptest.NewRequest("POST", path, nil))
 		return route != ""

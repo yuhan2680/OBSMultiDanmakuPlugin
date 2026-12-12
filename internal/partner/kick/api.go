@@ -29,7 +29,13 @@ const (
 
 var types = []string{"chat.message.sent", "channel.followed", "channel.subscription.new", "channel.subscription.renewal", "channel.subscription.gifts", "kicks.gifted"}
 
-type Config struct{ Room, PairKey, ClientID, Secret string }
+const rewardEvent = "channel.reward.redemption.updated"
+
+type Config struct {
+	Room, PairKey, ClientID, Secret string
+	Rewards                         bool // The provider may include private redemption notes in this callback.
+}
+
 type Server struct {
 	cfg  Config
 	http *http.Client
@@ -196,16 +202,20 @@ func (s *Server) subscribe(ctx context.Context) error {
 	if err := s.call(ctx, "GET", subscriptions+"?broadcaster_user_id="+strconv.FormatInt(uid, 10), nil, &old); err != nil {
 		return err
 	}
+	wanted := types
+	if s.cfg.Rewards {
+		wanted = append(slices.Clone(types), rewardEvent)
+	}
 	ids := map[string]string{}
 	found := map[string]bool{}
 	for _, e := range old.Data {
-		if e.ID != "" && e.UserID == uid && e.Method == "webhook" && e.Version == 1 && slices.Contains(types, e.Event) {
+		if e.ID != "" && e.UserID == uid && e.Method == "webhook" && e.Version == 1 && slices.Contains(wanted, e.Event) {
 			ids[e.ID] = e.Event
 			found[e.Event] = true
 		}
 	}
 	list := []sub{}
-	for _, name := range types {
+	for _, name := range wanted {
 		if !found[name] {
 			list = append(list, sub{name, 1})
 		}
@@ -234,7 +244,7 @@ func (s *Server) subscribe(ctx context.Context) error {
 	if !found["chat.message.sent"] {
 		return partner.ErrRejected
 	}
-	s.partial = len(found) != len(types)
+	s.partial = len(found) != len(wanted)
 	s.mu.Lock()
 	s.active, s.user = ids, uid
 	s.mu.Unlock()
