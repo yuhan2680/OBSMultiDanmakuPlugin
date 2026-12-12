@@ -26,6 +26,8 @@ import (
 var content embed.FS
 
 var staticFiles = map[string]string{
+	"/oauth/vklive":     "assets/vklive-return.html",
+	"/vklive-return.js": "assets/vklive-return.js",
 	"/":                 "assets/index.html",
 	"/app.js":           "assets/app.js",
 	"/livecheck.js":     "assets/livecheck.js",
@@ -123,6 +125,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 	p := r.URL.EscapedPath()
+	if p == "/oauth/vklive" {
+		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		h.Set("Cross-Origin-Resource-Policy", "same-origin")
+	}
 	_, port, _ := net.SplitHostPort(s.host)
 	// Twitch, CHZZK and Kick use HTTP callbacks on the literal localhost name.
 	// Only state-protected callbacks accept that alias; console APIs keep their
@@ -145,6 +151,25 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	origin := r.Header.Get("Origin")
 	if (origin != "" && origin != "http://"+s.host) || (r.Method != "GET" && origin != "http://"+s.host) || (strings.HasPrefix(p, "/api/") && r.Header.Get("Sec-Fetch-Site") == "cross-site") {
 		fail(w, 403, "来源校验失败")
+		return
+	}
+	if p == "/oauth/vklive" && r.Method == "POST" {
+		// The callback tab need not share the console cookie. Its only
+		// capability is the outstanding, single-use state. The fragment is
+		// sent in the body after the browser has removed it from history.
+		mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if r.URL.RawQuery != "" || r.URL.ForceQuery || mt != "application/x-www-form-urlencoded" ||
+			r.Header.Get("X-VK-Callback") != "1" || r.Header.Get("Sec-Fetch-Site") != "" && r.Header.Get("Sec-Fetch-Site") != "same-origin" {
+			fail(w, 403, "来源校验失败")
+			return
+		}
+		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 16384))
+		cb, valid := oauth.ParseVKFragment(string(raw), time.Now().Unix())
+		if err != nil || !valid || !s.app.Callback("vklive", cb) {
+			fail(w, 400, "授权回调已失效")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	if r.Method == "GET" && !strings.HasPrefix(p, "/api/") {

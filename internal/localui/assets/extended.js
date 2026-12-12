@@ -22,6 +22,10 @@ var ExtraRooms;
         return text("先在本机 TikFinity 连接同一主播。此方式需要手动核对频道。", "Connect the same streamer in TikFinity Desktop and verify the channel manually.", "先在本機 TikFinity 連接同一主播。此方式需要手動核對頻道。");
     }
     ExtraRooms.tikHint = tikHint;
+    function vkHint() {
+        return text("只需应用的 Client ID。浏览器授权后每 5 秒检查最新 200 条消息，跳过连接前的历史和私信。请勿输入应用密钥或令牌。", "Only the app’s Client ID is needed. After sign-in the latest 200 messages are checked every 5 seconds. History and private messages are skipped. Never enter secrets or tokens.", "只需應用程式的 Client ID。瀏覽器授權後每 5 秒檢查最新 200 則訊息，略過連線前的歷史和私訊。請勿輸入應用程式密鑰或權杖。");
+    }
+    ExtraRooms.vkHint = vkHint;
     function rumbleHint() {
         return text("仅限主播自己的公开直播。粘贴完整的直播 API 网址，约每 10 秒读取一次新留言。网址含密钥，仅在本次运行使用，切换场次后清除。", "For your own public broadcast. Paste the entire private Live Stream API URL to check for new messages every 10 seconds. It is cleared on exit or stream change.", "僅限實況主自己的公開直播。貼上完整的直播 API 網址，約每 10 秒讀取一次新留言。網址含金鑰，僅在本次執行使用，切換場次後清除。");
     }
@@ -133,6 +137,7 @@ var ExtraRooms;
             rumble: "Rants",
             tiktok: "抖音国际版",
             twitcasting: "ツイキャス",
+            vklive: "VK Play Live VKPlay VK Video Live ВК Видео Live live.vkplay.ru vkplay.live",
         };
         const normalized = (s) => s
             .normalize("NFKC")
@@ -646,6 +651,10 @@ var ExtraRooms;
                         ? "Access Token"
                         : "Client Secret", "", "", "password");
         credential.maxLength = 2048;
+        if (site.id === "vklive") {
+            credential.closest("label")?.remove();
+            account.maxLength = 128;
+        }
         const temporary = checkbox(inputs, site.id + "-session", text("仅用于本次运行", "Only for this session", "僅用於本次執行"), true);
         if (statusData?.liveCheck || tokenOnly) {
             temporary.checked = true;
@@ -712,7 +721,10 @@ var ExtraRooms;
         const clear = button(text("清除官方凭据", "Remove API credentials", "清除官方憑證"), () => apply(true));
         inputs.append(clear);
         const huya = site.id === "huya";
-        const creator = site.id === "cime" || site.id === "chzzk" || site.id === "twitcasting";
+        const creator = site.id === "vklive" ||
+            site.id === "cime" ||
+            site.id === "chzzk" ||
+            site.id === "twitcasting";
         const scope = node("p", "help", creator
             ? text("请先登记本机回调地址。", "Register the local callback URL first.", "請先登記本機回呼網址。")
             : huya
@@ -751,6 +763,10 @@ var ExtraRooms;
             }
             if (site.id === "altstream" && (official || select.value === "poll")) {
                 hint.textContent = altstreamHint(select.value === "poll");
+                return;
+            }
+            if (site.id === "vklive" && official) {
+                hint.textContent = vkHint();
                 return;
             }
             if (rumble && official) {
@@ -1051,7 +1067,10 @@ var ExtraRooms;
         root.append(head, state);
         if (site.protocols.length > 1)
             root.append(protocolPanel(card));
-        if ((id === "cime" || id === "chzzk" || id === "twitcasting") &&
+        if ((id === "vklive" ||
+            id === "cime" ||
+            id === "chzzk" ||
+            id === "twitcasting") &&
             mode === "official")
             root.append(CreatorTools.panel(id, room));
         if (id === "kick")

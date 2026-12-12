@@ -23,7 +23,7 @@ func TestInstalledBrowserExtension(t *testing.T) {
 	if os.Getenv("CHAT_TEST_CFT") == "" {
 		t.Skip("set CHAT_TEST_CFT to Chrome for Testing")
 	}
-	for _, id := range []string{"showlive", "acfun", "picarto", "altstream", "rumble", "owncast"} {
+	for _, id := range []string{"showlive", "acfun", "picarto", "altstream", "rumble", "owncast", "vklive"} {
 		t.Run(id, func(t *testing.T) { exerciseInstalled(t, id) })
 	}
 }
@@ -39,7 +39,7 @@ func exerciseInstalled(t *testing.T, platform string) {
 		room = "stream.example.org"
 	}
 	s.Extra = map[string]string{"showlive": "264381"}
-	if platform == "owncast" || platform == "picarto" || platform == "altstream" || platform == "rumble" {
+	if platform == "owncast" || platform == "picarto" || platform == "altstream" || platform == "rumble" || platform == "vklive" {
 		s.Extra = map[string]string{platform: room}
 		s.ExtraModes = map[string]string{platform: "browser"}
 	}

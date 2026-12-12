@@ -199,7 +199,7 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice, desktopConfirme
 		if channel, _, _ := strings.Cut(r.Room, "/"); site.AccountKind() == "token" && channel != account {
 			account = ""
 		}
-		if errA != nil || errC != nil || account == "" || cred == "" {
+		if errA != nil || (id != vkID && errC != nil) || account == "" || (id != vkID && cred == "") {
 			detail := "请配置本平台的官方接口凭据"
 			if errors.Is(errA, config.ErrVault) || errors.Is(errC, config.ErrVault) {
 				detail = config.ErrVault.Error()
@@ -212,6 +212,11 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice, desktopConfirme
 		c.ClientID = account
 		if creatorPlatform(id) && a.creators[id] != nil {
 			c.Creator = a.creators[id]
+		} else if id == vkID {
+			if err := a.openVK(a.store.Profiles().Active, r.Room, account, false); err != nil {
+				return RoomConnection{}, err
+			}
+			return RoomConnection{Room: r, Next: "connecting"}, nil
 		} else if id == czID || id == ciID {
 			if err := a.openCreator(id, a.store.Profiles().Active, r.Room, account, cred); err != nil {
 				return RoomConnection{}, err

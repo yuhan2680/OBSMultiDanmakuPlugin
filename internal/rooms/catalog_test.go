@@ -22,6 +22,9 @@ func TestCatalogRoundTrip(t *testing.T) {
 		}
 	}
 	cases := map[string][2]string{
+		"live.vkvideo.ru/Test_TV-12/?ref=list":                                    {"vklive", "test_tv-12"},
+		"live.vkplay.ru/Streamer":                                                 {"vklive", "streamer"},
+		"https://vkplay.live/Streamer":                                            {"vklive", "streamer"},
 		"https://altstream.online/Artist_2/chat?ref=room":                         {"altstream", "artist_2"},
 		"altstream.online/Artist_2":                                               {"altstream", "artist_2"},
 		"https://picarto.tv/Artist_One?ref=room":                                  {"picarto", "Artist_One"},
@@ -58,6 +61,14 @@ func TestCatalogRoundTrip(t *testing.T) {
 		}
 	}
 	for _, bad := range []string{"ci.me/@channel/private", "ci.me/lyn", "ci.me.invalid/@lyn/live", "ci.me/@../live", "17.live/ja/live/0", "17.live/en/profile/123", "17.live/ja/live/123/videos", "17.live.invalid/zh-Hant/live/123", "youtube.com/c/..", "www.showroom-live.com/r/../../", "kick.com/clips", "kick.com/abc/videos", "kick.com.evil.test/name", "nico.ms/sm123", "live.acfun.cn/live/0", "douyu.com/abc", "showlive.tw/2024/viewfile.php?id=foo", "showlive.tw/2024/viewfile.php?id=2&webhost=other", "www.tiktok.com/@user/private", "live.douyin.com/room", "www.huya.com/abc%2Fdef"} {
+		if _, err := Resolve(t.Context(), bad); err == nil {
+			t.Fatal("accepted", bad)
+		}
+	}
+}
+
+func TestVKVideoRoomBoundaries(t *testing.T) {
+	for _, bad := range []string{"live.vkvideo.ru/Stream", "live.vkvideo.ru/chan/stream/sl_1", "live.vkvideo.ru/chan?access_t%6fken=no", "live.vkvideo.ru/chan#private", "live.vkvideo.ru.invalid/chan", "vk.com/chan", "live.vkplay.ru/login", "vkplay.live/studio"} {
 		if _, err := Resolve(t.Context(), bad); err == nil {
 			t.Fatal("accepted", bad)
 		}

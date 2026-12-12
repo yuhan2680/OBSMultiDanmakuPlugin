@@ -41,6 +41,7 @@ var sources = map[string]map[string]source{
 	"altstream":   {"official": {label: "Altstream · 官方实时事件", run: extra.Altstream}, "poll": {label: "Altstream · 官方轮询", run: extra.AltstreamPoll}},
 	"owncast":     {"official": {label: "Owncast · 官方签名回调", run: localSource("owncast")}, "web": {label: "Owncast · 匿名访客直连", run: extra.OwncastWeb}},
 	"cime":        {"web": {label: "只读直连", run: extra.CiMeWeb}, "official": {label: "CiMe 官方事件", run: creatorSource(nil)}},
+	"vklive":      {"web": {label: "VK Video Live · 获准的只读直连", run: extra.VKWeb}, "official": {label: "VK Video Live · 官方聊天", run: creatorSource(nil)}},
 	"chzzk":       {"web": {label: "只读直连", run: extra.ChzzkWeb}, "official": {label: "CHZZK 官方事件", run: creatorSource(nil)}},
 	"douyu":       {"web": {label: "只读直连", run: extra.Douyu}},
 	"huya":        {"official": {label: "虎牙 · 主播小程序", run: partnerSource("huya")}, "web": {label: "虎牙 · 获准的只读直连", run: huya.Run}},

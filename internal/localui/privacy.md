@@ -32,6 +32,8 @@ Rumble 观看页会把公开路径发给 Rumble 的嵌入信息接口，弹出�
 
 Owncast 仅保存公开域名和所选协议。签名回调密钥由本机生成，复制后会进入系统剪贴板，填入 Owncast 后由该站点保存。每次确认访客直连都会向指定站点注册匿名访客，可能公开显示进出房提示。访客令牌只在当前连接中使用，不读取浏览器的登录状态。手动加载站点表情时，会向已选域名请求公开配置、表情目录和图片。
 
+VK Video Live 官方接入仅需应用的 Client ID。系统浏览器回调页先移除地址片段，再把令牌交给本机。令牌和推流信息仅保留在内存中，过期、退出或清除本机授权后失效。只读聊天不申请取码权限。主动申请取码时会向平台核对当前用户和频道归属。访客直连须逐场确认许可，仅使用公开访客连接，不共享账号授权。
+
 17LIVE 官方插件联动只连接你逐场确认的本机聊天端口。另选访客直连时，需先取得平台书面许可。直播台会向 17LIVE 核对当前场次并获取匿名访客凭据，仅用于本次 Ably 加密连接。请勿分享连接网址或代理日志。
 
 Kick 主播取码与聊天相互独立。取码时只请求频道与推流码读取权限。应用密钥和平台令牌只用于本次请求。核对频道后，推流地址和密钥仅保存在内存。清除推流信息将停用该路，解除平台授权需在 Kick 账号中另行操作。
@@ -75,6 +77,8 @@ Altstream 以公開介面讀取頻道狀態與近期訊息，預設只顯示連�
 Rumble 觀看頁會將公開路徑傳給 Rumble 的嵌入資訊介面，彈出聊天室和嵌入連結可在本機解析。實況主直播 API 網址含私密金鑰，僅供本次執行使用，切換場次或結束程式即清除。請勿分享網址或代理伺服器記錄。只讀取所選場次的公開聊天，忽略回傳的串流金鑰與帳號動態。獲准直連不使用 API 網址。
 
 Owncast 僅儲存公開網域及所選協定。簽章回呼密鑰由本機產生，複製後會進入系統剪貼簿，填入 Owncast 後由該站點儲存。每次確認訪客直連都會向指定站點註冊匿名訪客，可能公開顯示進出房提示。訪客權杖僅用於目前連線，不讀取瀏覽器登入狀態。手動載入站點表情時，會向已選網域要求公開設定、表情目錄及圖片。
+
+VK Video Live 官方接入只需應用程式的 Client ID。系統瀏覽器回呼頁先移除網址片段，再將權杖交給本機。權杖和串流資訊只存在記憶體中，過期、結束程式或清除本機授權後失效。唯讀聊天不申請取碼權限。主動申請取碼時會向平台核對目前使用者和頻道歸屬。訪客直連須逐場確認許可，僅使用公開訪客連線，不共用帳號授權。
 
 17LIVE 官方外掛程式連動只連接你逐場確認的本機聊天連接埠。另選訪客直連時，須先取得平台書面許可。直播台會向 17LIVE 核對目前場次並取得匿名訪客憑證，僅用於本次 Ably 加密連線。請勿分享連線網址或代理伺服器記錄。
 
@@ -127,6 +131,8 @@ Altstream reads public channel status and recent events without signing in. Only
 Rumble watch links send only the public path to Rumble’s embed metadata service. Popup and embed links resolve locally. Your private Live Stream API URL is kept in memory until you change broadcasts or exit. Do not share it or proxy logs. Only the selected public chat is processed. Stream keys and account activity are ignored. The separately approved viewer connection does not use your API URL.
 
 For Owncast, we save the public domain and selected connection method. Copying a locally generated webhook secret puts it on the system clipboard. Owncast stores it when you configure the webhook. Each approved guest connection registers an anonymous visitor on that server and may show public join and leave notices. Guest tokens are used only for that connection. The app does not read browser logins. Manually loading custom emoji requests public settings, the emoji list and images from the selected domain.
+
+VK Video Live uses your app’s Client ID. The browser callback removes the URL fragment before passing the token to the local app. Tokens and ingest details stay in memory until expiry, exit or local removal. Chat does not request stream key access. Opting in to key access triggers checks of the signed-in user and channel ownership. The separate visitor connection requires permission for this session and uses only public guest access.
 
 17LIVE OBS integration connects only to the local chat ports you confirm. The separate guest reader requires written permission for this broadcast. It checks the session with 17LIVE and obtains an anonymous guest token for this encrypted Ably connection only. Do not share connection URLs or proxy logs.
 

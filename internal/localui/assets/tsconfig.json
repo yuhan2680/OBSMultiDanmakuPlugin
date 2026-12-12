@@ -20,6 +20,7 @@
     "rooms.ts",
     "extended.ts",
     "creators.ts",
+    "vklive-return.ts",
     "kick-output.ts",
     "destinations.ts"
   ]

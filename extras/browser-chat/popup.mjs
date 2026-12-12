@@ -5,7 +5,7 @@ const fields = [...document.querySelectorAll("#selectors input")].map(input=>inp
 let sourceTab;
 let source;
 const consoles = new Map();
-const siteNames = {showlive:"ShowLive.tw",showroom:"SHOWROOM",twitcasting:"TwitCasting",kick:"Kick",huya:"虎牙",douyin:"抖音",kuaishou:"快手",douyu:"斗鱼",acfun:"AcFun",tiktok:"TikTok",niconico:"NicoNico",chzzk:"CHZZK",soop:"SOOP",cime:"CiMe",live17:"17LIVE",rumble:"Rumble",picarto:"Picarto",altstream:"Altstream",owncast:"Owncast"};
+const siteNames = {vklive:"VK Video Live",showlive:"ShowLive.tw",showroom:"SHOWROOM",twitcasting:"TwitCasting",kick:"Kick",huya:"虎牙",douyin:"抖音",kuaishou:"快手",douyu:"斗鱼",acfun:"AcFun",tiktok:"TikTok",niconico:"NicoNico",chzzk:"CHZZK",soop:"SOOP",cime:"CiMe",live17:"17LIVE",rumble:"Rumble",picarto:"Picarto",altstream:"Altstream",owncast:"Owncast"};
 
 function show(active, status) {
   document.body.dataset.active=String(!!active);

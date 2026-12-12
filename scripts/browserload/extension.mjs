@@ -85,6 +85,7 @@ const [fixtureURL, expectedRoom] = {
   rumble: ["https://rumble.com/chat/popup/264381", "Rumble / 264381"],
   altstream: ["https://altstream.online/264381/chat", "Altstream / 264381"],
   owncast: ["https://stream.example.org/embed/chat/readonly", "Owncast / stream.example.org"],
+  vklive: ["https://live.vkvideo.ru/264381", "VK Video Live / 264381"],
 }[platform];
 const fixtureHTML =
   '<!doctype html><meta charset="utf-8"><section id="public"><article class="row"><b>Old</b><span>fixture-history</span></article></section>';

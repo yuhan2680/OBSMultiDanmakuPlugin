@@ -59,6 +59,13 @@ namespace ExtraRooms {
       "先在本機 TikFinity 連接同一主播。此方式需要手動核對頻道。",
     );
   }
+  export function vkHint() {
+    return text(
+      "只需应用的 Client ID。浏览器授权后每 5 秒检查最新 200 条消息，跳过连接前的历史和私信。请勿输入应用密钥或令牌。",
+      "Only the app’s Client ID is needed. After sign-in the latest 200 messages are checked every 5 seconds. History and private messages are skipped. Never enter secrets or tokens.",
+      "只需應用程式的 Client ID。瀏覽器授權後每 5 秒檢查最新 200 則訊息，略過連線前的歷史和私訊。請勿輸入應用程式密鑰或權杖。",
+    );
+  }
   export function rumbleHint() {
     return text(
       "仅限主播自己的公开直播。粘贴完整的直播 API 网址，约每 10 秒读取一次新留言。网址含密钥，仅在本次运行使用，切换场次后清除。",
@@ -232,6 +239,8 @@ namespace ExtraRooms {
       rumble: "Rants",
       tiktok: "抖音国际版",
       twitcasting: "ツイキャス",
+      vklive:
+        "VK Play Live VKPlay VK Video Live ВК Видео Live live.vkplay.ru vkplay.live",
     };
     const normalized = (s: string) =>
       s
@@ -866,6 +875,10 @@ namespace ExtraRooms {
       "password",
     );
     credential.maxLength = 2048;
+    if (site.id === "vklive") {
+      credential.closest("label")?.remove();
+      account.maxLength = 128;
+    }
     const temporary = checkbox(
       inputs,
       site.id + "-session",
@@ -963,7 +976,10 @@ namespace ExtraRooms {
     inputs.append(clear);
     const huya = site.id === "huya";
     const creator =
-      site.id === "cime" || site.id === "chzzk" || site.id === "twitcasting";
+      site.id === "vklive" ||
+      site.id === "cime" ||
+      site.id === "chzzk" ||
+      site.id === "twitcasting";
     const scope = node(
       "p",
       "help",
@@ -1024,6 +1040,10 @@ namespace ExtraRooms {
       }
       if (site.id === "altstream" && (official || select.value === "poll")) {
         hint.textContent = altstreamHint(select.value === "poll");
+        return;
+      }
+      if (site.id === "vklive" && official) {
+        hint.textContent = vkHint();
         return;
       }
       if (rumble && official) {
@@ -1480,7 +1500,10 @@ namespace ExtraRooms {
     root.append(head, state);
     if (site.protocols.length > 1) root.append(protocolPanel(card));
     if (
-      (id === "cime" || id === "chzzk" || id === "twitcasting") &&
+      (id === "vklive" ||
+        id === "cime" ||
+        id === "chzzk" ||
+        id === "twitcasting") &&
       mode === "official"
     )
       root.append(CreatorTools.panel(id, room));

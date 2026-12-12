@@ -75,6 +75,7 @@
 | [Altstream](../../docs/altstream.md) | `https://altstream.online/channel` 或 `https://altstream.online/channel/chat`，在接入协议中手动选择扩展 |
 | [Rumble](../../docs/rumble.md) | `https://rumble.com/chat/popup/60729383`，仅在获准后选取弹出聊天室的公开评论，无需 API 密钥 |
 | [Owncast](../../docs/owncast.md) | `https://stream.example.org/embed/chat/readonly`，使用已获许可的公开自建站域名，不带查询参数。 |
+| [VK Video Live](../../docs/vklive.md) | `https://live.vkvideo.ru/streamer`，也接受 `live.vkplay.ru` 和 `vkplay.live` 旧域名。只选取公开聊天。 |
 | 17LIVE | `https://17.live/ja/live/27080104`、`https://17.live/zh-Hant/live/12345678` |
 | 快手 | `https://live.kuaishou.com/u/MyChannel` |
 

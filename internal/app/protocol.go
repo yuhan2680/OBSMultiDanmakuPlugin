@@ -47,7 +47,7 @@ type ProtocolEdit struct {
 func (a *App) extraReady(cfg config.Settings) map[string]bool {
 	result := map[string]bool{}
 	for id := range cfg.Extra {
-		if a.store.Has(id+"/account") && a.store.Has(id+"/credential") {
+		if a.store.Has(id+"/account") && (id == vkID || a.store.Has(id+"/credential")) {
 			result[id] = true
 		}
 	}
@@ -99,7 +99,7 @@ func (a *App) SetProtocol(profile string, in ProtocolEdit) error {
 			return errors.New("平台接口凭据格式无效")
 		}
 		if !in.Clear {
-			if in.Mode != "official" || account == "" || credential == "" {
+			if in.Mode != "official" || account == "" || id != vkID && credential == "" {
 				return errors.New("请同时填写本平台的两项凭据，或同时留空保留原值")
 			}
 			if err := validateAccount(id, account, credential); err != nil {
@@ -131,6 +131,9 @@ func (a *App) SetProtocol(profile string, in ProtocolEdit) error {
 }
 
 func validateAccount(id, account, credential string) error {
+	if id == vkID && (!extra.VKClientID(account) || credential != "") {
+		return errors.New("VK Video Live 只需要应用的 Client ID，请勿提供应用密钥或用户令牌")
+	}
 	if id == "rumble" && !extra.ValidRumbleGrant(credential) {
 		return errors.New("请从 Rumble 账户设置复制完整的直播 API 网址")
 	}

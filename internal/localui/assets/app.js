@@ -138,6 +138,7 @@ async function http(path, method = "GET", payload) {
                 path === "/api/rooms/twitcasting" ||
                 path === "/api/rooms/chzzk" ||
                 path === "/api/rooms/cime" ||
+                path === "/api/rooms/vklive" ||
                 path === "/api/rooms/obs17" ||
                 path === "/api/rooms/approved-web" ||
                 path === "/api/rooms/kick"))
@@ -363,6 +364,7 @@ function render(s) {
         Number(!!s.twitcasting?.enabled) +
         Number(!!s.chzzk?.enabled) +
         Number(!!s.cime?.enabled) +
+        Number(!!s.vklive?.enabled) +
         Number(!!s.kickOutput?.enabled);
     for (const t of cfg.targets) {
         const p = t.id;

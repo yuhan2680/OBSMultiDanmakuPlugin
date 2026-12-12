@@ -52,6 +52,11 @@ export function sourceRoom(raw) {
       && hosts.length === 1 && hosts[0] === "showlive") return {platform: "showlive", room: ids[0]};
     return null;
   }
+  if (["live.vkvideo.ru","live.vkplay.ru","vkplay.live"].includes(u.hostname)) {
+    const room = /^\/([A-Za-z0-9_][A-Za-z0-9_-]{0,63})\/?$/.exec(u.pathname)?.[1]?.toLowerCase();
+    if (!room || u.hash || [...u.searchParams.keys()].some(k=>/token|code|secret|password|key/i.test(k)) || ["api","auth","login","signup","logout","settings","profile","channels","channel","catalog","directory","categories","category","following","subscriptions","clips","videos","video","stream","search","terms","support","about","help","embed","app","apps","docs","oauth","dashboard","studio","chat","player","donate","events"].includes(room)) return null;
+    return {platform: "vklive", room};
+  }
   if (["kick.com", "www.kick.com"].includes(u.hostname)) {
     const match = /^\/([A-Za-z0-9_][A-Za-z0-9_-]{0,59})\/?$/.exec(u.pathname)
       || /^\/popout\/([A-Za-z0-9_][A-Za-z0-9_-]{0,59})\/chat\/?$/.exec(u.pathname);

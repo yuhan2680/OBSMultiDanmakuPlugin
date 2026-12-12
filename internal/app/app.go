@@ -148,13 +148,13 @@ func (a *App) status(profileID string) map[string]any {
 		}
 		return status
 	}
-	twit, cz, ci := creatorStatus(twitID), creatorStatus(czID), creatorStatus(ciID)
+	twit, cz, ci, vk := creatorStatus(twitID), creatorStatus(czID), creatorStatus(ciID), creatorStatus(vkID)
 	kick := a.kickStatus
 	a.mu.Unlock()
 	mix, until := a.Events.MixStatus()
 	emoteCache := a.EmoteCache()
 	return map[string]any{"biliProjectCheck": projectCheck, "biliLive": bili, "configRevision": a.store.Revision(), "emoteSession": emoteCache.Session, "emoteRevision": emoteCache.Expire(time.Now()), "youtubeMixCandidate": a.Events.MixCandidate(), "youtubeMixSession": mix, "youtubeMixUntil": until, "profileID": profileID, "extraRooms": settings.Extra, "extraModes": settings.ExtraModes, "extraReady": a.extraReady(settings), "rooms": rooms, "armed": m.Input != "IDLE", "obsURL": fmt.Sprintf("rtmp://127.0.0.1:%d/live", settings.Port),
-		"kickOutput": kick, "twitcasting": twit, "chzzk": cz, "cime": ci, "input": map[string]any{"state": m.Input, "error": m.Error, "bitrate": m.InputBitrate, "codec": m.Codec, "uptime": m.Uptime}, "outputs": m.Targets, "chats": states, "setups": setups, "studio": studio}
+		"kickOutput": kick, "twitcasting": twit, "chzzk": cz, "cime": ci, "vklive": vk, "input": map[string]any{"state": m.Input, "error": m.Error, "bitrate": m.InputBitrate, "codec": m.Codec, "uptime": m.Uptime}, "outputs": m.Targets, "chats": states, "setups": setups, "studio": studio}
 }
 
 func (a *App) Diagnostics() diagnostics.Report {

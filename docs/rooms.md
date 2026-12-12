@@ -33,6 +33,7 @@ Kick 聊天约 23 小时后从内存清除。仅在有权保存时下载聊天�
 - **Altstream** 使用免登录的官方实时接口。连接不稳定时，可改用官方轮询，每三秒查看一次近期评论。[接入说明](altstream.md)
 - **[Rumble](rumble.md)** 默认用主播的直播 API，每 10 秒检查新留言。带密钥的网址只填到「接入协议」。只读直连需要逐场核对书面许可。
 - **[Owncast](owncast.md)** 默认接收同机服务器的签名回调。也可以逐次确认，以匿名访客接入自己管理或已获站主许可的公开聊天室。
+- **[VK Video Live](vklive.md)** 只需应用的 Client ID 与浏览器授权。默认接收新的公开聊天，取码需要主播单独勾选。
 - **SHOWROOM** 默认接收实时评论和礼物。可在 **接入协议** 中改成仅轮询近期评论。
 - **虎牙** 可用浏览器扩展，或通过自己获准的[主播小程序](../extras/huya/README.md)接收发言人同意分享的弹幕、徽章和等级。已获平台书面许可的场次也可[只读直连](huya.md)。
 
@@ -52,6 +53,7 @@ Kick 聊天约 23 小时后从内存清除。仅在有权保存时下载聊天�
 | 斗鱼 | `www.douyu.com/123456` | 也可用 `/room/share/123456` 或含 `rid` 的活动页。确认房间对访客开放后连接，未开播会等待重试。接收文字、徽章、礼物、酬勤、进房和开关播事件。礼物名称未查到时显示编号。数量、连击与平台原单位的单件标价分开显示，标价不能用来判断实付金额。 |
 | [虎牙](huya.md) | `www.huya.com/123456` 或 `www.huya.com/channel` | 需要逐场确认书面许可。接收公开评论、贵族等级与礼物名称和数量，发现换场时断开。 |
 | [TwitCasting](twitcasting.md) | `twitcasting.tv/channel` 或 `twitcasting.tv/c:channel` | 需要逐场确认平台书面许可。公开评论、等级、礼物、付费标记和附言。 |
+| [VK Video Live](vklive.md) | `live.vkvideo.ru/streamer`、`live.vkplay.ru/streamer` 或 `vkplay.live/streamer` | 需逐场确认书面许可。实验性访客连接，按频道接收新消息、提及、表情名称和徽章。 |
 
 这些站点使用各自的公开网页协议，随站点变更可能失效。协议线索与依赖包括 [AcFun danmu](https://github.com/orzogc/acfundanmu)、[NicoNico 消息定义](https://github.com/n-air-app/nicolive-comment-protobuf)、[NDGRClient](https://github.com/tsukumijima/NDGRClient)、[SHOWROOM 评论](https://github.com/wlerin/showroom/blob/master/showroom/api/endpoints/live.py)、[实时订阅格式](https://qiita.com/TYoichiro/items/535137094d6ca413b10f)、[Kick 消息](https://github.com/malithedeveloper/streamer-bot-kick-socket/blob/main/docs/WEBSOCKET-EVENTS.md)、[Kick 的分频道事件记录](https://github.com/AnisAbdellatif/kicksdk/blob/main/docs/KICK.md)、[CHZZK 客户端](https://github.com/kimcore/chzzk)、[CHZZK 消息格式](https://github.com/hypn4/chzzk-python/blob/main/docs/unofficial-chat-websocket-protocol.md)、[斗鱼弹幕](https://github.com/Kexiii/pydouyu)、[房间礼物目录](https://gift.douyucdn.cn/api/gift/v3/web/list?rid=9999)和[全站道具目录](https://webconf.douyucdn.cn/resource/common/prop_gift_list/prop_gift_config.json)。
 

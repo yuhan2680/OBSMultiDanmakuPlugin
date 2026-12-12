@@ -59,7 +59,13 @@ type Config struct {
 	Save           func(string, string) error
 }
 
-type Callback struct{ Code, State string }
+type Callback struct {
+	Code, State string
+	// VK Video Live's documented browser grant is returned in the URL
+	// fragment. These values never enter configuration, SSE or JSON.
+	AccessToken string `json:"-"`
+	ExpiresAt   int64  `json:"-"`
+}
 
 type ProjectStep uint8
 

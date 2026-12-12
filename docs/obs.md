@@ -66,6 +66,8 @@ go test -count=1 -v -tags obscheck -run '^TestInstalledStudio$' -timeout 4m ./sc
 
 [四小时实测](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/48903613293/job/150400707502)使用 OBS Studio 33.0.3，单路在 1.243 秒内恢复，另两路全程未重连。共解码 140 对闪光和提示音，最大偏差 110.5 毫秒。[逐路数据和测试范围](acceptance.md#2026-12-12-真实-obs-连续转推四小时)
 
+[加入聊天和授权后的四小时复测](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/48952005479/job/150561202480)中，三路写出 P95 均为 1 毫秒。单路模拟故障后 8.235 秒恢复，其余两路没有重试。141 对信号最大偏差 84 毫秒。两个模拟 OAuth 服务各续期五次，模拟 B 站项目确认结束一次。[组合测试记录](acceptance.md#真实-obs-与三个模拟平台同时工作)
+
 ## 与其他多路推流插件共存
 
 OBS WebSocket 的 `SetStreamServiceSettings` 操作针对 OBS 当前主直播服务。`obs-multi-rtmp` 另外维护自己的推流目标与 `obs-multi-rtmp.json`。迁移某个目标时可在直播台设置中手动配置该平台，然后停止插件中的相同目标，避免两个发布者同时占用平台串流密钥。读取第三方配置可能涉及明文凭据，不应上传到问题单或公开日志。

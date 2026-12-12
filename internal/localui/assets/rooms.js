@@ -89,6 +89,10 @@ var RoomSetup;
                 note.textContent = ExtraRooms.altstreamHint(select.value === "poll");
                 return;
             }
+            if (select.value === "official" && site.id === "vklive") {
+                note.textContent = ExtraRooms.vkHint();
+                return;
+            }
             if (select.value === "official" && site.id === "rumble") {
                 note.textContent = ExtraRooms.rumbleHint();
                 return;

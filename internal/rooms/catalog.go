@@ -23,6 +23,7 @@ var Sites = []Site{
 	{"niconico", "ニコニコ生放送", "https://live.nicovideo.jp/watch/", "lv123456789", false, regexp.MustCompile("^lv[1-9][0-9]{0,17}$")},
 	{"showroom", "SHOWROOM", "https://www.showroom-live.com/r/", "room_name", false, regexp.MustCompile("^[a-zA-Z0-9_-]{1,100}$")},
 	{"kick", "Kick", "https://kick.com/", "channel", false, regexp.MustCompile("^[a-z0-9_][a-z0-9_-]{0,59}$")},
+	{"vklive", "VK Video Live", "https://live.vkvideo.ru/", "streamer", false, regexp.MustCompile("^[a-z0-9_][a-z0-9_-]{0,63}$")},
 	{"soop", "SOOP · 숲", "https://play.sooplive.com/", "channel", false, regexp.MustCompile("^[a-z0-9][a-z0-9_]{0,24}(/[1-9][0-9]{0,17})?$")},
 	{"picarto", "Picarto", "https://picarto.tv/", "Artist", false, regexp.MustCompile("^[A-Za-z0-9_][A-Za-z0-9_-]{0,39}$")},
 	{"rumble", "Rumble", "https://rumble.com/chat/popup/", "60729383", false, regexp.MustCompile("^[1-9][0-9]{0,15}$")},
@@ -63,6 +64,12 @@ func Extra(platform, room string) (Room, error) {
 	if platform == "kick" {
 		switch room {
 		case "categories", "directory", "browse", "following", "search", "video", "settings", "dashboard", "auth", "login", "signup", "account", "subscriptions", "clips", "popout", "store", "terms-of-service", "creator-dashboard":
+			return Room{}, errLink
+		}
+	}
+	if platform == "vklive" {
+		switch room {
+		case "api", "auth", "login", "signup", "logout", "settings", "profile", "channels", "channel", "catalog", "directory", "categories", "category", "following", "subscriptions", "clips", "videos", "video", "stream", "search", "terms", "support", "about", "help", "embed", "app", "apps", "docs", "oauth", "dashboard", "studio", "chat", "player", "donate", "events":
 			return Room{}, errLink
 		}
 	}
@@ -108,6 +115,19 @@ func Extra(platform, room string) (Room, error) {
 
 func extraURL(u *url.URL, path string, parts []string) (Room, error) {
 	switch u.Host {
+	case "live.vkvideo.ru", "live.vkplay.ru", "vkplay.live":
+		if u.Fragment != "" {
+			return Room{}, errLink
+		}
+		for name := range u.Query() {
+			n := strings.ToLower(name)
+			if strings.Contains(n, "token") || strings.Contains(n, "code") || strings.Contains(n, "password") || strings.Contains(n, "secret") || strings.Contains(n, "key") {
+				return Room{}, errLink
+			}
+		}
+		if len(parts) == 1 {
+			return Extra("vklive", strings.ToLower(path))
+		}
 	case "showlive.tw", "www.showlive.tw":
 		if path == "2024/viewfile.php" && len(u.Query()["id"]) == 1 && len(u.Query()["webhost"]) <= 1 && (u.Query().Get("webhost") == "" || u.Query().Get("webhost") == "showlive") {
 			return Extra("showlive", u.Query().Get("id"))

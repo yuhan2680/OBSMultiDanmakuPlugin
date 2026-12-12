@@ -153,6 +153,7 @@ var Destinations;
         if (id !== "twitcasting" &&
             id !== "kick" &&
             id !== "chzzk" &&
+            id !== "vklive" &&
             id !== "cime")
             article.append(button(I18n.t("检查接入点"), async () => {
                 let r;
@@ -186,6 +187,9 @@ var Destinations;
                 ? [{ id: "twitcasting", label: "TwitCasting" }]
                 : []),
             ...(statusData?.cime?.ready ? [{ id: "cime", label: "CiMe" }] : []),
+            ...(statusData?.vklive?.ready
+                ? [{ id: "vklive", label: "VK Video Live" }]
+                : []),
             ...(statusData?.chzzk?.ready ? [{ id: "chzzk", label: "CHZZK" }] : []),
             ...(statusData?.kickOutput?.ready ? [{ id: "kick", label: "Kick" }] : []),
         ];
@@ -267,6 +271,7 @@ var Destinations;
         syncList();
         if (!!statusData?.twitcasting?.ready !== history.has("twitcasting") ||
             !!statusData?.cime?.ready !== history.has("cime") ||
+            !!statusData?.vklive?.ready !== history.has("vklive") ||
             !!statusData?.chzzk?.ready !== history.has("chzzk") ||
             !!statusData?.kickOutput?.ready !== history.has("kick"))
             syncCharts();

@@ -17,8 +17,9 @@ import (
 const twitID = "twitcasting"
 const czID = "chzzk"
 const ciID = "cime"
+const vkID = "vklive"
 
-func creatorPlatform(id string) bool { return id == twitID || id == czID || id == ciID }
+func creatorPlatform(id string) bool { return id == twitID || id == czID || id == ciID || id == vkID }
 
 var errCreatorStop = errors.New("请先停用该路转推，再更换频道、协议或推流信息。")
 var errCreatorChanged = errors.New("主播频道或授权已更改，请刷新后重试。")
@@ -54,6 +55,7 @@ func (s *creatorSession) Read(ctx context.Context, c chat.Config, emit func(chat
 }
 
 type CreatorStatus struct {
+	CanReadKey   bool   `json:"canReadKey,omitempty"`
 	Room         string `json:"room,omitempty"`
 	Revision     string `json:"revision,omitempty"`
 	Expires      int64  `json:"expires,omitempty"`
@@ -64,6 +66,7 @@ type CreatorStatus struct {
 }
 
 type CreatorCommand struct {
+	WithIngest bool   `json:"withIngest,omitempty"`
 	Action     string `json:"action"`
 	Room       string `json:"room"`
 	Revision   string `json:"revision"`
@@ -119,7 +122,7 @@ func (a *App) checkCreator(platform, profile string, in CreatorCommand) error {
 }
 
 func (a *App) CreatorAction(ctx context.Context, platform, profile, settingsRevision string, in CreatorCommand) error {
-	if !creatorPlatform(platform) {
+	if !creatorPlatform(platform) || (in.WithIngest && (platform != vkID || in.Action != "authorize")) {
 		return errCreatorChanged
 	}
 	if in.Action == "revoke" && platform == ciID {
@@ -145,6 +148,9 @@ func (a *App) CreatorAction(ctx context.Context, platform, profile, settingsRevi
 		if err != nil {
 			return err
 		}
+		if platform == vkID {
+			return a.openVK(profile, in.Room, id, in.WithIngest)
+		}
 		secret, err := a.store.Get(platform + "/credential")
 		if err != nil {
 			return err
@@ -167,6 +173,16 @@ func (a *App) CreatorAction(ctx context.Context, platform, profile, settingsRevi
 		return errors.New("未知操作")
 	}
 	return nil
+}
+
+func (a *App) openVK(profile, room, id string, ingest bool) error {
+	if a.launch == nil || !extra.VKClientID(id) {
+		return errors.New("请配置本平台的官方接口凭据")
+	}
+	return a.authorizeCreator(vkID, profile, room, id, func(ctx context.Context, j *job) (creatorIdentity, error) {
+		redirect := fmt.Sprintf("http://127.0.0.1:%d/oauth/vklive", a.uiPort)
+		return extra.AuthorizeVK(ctx, id, room, redirect, ingest, j.callback.Browser(a.launch), j.callback.Replies())
+	})
 }
 
 func (a *App) openCreator(platform, profile, room, id, secret string) error {
@@ -215,6 +231,9 @@ func (a *App) authorizeCreator(platform, profile, room, client string, authorize
 			return
 		}
 		s := &creatorSession{grant: grant, status: CreatorStatus{Room: room, Expires: grant.ExpiresAt().Unix()}}
+		if g, ok := grant.(interface{ CanReadKey() bool }); ok && platform == vkID {
+			s.status.CanReadKey = g.CanReadKey()
+		}
 		s.expiry = time.AfterFunc(time.Until(grant.ExpiresAt()), func() {
 			if !a.op.lockContext(a.root) {
 				return
@@ -251,6 +270,10 @@ func (a *App) creatorIngest(ctx context.Context, platform, profile string, in Cr
 		return err
 	}
 	s := a.creators[platform]
+	if platform == vkID && !s.status.CanReadKey {
+		a.op.Unlock()
+		return errors.New("请重新授权 VK Video Live 并勾选读取推流码")
+	}
 	if s.status.Enabled {
 		a.op.Unlock()
 		return errCreatorStop
@@ -295,7 +318,7 @@ func (a *App) creatorIngest(ctx context.Context, platform, profile string, in Cr
 		// Only the public constant can be displayed. Other providers may
 		// sign server URLs with a secret query or a private path.
 		s.status.PublicServer = media.ChzzkServer
-	} else if platform == ciID {
+	} else if platform == ciID || platform == vkID {
 		s.status.PublicServer = u.Scheme + "://" + u.Host
 	}
 	a.publishCreator(platform)

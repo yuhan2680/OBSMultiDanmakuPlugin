@@ -33,7 +33,7 @@ Windows 双击运行，浏览器会自动打开控制台。macOS 和 Linux 请�
 2. 核对识别出的平台和房间。需要换接入方式时，在链接下方选择协议，再点 **连接聊天**。首次使用时按提示授权。
 3. 继续粘贴其他平台的链接。用搜索框查用户名或消息，点击左侧房间名可以回到对应聊天栏。
 
-**更多平台** 支持按名称或域名搜索。用 **可直连**、**官方接入**、**工具联动** 或 **授权取码** 筛选，再把示例中的房间号换成你的。[查看 22 个平台的接入条件](docs/platform-support.md)。
+**更多平台** 支持按名称或域名搜索。用 **可直连**、**官方接入**、**工具联动** 或 **授权取码** 筛选，再把示例中的房间号换成你的。[查看 23 个平台的接入条件](docs/platform-support.md)。
 
 想在聊天里看到表情？在 **视图设置 → 表情包** 选择来源。哔哩哔哩和 Kick 先等一条带原生表情的消息，再点 **加载指定表情**。也可加载 Twitch 频道、[7TV、BetterTTV、FFZ 等表情集](docs/chat-protocols.md#频道或指定集合)或导入自己的图片。
 
@@ -55,6 +55,7 @@ Windows 双击运行，浏览器会自动打开控制台。macOS 和 Linux 请�
 | [Altstream](docs/altstream.md) | 粘贴公开频道链接就能接收新评论和互动。免登录，长连接不稳定时可切换为轮询。 |
 | [Rumble](docs/rumble.md) | 粘贴观看链接，主播可用自己的直播 API 网址接收评论和付费留言。只读直连需要平台书面许可。 |
 | [Owncast](docs/owncast.md) | 使用自建站的只读聊天页。本机可接收官方签名回调，远程公开站点可按许可用匿名访客连接。 |
+| [VK Video Live](docs/vklive.md) | 支持新旧频道链接。浏览器授权后只看公开聊天。主播可以另外申请读取推流码。 |
 | 抖音 | 可用浏览器扩展。已有获批直播玩法的开发者还可接收[本场互动和匹配的指令](docs/interactive.md)。 |
 | [快手](docs/interactive.md) | 默认用浏览器扩展，支持获批直播玩法。取得本场书面许可后可试用只读评论和礼物提示。 |
 | [虎牙](docs/huya.md) | 默认用浏览器扩展。可选获批的主播小程序，取得平台书面许可后也可直连本场弹幕和礼物。 |
@@ -72,7 +73,7 @@ Windows 双击运行，浏览器会自动打开控制台。macOS 和 Linux 请�
 2. 打开工作台的 **OBS 输入** 设置，生成本机密钥。在 OBS 的 **设置 → 直播 → 自定义** 填入本机服务器地址和本机密钥。默认地址是 `rtmp://127.0.0.1:1935/live`。也可以使用 [OBS 联动](docs/obs.md) 自动填写。
 3. 编码选择 H.264 视频和 AAC-LC 音频。先在直播台点击 **启动转推**，再在 OBS 点击 **开始直播**。到各平台的创作后台核对画面、声音和直播可见范围。
 
-**想让工作台自动取码？** 有自己的应用时，可通过浏览器授权 [YouTube 和 Twitch](docs/quick-connect.md)、[Kick](docs/kick-ingest.md)、[TwitCasting](docs/twitcasting.md)、[CHZZK](docs/chzzk.md) 或 [CiMe](docs/cime.md)。B 站一般从直播中心复制本场凭据，[获批合作应用](docs/bilibili-partner.md)还可扫码确认开播并取码。
+**想让工作台自动取码？** 有自己的应用时，可通过浏览器授权 [YouTube 和 Twitch](docs/quick-connect.md)、[Kick](docs/kick-ingest.md)、[TwitCasting](docs/twitcasting.md)、[CHZZK](docs/chzzk.md)、[CiMe](docs/cime.md) 或 [VK Video Live](docs/vklive.md)。B 站一般从直播中心复制本场凭据，[获批合作应用](docs/bilibili-partner.md)还可扫码确认开播并取码。
 
 程序直接转发 OBS 的编码数据。每增加一个目标，都会多用一份上传带宽。一路 6 Mbps 的直播同时发往三个平台，建议预留约 24 Mbps 的稳定上传带宽。开播前请核对各平台的联播规则。
 

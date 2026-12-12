@@ -44,13 +44,13 @@ func TestPlatformPicker(t *testing.T) {
     check(dialog.scrollWidth<=dialog.clientWidth+1&&get(".site-options").scrollWidth<=get(".site-options").clientWidth+1,"picker overflows horizontally");
     check(sites()===expected,"incomplete catalog");
     filter("ingest");
-    check(sites()==="chzzk,cime,kick,twitcasting","misleading stream key filter");
+    check(sites()==="chzzk,cime,kick,twitcasting,vklive","misleading stream key filter");
     filter("official");
-    check(sites()==="altstream,chzzk,cime,douyin,huya,kick,kuaishou,owncast,picarto,rumble,soop,twitcasting","official filter");
+    check(sites()==="altstream,chzzk,cime,douyin,huya,kick,kuaishou,owncast,picarto,rumble,soop,twitcasting,vklive","official filter");
     filter("desktop");
     check(sites()==="live17,niconico,tiktok","desktop integration filter");
     filter("web");
-    check(sites()==="acfun,altstream,chzzk,cime,douyu,huya,kick,kuaishou,live17,niconico,owncast,picarto,rumble,showroom,soop,twitcasting","direct filter");
+    check(sites()==="acfun,altstream,chzzk,cime,douyu,huya,kick,kuaishou,live17,niconico,owncast,picarto,rumble,showroom,soop,twitcasting,vklive","direct filter");
     find("show");
     check(sites()==="showroom","site + capability filter");
     filter("all");
@@ -63,6 +63,8 @@ func TestPlatformPicker(t *testing.T) {
     check(sites()==="live17","domain search");
     find("PMI");
     check(sites()==="picarto","bot API alias");
+    find("VK Play Live");
+    check(sites()==="vklive","VK Play Live alias");
     find("Ａ站");
     check(sites()==="acfun","width-normalized alias");
     find("ニコ生");

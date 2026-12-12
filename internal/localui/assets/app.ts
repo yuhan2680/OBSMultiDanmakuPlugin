@@ -53,6 +53,7 @@ type Status = {
   twitcasting?: CreatorTools.State;
   chzzk?: CreatorTools.State;
   cime?: CreatorTools.State;
+  vklive?: CreatorTools.State;
   kickOutput?: KickOutput.State;
   liveCheck?: LiveCheck.Report;
   configRevision?: string;
@@ -253,6 +254,7 @@ async function http<T>(
         path === "/api/rooms/twitcasting" ||
         path === "/api/rooms/chzzk" ||
         path === "/api/rooms/cime" ||
+        path === "/api/rooms/vklive" ||
         path === "/api/rooms/obs17" ||
         path === "/api/rooms/approved-web" ||
         path === "/api/rooms/kick")
@@ -506,6 +508,7 @@ function render(s: Status) {
     Number(!!s.twitcasting?.enabled) +
     Number(!!s.chzzk?.enabled) +
     Number(!!s.cime?.enabled) +
+    Number(!!s.vklive?.enabled) +
     Number(!!s.kickOutput?.enabled);
   for (const t of cfg.targets) {
     const p = t.id;

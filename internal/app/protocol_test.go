@@ -28,7 +28,7 @@ func TestExtraProtocolIsolation(t *testing.T) {
 		if !modes[site.Default] || !modes["browser"] || modes["official"] != site.Supports("official") {
 			t.Fatal("site metadata", site.ID)
 		}
-		grant := site.ID == "kick" || site.ID == "twitcasting" || site.ID == "chzzk" || site.ID == "cime"
+		grant := site.ID == "kick" || site.ID == "twitcasting" || site.ID == "chzzk" || site.ID == "cime" || site.ID == "vklive"
 		if site.CanFetchIngest != grant || grant && !modes["official"] {
 			t.Fatal("stream key availability", site.ID)
 		}

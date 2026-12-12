@@ -43,7 +43,7 @@ func (s *Server) sourceCommand(w http.ResponseWriter, r *http.Request, p string)
 		if body(w, r, &cmd, false) {
 			reply(w, s.app.KickAction(r.Header.Get("X-Profile-ID"), r.Header.Get("X-Config-Revision"), cmd))
 		}
-	case "/api/rooms/twitcasting", "/api/rooms/chzzk", "/api/rooms/cime":
+	case "/api/rooms/twitcasting", "/api/rooms/chzzk", "/api/rooms/cime", "/api/rooms/vklive":
 		var cmd app.CreatorCommand
 		if body(w, r, &cmd, false) {
 			reply(w, s.app.CreatorAction(ctx, strings.TrimPrefix(p, "/api/rooms/"), r.Header.Get("X-Profile-ID"), r.Header.Get("X-Config-Revision"), cmd))

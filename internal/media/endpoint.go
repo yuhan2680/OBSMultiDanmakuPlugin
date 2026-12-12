@@ -87,6 +87,15 @@ func targetURL(id, base, key string) (*url.URL, error) {
 	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
 	domain := func(s string) bool { return host == s || strings.HasSuffix(host, "."+s) }
 	switch id {
+	case "vklive":
+		// Only the verified creator endpoint can provide a VK ingest base.
+		// Keep the key separate and refuse custom targets or redirect URLs.
+		if !(domain("live.vkvideo.ru") || domain("live.vkplay.ru") || domain("vkplay.live") || domain("okcdn.ru") || domain("vkuserlive.com")) ||
+			u.Hostname() != host || u.RawQuery != "" || u.ForceQuery || strings.Contains(base, "#") ||
+			(u.Port() != "" && u.Port() != "443" && (u.Scheme != "rtmp" || u.Port() != "1935")) ||
+			key == "" || strings.ContainsAny(key, "/?#") || strings.IndexFunc(key, unicode.IsSpace) >= 0 {
+			return nil, errEndpoint
+		}
 	case "kick":
 		// The creator lookup returns an RTMPS server, never a combined
 		// publish URL. Keep the key separate from the application path.
