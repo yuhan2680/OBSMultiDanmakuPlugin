@@ -70,6 +70,23 @@
   display: grid;
   gap: 6px;
 }
+.trial-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.trial-tools button {
+  max-width: 100%;
+  white-space: normal;
+  font-size: 13px;
+}
+.trial-next {
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 3px 0 8px;
+  overflow-wrap: anywhere;
+}
 .trial-redirect {
   color: var(--muted);
   overflow-wrap: anywhere;

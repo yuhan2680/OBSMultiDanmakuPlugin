@@ -2,8 +2,10 @@ package browserload_test
 
 import (
 	"encoding/json"
-	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
+	"strings"
 	"testing"
+
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 )
 
 func TestBrowserLiveCheck(t *testing.T) {
@@ -26,8 +28,72 @@ try{
  await wait(()=>!panel.hidden,"missing live check");
  panel.querySelector("summary").click();
  check(panel.open,"collapsed");
+ const language=document.getElementById("console-language");
+ const changeLocale=value=>{language.value=value;language.dispatchEvent(new Event("change"))};
+ const layout=()=>{
+  check(document.documentElement.scrollWidth<=window.innerWidth+1 && panel.scrollWidth<=panel.clientWidth+1,"horizontal overflow");
+  for(const el of panel.querySelectorAll("fieldset,label,button,.trial-next,.trial-redirect"))
+   check(el.scrollWidth<=el.clientWidth+1,"clipped "+el.innerText);
+ };
+ const step=id=>panel.querySelector(".trial-next[data-channel="+id+"]");
+ const copyButton=panel.querySelector("#trial-copy-twitch");
+ const callback="http://localhost:"+location.port+"/oauth/twitch";
+ check(panel.querySelector(".trial-redirect").innerText.includes(callback),"wrong redirect");
+ let copied="";
+ Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async value=>{copied=value}}});
+ copyButton.click();
+ await wait(()=>copied===callback,"wrong callback copied");
+ layout();
+ if(language.value!=="zh-CN"){
+  const en=language.value==="en";
+  check(copyButton.innerText===(en?"Copy Twitch callback":"複製 Twitch 回呼網址")&&step("youtube").innerText.includes(en?"desktop":"桌面")&&step("bilibili").innerText.includes(en?"approval":"許可"),"wrong setup language");
+  check(panel.querySelector("[data-check='youtube.sync']").checked,"lost observation on reload");
+  if(en)changeLocale("zh-TW");
+  else await report(innerWidth);
+  return;
+ }
  const orig=(await http("/api/status")).liveCheck;
  const copy=structuredClone(orig);
+ const config=structuredClone(cfg),status=structuredClone(statusData);
+ const target=id=>config.targets.find(t=>t.id===id);
+ const draw=(r=orig)=>LiveCheck.update(r,status,config);
+ draw();
+ check(step("youtube").innerText.includes("OAuth")&&step("twitch").innerText.includes("Public")&&step("bilibili").innerText.includes("开放平台"),"no app guidance");
+ status.configRevision="wrong";draw();
+ check(!step("youtube").innerText.includes("OAuth")&&!step("youtube").classList.contains("active"),"stale guidance");
+ status.configRevision=config.revision;
+ target("twitch").mode="irc";
+ target("youtube").publicAPIKey=true;
+ status.biliProjectCheck="private-ticket";
+ draw();
+ check(step("twitch").innerText.includes("EventSub")&&step("youtube").innerText.includes("API Key")&&step("bilibili").innerText.includes("上一场")&&!panel.innerText.includes("private-ticket"),"unverified setup counted");
+ status.biliProjectCheck="";
+ target("bilibili").appID="123";target("bilibili").approved=true;
+ target("bilibili").has={accessKey:true,accessSecret:true};
+ target("twitch").mode="official";target("twitch").clientID="fixture-private-client";
+ target("youtube").publicAPIKey=false;target("youtube").clientID="fixture-private-client";
+ status.chats.youtube={state:"AUTHORIZING"};
+ draw();
+ check(step("youtube").innerText.includes("系统浏览器")&&step("bilibili").innerText.includes("身份码")&&step("twitch").innerText.includes("浏览器")&&!panel.innerText.includes("fixture-private-client"),"wrong next consent");
+ const connected=structuredClone(orig);
+ for(const id of platforms){connected.channels[id].officialChat.active=true;status.chats[id]={state:"CONNECTED"}}
+ target("twitch").has={ingestURL:true,streamKey:true,token:true};
+ target("youtube").has={token:true};
+ target("bilibili").has={...target("bilibili").has,identityCode:true,ingestURL:true,streamKey:true};
+ target("bilibili").enabled=true;
+ status.armed=true;status.input.state="RECEIVING";
+ connected.channels.bilibili.videoProgress=true;
+ draw(connected);
+ check(step("youtube").innerText.includes("推流信息")&&step("bilibili").innerText.includes("音轨")&&step("twitch").innerText.includes("尚未启用"),"missing ingest or track guidance");
+ connected.channels.bilibili.audioVideo.active=true;
+ status.outputs.bilibili={state:"PUBLISHING"};
+ draw(connected);
+ check(step("bilibili").innerText.includes("播放器")&&step("bilibili").classList.contains("active")&&!panel.querySelector("input:checked"),"misreported manual verification");
+ status.biliProjectCheck="private-ticket";draw(connected);
+ check(!step("bilibili").classList.contains("active")&&step("bilibili").innerText.includes("上一场"),"stale measurement obscured a pending session");
+ status.biliProjectCheck="";status.chats.bilibili={state:"ACTION_REQUIRED"};draw(connected);
+ check(!step("bilibili").classList.contains("active"),"stale chat state shown as connected");
+ draw();
  copy.threeOutputs.longestMs=120000;
  copy.outputsAndChats.longestMs=100000;
  copy.threeAudioVideo.longestMs=71000;
@@ -55,10 +121,7 @@ try{
   check(row.scrollWidth<=row.clientWidth+1,"track status overflow");
  }
  check(panel.querySelectorAll("fieldset").length===3,"not three platforms");
- check(panel.querySelector(".trial-redirect").innerText.includes("localhost:"+location.port+"/oauth/twitch"),"wrong redirect");
- check(document.documentElement.scrollWidth<=window.innerWidth+1 && panel.scrollWidth<=panel.clientWidth+1,"horizontal overflow");
- for(const el of panel.querySelectorAll("fieldset,label,button"))
-  check(el.scrollWidth<=el.clientWidth+1,"clipped "+el.innerText);
+ layout();
  LiveCheck.update(orig);
  const checkboxes=panel.querySelectorAll("[data-check]");
  check(checkboxes.length===17,"checklist incomplete");
@@ -72,17 +135,25 @@ try{
  await http("/api/live-check/mark","POST",{key:"bilibili.chat",checked:true});
  await wait(()=>panel.querySelector("[data-check='bilibili.chat']").checked,"external mark missing");
  for(const id of ["obs",...platforms]){
-  openSettings(id);
+  const button=id==="obs"?panel.querySelector("#trial-open-obs"):step(id).closest("fieldset").querySelector("button");
+  button.click();
+  await wait(()=>dialog.open&&editing===id,"failed to open settings for "+id);
   check(input("sessionOnly").disabled&&input("sessionOnly").checked,"could select persistent keys for "+id);
+  document.getElementById("close-settings").click();
+  await wait(()=>!dialog.open&&!document.getElementById("settings-body").childElementCount,"settings not closed");
  }
- await report("ok");
+ changeLocale("en");
 }catch(e){await report(e.stack||String(e))}
 })();`, size, store)
 			select {
 			case raw := <-f.result:
-				var s string
-				if json.Unmarshal(raw, &s) != nil || s != "ok" {
+				var width int
+				if json.Unmarshal(raw, &width) != nil || width < 1 {
 					t.Fatal("live-check", string(raw))
+				}
+				t.Logf("console width %d CSS px", width)
+				if strings.HasPrefix(size, "390,") && width > 390 {
+					t.Fatal("browser did not exercise the narrow layout")
 				}
 				result := f.app.Check.Snapshot()
 				if !result.Manual["youtube.sync"] || !result.Manual["bilibili.chat"] || len(result.Manual) != 17 || result.Combined.Active {

@@ -154,7 +154,13 @@ func startWithLaunch(t *testing.T, script, size string, store *config.Store, lau
 		// https://github.com/microsoft/playwright/blob/main/packages/playwright-core/src/server/chromium/chromiumSwitches.ts
 		args = append(args, "--edge-skip-compat-layer-relaunch")
 	}
-	cmd := exec.CommandContext(ctx, chrome, append(args, "http://"+host+"/test-start")...)
+	startURL := "http://" + host + "/test-start"
+	if strings.HasPrefix(size, "390,") {
+		// The tab strip in recent Chromium builds forces an inner width of
+		// at least ~500px even in headless mode. App windows have no strip.
+		startURL = "--app=" + startURL
+	}
+	cmd := exec.CommandContext(ctx, chrome, append(args, startURL)...)
 	if runtime.GOOS != "windows" {
 		// Let Chromium flush the profile and wait for renderer processes.
 		// CommandContext otherwise sends SIGKILL immediately.
