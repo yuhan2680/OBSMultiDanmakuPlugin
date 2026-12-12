@@ -1,5 +1,11 @@
 // Traditional Chinese interface strings. Placeholders are filled with original values.
 const traditionalCatalog: Record<string, string> = {
+  "AcFun 已终止当前访客连接，请到直播间核对访问权限：operator action required":
+    "AcFun 已終止目前的訪客連線，請至直播間確認存取權限。",
+  "该斗鱼房间有访问限制，请在平台网页核对：operator action required":
+    "此鬥魚房間有存取限制，請至平台網頁確認。",
+  "分享文本里有多个网址，请一次只粘贴一个直播间链接":
+    "分享文字中有多個網址，請一次只貼上一個直播間連結。",
   "SHOWROOM 仅支持无需付费或年龄验证的公开直播，请在原站核对访问条件：operator action required":
     "SHOWROOM 僅支援無需付費或年齡驗證的公開直播，請在原站核對存取條件。",
   赠送订阅: "贈送訂閱",

@@ -46,6 +46,21 @@ func TestBrowserPasteRoomAndPlatformSetup(t *testing.T) {
       return request(path, opts);
     };
     const paste = text => { byID("room-link").value = text; byID("room-link").dispatchEvent(new Event("input")) };
+    const clipboard = text => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", text);
+      byID("room-link").select();
+      const event = new ClipboardEvent("paste", {clipboardData, cancelable:true, bubbles:true});
+      byID("room-link").dispatchEvent(event);
+      assert(event.defaultPrevented, "browser would truncate the pasted URL");
+    };
+    clipboard("https://www.douyu.com/room/share/123?tracking=" + "a".repeat(4096));
+    assert(!byID("room-link").value && byID("room-connect").disabled && !calls.length, "oversized paste left a connectable room");
+    clipboard("分享直播间\r\nhttps://www.douyu.com/room/share/123\r\n456");
+    await wait(() => out().includes("123"), "share link with line breaks not recognized");
+    assert(!out().includes("123456"), "text appended to a numeric room");
+    clipboard("https://www.twitch.tv/abc\nhttps://www.douyu.com/123");
+    await wait(() => byID("room-link").getAttribute("aria-invalid") === "true", "multiple room links accepted");
     paste("https://example.invalid/live");
     await wait(() => byID("room-link").getAttribute("aria-invalid")==="true", "no error for unsupported host");
     paste("https://www.twitch.tv/slowroom");

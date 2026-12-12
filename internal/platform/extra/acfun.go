@@ -20,6 +20,10 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 )
 
+// This status belongs to our private worker, not to the upstream protocol.
+// The provider's free-form reason must not reach logs, the UI or exports.
+const acAccessDenied = 73
+
 // The guest SDK initializes synchronously without a context and can log raw
 // server responses. Run it in a cancellable copy of this executable with no
 // console output, no account parameters and only a typed event pipe.
@@ -70,6 +74,13 @@ func AcFun(ctx context.Context, c chat.Config, emit Emit, report Report) error {
 	err = cmd.Wait()
 	if ctx.Err() != nil {
 		return ctx.Err()
+	}
+	return acResult(connected, cmd.ProcessState.ExitCode(), err)
+}
+
+func acResult(connected bool, status int, err error) error {
+	if status == acAccessDenied {
+		return fmt.Errorf("AcFun 已终止当前访客连接，请到直播间核对访问权限：%w", chat.ErrAction)
 	}
 	if !connected {
 		return fmt.Errorf("无法获取 AcFun 公开弹幕，请确认主播正在直播并检查网络：%w", chat.ErrAction)
@@ -208,6 +219,9 @@ func AcFunWorker(room string) int {
 			_ = enc.Encode(chat.Event{RoomID: room})
 		})
 	}
+	// OnKickedOut runs asynchronously. Stop this dedicated subprocess
+	// immediately, even if the SDK would keep its connection open.
+	live.OnKickedOut(func(*ac.AcFunLive, string) { os.Exit(acAccessDenied) })
 	live.OnDisplayInfo(func(*ac.AcFunLive, *ac.DisplayInfo) { announce() })
 	live.OnRecentComment(func(_ *ac.AcFunLive, items []ac.Comment) {
 		announce()

@@ -28,12 +28,14 @@ var (
 
 // URL tracking parameters are discarded. Preserve case-sensitive room IDs.
 func parse(raw string) (*url.URL, error) {
-	raw = strings.TrimSpace(raw)
+	raw = strings.ReplaceAll(strings.TrimSpace(raw), "\r\n", "\n")
 	if len(raw) > 8192 || strings.ContainsAny(raw, "\x00\r") {
 		return nil, errLink
 	}
-	if found := linkInText.FindString(raw); found != "" {
-		raw = found
+	if found := linkInText.FindAllString(raw, 2); len(found) > 1 {
+		return nil, errors.New("分享文本里有多个网址，请一次只粘贴一个直播间链接")
+	} else if len(found) == 1 {
+		raw = found[0]
 	} else if !strings.ContainsAny(raw, " \t\n") {
 		raw = "https://" + raw
 	}
@@ -43,12 +45,25 @@ func parse(raw string) (*url.URL, error) {
 		return nil, errLink
 	}
 	// A room ID must never introduce new path segments after URL decoding.
-	if strings.Contains(strings.ToLower(u.EscapedPath()), "%2f") {
+	if _, err := url.ParseQuery(u.RawQuery); err != nil || strings.Contains(strings.ToLower(u.EscapedPath()), "%2f") {
 		return nil, errLink
 	}
 	u.Scheme = "https"
 	u.Host = strings.ToLower(u.Hostname())
 	return u, nil
+}
+
+// Some share links repeat the path ID in a query. Never pick the first
+// value of a duplicate parameter or let a query override another room.
+func linkID(u *url.URL, key, pathID string) string {
+	ids := u.Query()[key]
+	if len(ids) == 0 {
+		return pathID
+	}
+	if len(ids) != 1 || pathID != "" && ids[0] != pathID {
+		return ""
+	}
+	return ids[0]
 }
 
 func direct(u *url.URL) (Room, error) {
@@ -58,15 +73,15 @@ func direct(u *url.URL) (Room, error) {
 	case "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be":
 		id := ""
 		if u.Host == "youtu.be" && len(parts) == 1 {
-			id = path
+			id = linkID(u, "v", path)
 		} else if u.Host != "youtu.be" {
-			if path == "watch" {
-				id = u.Query().Get("v")
+			if path == "watch" || path == "live_chat" {
+				id = linkID(u, "v", "")
 			} else if len(parts) == 2 && (parts[0] == "live" || parts[0] == "shorts" || parts[0] == "embed") {
-				id = parts[1]
+				id = linkID(u, "v", parts[1])
 			}
 		}
-		if u.Host != "youtu.be" && id == "" {
+		if u.Host != "youtu.be" && id == "" && !u.Query().Has("v") {
 			channel := strings.TrimSuffix(path, "/live")
 			if YouTubeChannel(channel) {
 				canonical := &url.URL{Scheme: "https", Host: "www.youtube.com", Path: "/" + channel + "/live"}
@@ -97,8 +112,11 @@ func direct(u *url.URL) (Room, error) {
 		if len(parts) == 2 && parts[0] == "blanc" {
 			path = parts[1]
 		} else if path == "h5" || path == "h5/index" || path == "h5/index.html" {
-			path = u.Query().Get("room_id")
+			path = ""
+		} else if path == "" {
+			return Room{}, errLink
 		}
+		path = linkID(u, "room_id", path)
 		if path == "" || strings.Trim(path, "0123456789") != "" {
 			return Room{}, errLink
 		}

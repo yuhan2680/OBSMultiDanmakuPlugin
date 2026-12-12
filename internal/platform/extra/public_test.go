@@ -116,6 +116,23 @@ func TestKickSubscription(t *testing.T) {
 	}
 }
 
+func TestAcFunWorkerOutcome(t *testing.T) {
+	const reason = "provider detail"
+	closed := errors.New(reason)
+	for _, connected := range []bool{false, true} {
+		err := acResult(connected, acAccessDenied, closed)
+		if !errors.Is(err, chat.ErrAction) || strings.Contains(err.Error(), reason) {
+			t.Fatalf("access refusal can reconnect or leaked detail: %v", err)
+		}
+	}
+	if err := acResult(true, 1, closed); err == nil || errors.Is(err, chat.ErrAction) || strings.Contains(err.Error(), reason) {
+		t.Fatalf("unexpected network failure result: %v", err)
+	}
+	if !errors.Is(acResult(true, 0, nil), chat.ErrEnded) || !errors.Is(acResult(false, 1, closed), chat.ErrAction) {
+		t.Fatal("failed to distinguish end of show from failed guest login")
+	}
+}
+
 func TestAcFunEvents(t *testing.T) {
 	user := ac.DanmuCommon{SendTime: 12345, UserInfo: ac.UserInfo{UserID: 1, Nickname: "Example"}}
 	c := acEvent("8", &ac.Comment{DanmuCommon: user, Content: "fixture"})

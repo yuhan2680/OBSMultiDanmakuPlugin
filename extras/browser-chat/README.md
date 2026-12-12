@@ -56,7 +56,7 @@
 | NicoNico | `https://live.nicovideo.jp/watch/lv123456789` |
 | SHOWROOM | `https://www.showroom-live.com/r/room_name` |
 | Kick | `https://kick.com/channel` |
-| 斗鱼 | `https://www.douyu.com/123456` |
+| 斗鱼 | `https://www.douyu.com/123456`、`/room/share/123456` 或含唯一 `rid` 的 `/topic` 活动页 |
 | ShowLive.tw | `https://showlive.tw/2024/viewfile.php?id=123456&webhost=showlive` |
 | 抖音 | `https://live.douyin.com/123456` |
 | 虎牙 | `https://www.huya.com/MyRoom` |

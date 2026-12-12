@@ -55,6 +55,40 @@ func TestDouyuGatewayTLS(t *testing.T) {
 
 // Opt in with a public numeric room. Count events without retaining or logging
 // any message content, usernames, credentials or provider payloads.
+func TestDouyuRoomAccess(t *testing.T) {
+	const open = `{"room":{"room_id":42,"show_status":1,"is_password":0,"pwd":false,"chat_age_limit":false,"cate_limit":{"limit_type":0},"room_url":"https://example.invalid/43"}}`
+	for _, tc := range []struct {
+		name, old, replace string
+		want               error
+	}{
+		{"open", "", "", nil},
+		{"offline", `"show_status":1`, `"show_status":2`, chat.ErrWaiting},
+		{"private offline", `"show_status":1,"is_password":0`, `"show_status":2,"is_password":1`, chat.ErrAction},
+		{"password", `"pwd":false`, `"pwd":true`, chat.ErrAction},
+		{"age", `"chat_age_limit":false`, `"chat_age_limit":true`, chat.ErrAction},
+		{"category", `"limit_type":0`, `"limit_type":1`, chat.ErrAction},
+		{"other room", `"room_id":42`, `"room_id":43`, chat.ErrAction},
+		{"missing gate", `"is_password":0,`, "", chat.ErrAction},
+		{"missing status", `"show_status":1,`, "", chat.ErrAction},
+		{"unknown status", `"show_status":1`, `"show_status":3`, chat.ErrAction},
+		{"no category", `"limit_type":0`, "", chat.ErrAction},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			useFixtureClient(t, func(req *http.Request) (*http.Response, error) {
+				calls++
+				if req.URL.String() != "https://www.douyu.com/betard/42" || req.Method != http.MethodGet || req.Header.Get("Cookie") != "" || req.Header.Get("Authorization") != "" {
+					t.Fatal("unexpected metadata request")
+				}
+				return fixtureResponse(200, strings.Replace(open, tc.old, tc.replace, 1)), nil
+			})
+			if err := checkDouyuRoom(t.Context(), "42"); !errors.Is(err, tc.want) || calls != 1 {
+				t.Fatalf("room access: got %v, expected %v (%d requests)", err, tc.want, calls)
+			}
+		})
+	}
+}
+
 func TestDouyuLiveRead(t *testing.T) {
 	room := os.Getenv("MULTISTREAM_TEST_DOUYU_ROOM")
 	if room == "" {
@@ -329,7 +363,7 @@ func TestDouyuPacketValidation(t *testing.T) {
 			t.Error("invalid packet accepted")
 		}
 	}
-	for _, room := range []string{"", "0", "abc", "1/rid@=2", "-1", "18446744073709551616"} {
+	for _, room := range []string{"", "0", "abc", "1/rid@=2", "-1", "0042", "12345678901234", "18446744073709551616"} {
 		if err := Douyu(t.Context(), chat.Config{Room: room}, nil, nil); !errors.Is(err, chat.ErrAction) {
 			t.Fatal("invalid room allowed", room)
 		}

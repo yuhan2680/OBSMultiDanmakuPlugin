@@ -14,6 +14,10 @@ func TestSharingLinks(t *testing.T) {
 		{"https://youtu.be/AbC_dEF-123?t=5", "youtube", "AbC_dEF-123", "https://www.youtube.com/watch?v=AbC_dEF-123"},
 		{"m.youtube.com/live/AbC_dEF-123?feature=share", "youtube", "AbC_dEF-123", "https://www.youtube.com/watch?v=AbC_dEF-123"},
 		{"https://www.youtube.com/embed/AbC_dEF-123", "youtube", "AbC_dEF-123", "https://www.youtube.com/watch?v=AbC_dEF-123"},
+		{"Pop-out chat\r\nhttps://www.youtube.com/live_chat?is_popout=1&v=AbC_dEF-123\r\nSee you there", "youtube", "AbC_dEF-123", "https://www.youtube.com/watch?v=AbC_dEF-123"},
+		{"直播间分享\r\nhttps://www.douyu.com/room/share/123?from=share\r\n进入直播间", "douyu", "123", "https://www.douyu.com/123"},
+		{"www.douyu.com/topic/live_2026?rid=123", "douyu", "123", "https://www.douyu.com/123"},
+		{"m.douyu.com/123?rid=123", "douyu", "123", "https://www.douyu.com/123"},
 		{"https://www.twitch.tv/Mixed_Name/", "twitch", "mixed_name", "https://www.twitch.tv/mixed_name"},
 		{"https://www.twitch.tv/popout/mixed_name/chat?popout=", "twitch", "mixed_name", "https://www.twitch.tv/mixed_name"},
 		{"https://live.bilibili.com/000123?broadcast_type=0", "bilibili", "123", "https://live.bilibili.com/123"},
@@ -38,6 +42,13 @@ func TestRejectNonRooms(t *testing.T) {
 		"https://live.bilibili.com/0", "https://live.bilibili.com/-1", "https://live.bilibili.com/9223372036854775808",
 		"https://live.bilibili.com/123/456", "https://live.bilibili.com.evil.invalid/123", "https://user@live.bilibili.com/123",
 		"https://live.bilibili.com:8080/123", "https://127.0.0.1/123", "javascript:alert(1)", "file:///etc/passwd", "https://live.bilibili.com/123%2f456",
+		"https://live.bilibili.com/h5/index?room_id=123&room_id=456", "https://live.bilibili.com/123?room_id=456",
+		"https://youtube.com/watch?v=AbC_dEF-123&%76=bad", "https://youtube.com/live_chat?v=AbC_dEF-123&v=a",
+		"https://youtu.be/AbC_dEF-123?v=AbC_dEF-234", "https://youtube.com/live/AbC_dEF-123?v=AbC_dEF-234",
+		"https://www.showroom-live.com/room/profile?room_id=123&room_id=123", "https://www.showroom-live.com/room?room_id=%2B123",
+		"https://www.douyu.com/topic/live?rid=1&rid=2", "https://www.douyu.com/topic/live?rid=1&%72id=%xx", "www.douyu.com/room/share/42?rid=11",
+		"https://www.douyu.com/topic/../?rid=1", "https://www.douyu.com/?rid=1", "https://www.douyu.com/room/share/0",
+		"https://twitch.tv/abc\r\nhttps://www.douyu.com/123", "share\rhttps://www.douyu.com/123",
 	} {
 		t.Run(input, func(t *testing.T) {
 			if _, err := Resolve(context.Background(), input); err == nil {

@@ -102,6 +102,31 @@ var RoomSetup;
         const field = linkField();
         field.placeholder = ExtraRooms.text("粘贴直播链接，如 YouTube、B 站、Kick、AcFun…", "Paste a live link from YouTube, Bilibili, Kick, AcFun…", "貼上直播連結，如 YouTube、B 站、Kick、AcFun…");
         ExtraRooms.mount().catch(problem);
+        // A single-line input removes CR/LF on paste. Keep separators so that
+        // text on the next line cannot become part of the channel name or ID.
+        field.addEventListener("paste", (event) => {
+            if (busy || field.readOnly)
+                return;
+            const value = event.clipboardData?.getData("text/plain");
+            if (!value)
+                return;
+            const start = field.selectionStart ?? field.value.length;
+            const end = field.selectionEnd ?? start;
+            const text = value.replace(/[\r\n]+/g, " ");
+            if (field.value.length - (end - start) + text.length > field.maxLength) {
+                event.preventDefault();
+                field.value = "";
+                field.dispatchEvent(new Event("input", { bubbles: true }));
+                field.setAttribute("aria-invalid", "true");
+                show(ExtraRooms.text("分享内容太长，请只复制直播间网址。", "The shared text is too long. Copy just the live room URL.", "分享內容太長，請只複製直播間網址。"));
+                return;
+            }
+            if (text === value)
+                return;
+            event.preventDefault();
+            field.setRangeText(text, start, end, "end");
+            field.dispatchEvent(new Event("input", { bubbles: true }));
+        });
         field.addEventListener("input", () => {
             window.clearTimeout(previewTimer);
             const generation = ++editGeneration;

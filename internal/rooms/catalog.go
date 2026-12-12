@@ -123,8 +123,9 @@ func extraURL(u *url.URL, path string, parts []string) (Room, error) {
 			return Extra("showroom", parts[1])
 		}
 		if path == "room/profile" || path == "room" {
-			if n, err := strconv.ParseInt(u.Query().Get("room_id"), 10, 64); err == nil && n > 0 {
-				return Extra("showroom", "id_"+strconv.FormatInt(n, 10))
+			id := linkID(u, "room_id", "")
+			if n, err := strconv.ParseInt(id, 10, 64); err == nil && n > 0 && len(id) <= 18 && strconv.FormatInt(n, 10) == id {
+				return Extra("showroom", "id_"+id)
 			}
 		}
 		if len(parts) == 1 {
@@ -140,14 +141,20 @@ func extraURL(u *url.URL, path string, parts []string) (Room, error) {
 		}
 		return Extra("kick", strings.ToLower(path))
 	case "www.douyu.com", "m.douyu.com", "douyu.com":
-		if path == "topic" {
-			path = u.Query().Get("rid")
+		switch {
+		case len(parts) == 3 && parts[0] == "room" && parts[1] == "share":
+			path = parts[2]
+		case path == "topic" || len(parts) == 2 && parts[0] == "topic" && topicSlug.MatchString(parts[1]):
+			path = ""
+		case path == "":
+			return Room{}, errLink
 		}
-		return Extra("douyu", path)
+		return Extra("douyu", linkID(u, "rid", path))
 	}
 	return Room{}, errLink
 }
 
+var topicSlug = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,100}$`)
 var channelPattern = regexp.MustCompile(`^(?:channel/UC[a-zA-Z0-9_-]{22}|(?:@|c/|user/)[\p{L}\p{N}\p{M}._·-]+)$`)
 
 func YouTubeChannel(id string) bool {

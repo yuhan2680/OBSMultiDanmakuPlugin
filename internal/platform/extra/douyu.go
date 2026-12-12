@@ -45,7 +45,49 @@ var douyuHTTP = func() *http.Client {
 // Douyu joins the public barrage group as a read-only guest. All outbound
 // packet bodies consist of fixed protocol commands and a canonical room ID.
 func Douyu(ctx context.Context, c chat.Config, emit Emit, report Report) error {
+	if err := checkDouyuRoom(ctx, c.Room); err != nil {
+		return err
+	}
 	return douyuSession(ctx, douyuEndpoint, c.Room, 45*time.Second, emit, report, douyuGifts, douyuProps)
+}
+
+// Login at the barrage gateway alone doesn't establish that the requested
+// room is live or available to a guest. Recheck on every connection. Never
+// follow a room URL supplied by the metadata or silently join a different ID.
+func checkDouyuRoom(ctx context.Context, id string) error {
+	if !douyuID(id) || len(id) > 13 {
+		return fmt.Errorf("请填写斗鱼直播间的数字房间号：%w", chat.ErrAction)
+	}
+	var data struct {
+		Room struct {
+			ID       json.Number `json:"room_id"`
+			Status   int         `json:"show_status"`
+			Password *int        `json:"is_password"`
+			Locked   *bool       `json:"pwd"`
+			AgeLimit *bool       `json:"chat_age_limit"`
+			Category struct {
+				Limit *int `json:"limit_type"`
+			} `json:"cate_limit"`
+		} `json:"room"`
+	}
+	if err := request(ctx, "https://www.douyu.com/betard/"+id, nil, &data); err != nil {
+		return err
+	}
+	r := data.Room
+	if r.ID.String() != id || r.Password == nil || r.Locked == nil || r.AgeLimit == nil || r.Category.Limit == nil {
+		return protocolError
+	}
+	if *r.Password != 0 || *r.Locked || *r.AgeLimit || *r.Category.Limit != 0 {
+		return fmt.Errorf("该斗鱼房间有访问限制，请在平台网页核对：%w", chat.ErrAction)
+	}
+	switch r.Status {
+	case 1:
+		return nil
+	case 2:
+		return chat.ErrWaiting
+	default:
+		return protocolError
+	}
 }
 
 type douyuGift struct {

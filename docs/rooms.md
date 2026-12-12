@@ -2,6 +2,8 @@
 
 在 **直播工作台** 的链接框粘贴观众看到的完整网址。也可点 **更多平台**，选择网站后替换已选中的示例房间号。点击 **连接聊天** 会在工作台中添加独立的聊天栏。再次启动软件时，房间会保留，需要手动重新连接。
 
+可以粘贴含换行符的分享文案，每次只放一个网址。YouTube 独立聊天窗口的 `live_chat?v=…` 链接也可用。同一个链接中若出现多个房间参数或不同的房间号，请从观看页重新复制。
+
 在 **更多平台** 中输入平台名、别名或域名，例如 `Ａ站` 或 `17.live`。可以同时筛选可直连、官方接入或授权取码。只剩一个结果时按回车可选中，输入法选字时不会触发。筛选不改变已保存的协议。详见[各平台接入条件](platform-support.md)。
 
 每个平台可连接一个房间。可以点击左侧平台名定位房间，按用户名或内容搜索，暂停滚动，打开独立 Windows 悬浮窗，或从「更多」导出 TXT、CSV、JSON。扩展聊天栏显示最近 500 条消息，所有来源共用 5,000 条的本机内存记录。切换房间会断开当前平台的旧连接并清理旧消息。移除房间会一并删除保存的房间标识。
@@ -38,7 +40,7 @@
 | CHZZK（치지직） | `chzzk.naver.com/live/0123456789abcdef0123456789abcdef` | 使用完整频道标识。支持公开聊天、徽章、表情标识、赞助、订阅和可匹配的撤回。 |
 | CiMe（씨미） | `ci.me/@channel/live` 或 `ci.me/@channel` | 公开直播中的昵称、文字、徽章、打赏、订阅、赠订和撤回。[主播事件和自动取码](cime.md) |
 | SOOP（숲） | `play.sooplive.com/channel` 或 `play.sooplive.com/channel/123456789` | 文字、星气球、视频和广告气球、订阅、赠订及 OGQ 表情标识。带编号的链接只连指定场次。[接入条件](soop.md) |
-| 斗鱼 | `www.douyu.com/123456` | 文字、徽章、礼物、酬勤、进房和开关播事件。按数字房间号查询礼物名称。名称未查到时显示编号。数量、连击与平台原单位的单件标价分开显示，标价不能用来判断实付金额。 |
+| 斗鱼 | `www.douyu.com/123456` | 也可用 `/room/share/123456` 或含 `rid` 的活动页。确认房间对访客开放后连接，未开播会等待重试。接收文字、徽章、礼物、酬勤、进房和开关播事件。礼物名称未查到时显示编号。数量、连击与平台原单位的单件标价分开显示，标价不能用来判断实付金额。 |
 
 这些站点使用各自的公开网页协议，随站点变更可能失效。协议线索与依赖包括 [AcFun danmu](https://github.com/orzogc/acfundanmu)、[NicoNico 消息定义](https://github.com/n-air-app/nicolive-comment-protobuf)、[NDGRClient](https://github.com/tsukumijima/NDGRClient)、[SHOWROOM 评论](https://github.com/wlerin/showroom/blob/master/showroom/api/endpoints/live.py)、[实时订阅格式](https://qiita.com/TYoichiro/items/535137094d6ca413b10f)、[Kick 消息](https://github.com/malithedeveloper/streamer-bot-kick-socket/blob/main/docs/WEBSOCKET-EVENTS.md)、[Kick 的分频道事件记录](https://github.com/AnisAbdellatif/kicksdk/blob/main/docs/KICK.md)、[CHZZK 客户端](https://github.com/kimcore/chzzk)、[CHZZK 消息格式](https://github.com/hypn4/chzzk-python/blob/main/docs/unofficial-chat-websocket-protocol.md)、[斗鱼弹幕](https://github.com/Kexiii/pydouyu)、[房间礼物目录](https://gift.douyucdn.cn/api/gift/v3/web/list?rid=9999)和[全站道具目录](https://webconf.douyucdn.cn/resource/common/prop_gift_list/prop_gift_config.json)。
 

@@ -1,5 +1,8 @@
 "use strict";
 const englishCatalog = {
+    "AcFun 已终止当前访客连接，请到直播间核对访问权限：operator action required": "AcFun ended this guest connection. Check access in the live room.",
+    "该斗鱼房间有访问限制，请在平台网页核对：operator action required": "This DouYu room is restricted. Check access on DouYu.",
+    "分享文本里有多个网址，请一次只粘贴一个直播间链接": "Paste one live room link at a time.",
     "SHOWROOM 仅支持无需付费或年龄验证的公开直播，请在原站核对访问条件：operator action required": "This SHOWROOM stream requires payment or age verification. Check the viewing requirements on SHOWROOM.",
     赠送订阅: "Gifted a subscription",
     "SOOP 官方聊天室": "SOOP broadcaster chat",

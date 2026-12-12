@@ -30,10 +30,15 @@ test("identifies public rooms, preserving case and requiring distinct ShowLive p
     ["https://17.live/zh-Hant/live/2941?ref=foo","live17","2941"],
     ["https://chzzk.naver.com/live/1234567890ABCDEF1234567890abcDEF?ref=home","chzzk","1234567890abcdef1234567890abcdef"],
     ["https://m.chzzk.naver.com/live/1234567890abcdef1234567890abcdef/","chzzk","1234567890abcdef1234567890abcdef"],
-    ["https://www.douyu.com/348","douyu","348"]
+    ["https://www.douyu.com/348","douyu","348"],
+    ["https://m.douyu.com/room/share/348?from=share","douyu","348"],
+    ["https://www.douyu.com/topic?rid=123","douyu","123"],
+    ["https://www.douyu.com/topic/live_2026?rid=348","douyu","348"]
   ]) assert.deepEqual(sourceRoom(raw),{platform,room});
   for (const url of [
     "https://kick.com/settings","https://www.showroom-live.com/r/","https://live.nicovideo.jp/watch/foo",
+    "https://www.douyu.com/room/share/42?rid=11","https://www.douyu.com/topic/live?rid=1&rid=2","https://www.douyu.com/?rid=1",
+    "https://www.douyu.com/topic/live?rid=0","https://www.douyu.com/room/share/0","https://www.douyu.com/topic/foo/bar?rid=1",
     "https://ci.me/@channel/private","https://ci.me/@channel","https://ci.me.invalid/@channel/live",
     "https://17.live/en/profile/123","https://17.live/ja/live/0","https://17.live.invalid/en/live/33",
     "https://play.sooplive.com/abc/0","https://play.sooplive.com.evil/abc","https://play.sooplive.com/a%2F12","https://play.sooplive.com/abc/123/extra",

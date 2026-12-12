@@ -6,9 +6,6 @@ const sources = {
   "live.nicovideo.jp": ["niconico", /^\/watch\/(lv[1-9][0-9]{0,17})\/?$/],
   "live2.nicovideo.jp": ["niconico", /^\/watch\/(lv[1-9][0-9]{0,17})\/?$/],
   "sp.live.nicovideo.jp": ["niconico", /^\/watch\/(lv[1-9][0-9]{0,17})\/?$/],
-  "www.douyu.com": ["douyu", /^\/([1-9][0-9]{0,12})\/?$/],
-  "m.douyu.com": ["douyu", /^\/([1-9][0-9]{0,12})\/?$/],
-  "douyu.com": ["douyu", /^\/([1-9][0-9]{0,12})\/?$/],
   "live.douyin.com": ["douyin", /^\/([1-9][0-9]{0,19})\/?$/],
   "www.huya.com": ["huya", /^\/([0-9a-zA-Z_-]{1,50})\/?$/],
   "www.tiktok.com": ["tiktok", /^\/@([a-zA-Z0-9_][a-zA-Z0-9._]{0,39})\/live\/?$/],
@@ -20,6 +17,16 @@ export function sourceRoom(raw) {
   if (!URL.canParse(raw)) return null;
   const u = new URL(raw);
   if (u.protocol !== "https:" || u.username || u.password || u.port) return null;
+  if (["www.douyu.com", "m.douyu.com", "douyu.com"].includes(u.hostname)) {
+    const id = /^\/(?:room\/share\/)?([1-9][0-9]{0,12})\/?$/.exec(u.pathname)?.[1];
+    const ids = u.searchParams.getAll("rid");
+    if (ids.length > 1 || (id && ids.length && ids[0] !== id)) return null;
+    if (id) return {platform: "douyu", room: id};
+    if (/^\/topic(?:\/[A-Za-z0-9_-]{1,100})?\/?$/.test(u.pathname) &&
+        ids.length === 1 && /^[1-9][0-9]{0,12}$/.test(ids[0]))
+      return {platform: "douyu", room: ids[0]};
+    return null;
+  }
   if (u.hostname === "showlive.tw" || u.hostname === "www.showlive.tw") {
     const ids = u.searchParams.getAll("id");
     const hosts = u.searchParams.getAll("webhost");
