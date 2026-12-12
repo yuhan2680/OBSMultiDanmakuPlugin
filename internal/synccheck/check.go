@@ -106,6 +106,8 @@ type track struct {
 	starts                    []float64
 	first, last, rise         float64
 	seen, high, completeStart bool
+	shortTail                 bool
+	fall                      float64
 }
 
 func (p *track) covered(pairs int) bool {
@@ -120,19 +122,29 @@ func (p *track) observe(at float64, high bool) error {
 	if !p.seen {
 		p.first = at
 	}
-	if high && !p.high {
-		p.rise, p.completeStart = at, p.seen
+	// Priming and padding can insert about one AAC frame of silence
+	// around a cut. A clipped edge is never a measurement. If the
+	// recording continues after a short pulse, it is a real error.
+	const edge = 0.04
+	if p.shortTail && (high || at-p.fall > edge) {
+		return errDuration
 	}
-	if p.high && p.completeStart {
+	if high && !p.high {
+		p.rise, p.completeStart = at, p.seen && at-p.first >= edge
+	}
+	if p.high {
 		duration := at - p.rise
 		if duration > 0.32 {
 			return errDuration
 		}
-		if !high && duration >= 0.04 {
-			if duration < 0.075 || len(p.starts) >= scanSeconds+2 {
+		if !high && p.completeStart && duration >= 0.04 {
+			if duration < 0.075 {
+				p.shortTail, p.fall = true, at
+			} else if len(p.starts) >= scanSeconds+2 {
 				return errDuration
+			} else {
+				p.starts = append(p.starts, p.rise)
 			}
-			p.starts = append(p.starts, p.rise)
 		}
 	}
 	p.seen, p.last, p.high = true, at, high
@@ -145,19 +157,33 @@ var onset = [...]float64{.4, .6, .2, .6, .2, .2, .6, .4, .2, .4}
 
 func phase(times []float64) (int, error) {
 	best := -1
+candidate:
 	for start := range onset {
 		low, high := math.Inf(1), math.Inf(-1)
 		for i, t := range times {
-			origin := t - float64(i) - onset[(start+i)%len(onset)]
+			at := (start + i) % len(onset)
+			origin := t - float64(i) - onset[at]
+			// OBS can pause briefly while restarting the ten-second clip.
+			// Allow a forward step only at its known seam, with enough
+			// pulses to identify it. Keep high to reject backwards jumps.
+			// match still compares the original, unadjusted timestamps.
+			if at == 0 && i > 0 && len(times) > minPairs {
+				nominal := 1 + onset[0] - onset[len(onset)-1]
+				if t-times[i-1] > nominal+0.25+1e-9 {
+					continue candidate
+				}
+				low = math.Inf(1)
+			}
 			low, high = math.Min(low, origin), math.Max(high, origin)
+			if high-low > 0.15+1e-9 {
+				continue candidate
+			}
 		}
 		// Refuse discontinuous tracks and multiple possible alignments.
-		if high-low <= 0.15 {
-			if best != -1 {
-				return 0, errPattern
-			}
-			best = start
+		if best != -1 {
+			return 0, errPattern
 		}
+		best = start
 	}
 	if best < 0 {
 		return 0, errPattern

@@ -55,9 +55,16 @@ type clip struct {
 	data     bytes.Buffer
 	origin   time.Duration
 	duration time.Duration
+	span     time.Duration
 }
 
-const clipSpan = 6 * time.Second
+func clipSpan() time.Duration {
+	if useCard() {
+		// Cross a loop boundary even when sampling just after a restart.
+		return 16 * time.Second
+	}
+	return 6 * time.Second
+}
 
 func (c *clip) tag(kind byte, dts time.Duration, header, payload []byte) {
 	n := len(header) + len(payload)
@@ -68,14 +75,14 @@ func (c *clip) tag(kind byte, dts time.Duration, header, payload []byte) {
 	c.data.Write(binary.BigEndian.AppendUint32(nil, uint32(n+11)))
 }
 func newClip(at time.Duration, vc, ac []byte) *clip {
-	c := &clip{origin: at}
+	c := &clip{origin: at, span: clipSpan()}
 	c.data.Write([]byte{'F', 'L', 'V', 1, 5, 0, 0, 0, 9, 0, 0, 0, 0})
 	c.tag(9, at, []byte{0x17, 0, 0, 0, 0}, vc)
 	c.tag(8, at, []byte{0xaf, 0}, ac)
 	return c
 }
 func (c *clip) append(m message.Message) {
-	if c == nil || c.duration >= clipSpan {
+	if c == nil || c.duration >= c.span {
 		return
 	}
 	switch v := m.(type) {
@@ -102,7 +109,7 @@ func avcBytes(v *message.Video) []byte {
 	return data.Bytes()
 }
 
-func pulseTimes(t *testing.T, ffmpeg, file string, audio bool) []float64 {
+func pulseTimes(t *testing.T, ffmpeg, file string, audio bool, span float64) []float64 {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
@@ -137,7 +144,7 @@ func pulseTimes(t *testing.T, ffmpeg, file string, audio bool) []float64 {
 			if err != nil {
 				t.Fatal("invalid sample", line)
 			}
-			if n > threshold && !on && at > 0.25 && at < 5.75 {
+			if n > threshold && !on && at > 0.25 && at < span-0.25 {
 				starts = append(starts, at)
 			}
 			on = n > threshold
@@ -148,7 +155,7 @@ func pulseTimes(t *testing.T, ffmpeg, file string, audio bool) []float64 {
 
 func checkPulses(t *testing.T, ffmpeg string, c *clip) (int, time.Duration, string) {
 	t.Helper()
-	if c == nil || c.duration < clipSpan {
+	if c == nil || c.duration < c.span {
 		t.Fatal("incomplete sample")
 	}
 	path := filepath.Join(t.TempDir(), "sink.flv")
@@ -159,12 +166,13 @@ func checkPulses(t *testing.T, ffmpeg string, c *clip) (int, time.Duration, stri
 	if useCard() {
 		sample = checkRecordedCard(t, ffmpeg, path)
 	}
-	flash := pulseTimes(t, ffmpeg, path, false)
-	sound := pulseTimes(t, ffmpeg, path, true)
+	span := c.span.Seconds()
+	flash := pulseTimes(t, ffmpeg, path, false, span)
+	sound := pulseTimes(t, ffmpeg, path, true, span)
 	var pairs int
 	var worst time.Duration
 	for _, at := range flash {
-		if at < 0.5 || at > 5.5 {
+		if at < 0.5 || at > span-0.5 {
 			continue
 		}
 		closest := math.Inf(1)
@@ -177,7 +185,7 @@ func checkPulses(t *testing.T, ffmpeg string, c *clip) (int, time.Duration, stri
 		pairs++
 		worst = max(worst, time.Duration(math.Round(closest*1e6))*time.Microsecond)
 	}
-	if pairs < 4 || len(flash) > 7 || len(sound) > 7 {
+	if pairs < int(span)-2 || len(flash) > int(span)+1 || len(sound) > int(span)+1 {
 		t.Fatalf("unexpected decoded flash/tone counts: %v, %v", flash, sound)
 	}
 	return pairs, worst, sample
@@ -207,7 +215,7 @@ func checkRecordedCard(t *testing.T, ffmpeg, path string) string {
 		}
 		r, err := synccheck.Analyze(ctx, mp4file, cli)
 		t.Logf("recording check ffmpeg=%v pairs=%d median=%.1fms peak=%.1fms", cli, r.Pairs, r.MedianMS, r.PeakMS)
-		if err != nil || !r.WithinBudget {
+		if err != nil || !r.WithinBudget || r.Pairs < int(clipSpan()/time.Second)-2 {
 			t.Fatalf("recording check: %+v %v", r, err)
 		}
 	}

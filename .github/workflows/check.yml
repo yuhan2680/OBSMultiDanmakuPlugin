@@ -144,6 +144,8 @@ jobs:
       - name: Check OBS capture coverage on a dedicated Windows VM
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          MULTISTREAM_OBS_SYNC_CARD: ffmpeg
         run: ./scripts/obscheck/hosted.ps1
       - name: Install Linux desktop and network test services
         if: runner.os == 'Linux'

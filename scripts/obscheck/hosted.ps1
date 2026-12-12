@@ -62,13 +62,17 @@ function Test-ObsFanout {
     $sessions = $false
     $measurements = @()
     $cardSamples = 0
+    $cardPairs = 0
+    $peakTenths = 0
     go test -tags obscheck -count=1 -json -run '^(TestInstalledStudio|TestLocalPlatformSessions)$' -timeout $timeout ./scripts/obscheck | ForEach-Object {
         $event = $_ | ConvertFrom-Json
         if ($event.Output) {
             $line = $event.Output.TrimEnd()
             Write-Host $line
-            if ($event.Test -eq 'TestInstalledStudio' -and $line -match 'recording check ffmpeg=true') {
+            if ($event.Test -eq 'TestInstalledStudio' -and $line -match 'recording check ffmpeg=true pairs=(\d+) median=-?[\d.]+ms peak=(\d+)\.(\d)ms') {
                 $cardSamples++
+                $cardPairs += [int]$Matches[1]
+                $peakTenths = [Math]::Max($peakTenths, (10 * [int]$Matches[2] + [int]$Matches[3]))
             }
             if ($event.Test -eq 'TestInstalledStudio' -and $line -match 'RTMP two-track reconnect|simultaneous audio/video|isolated_auto=|manual restart confirmed|publish P95=|decoded flash/tone pairs|local chat sessions closed|local token refresh|all sinks have audio and video') {
                 $measurements += $line.Trim()
@@ -83,7 +87,8 @@ function Test-ObsFanout {
     "### OBS to three loopback sinks ($Duration)" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
     if ($env:MULTISTREAM_OBS_SYNC_CARD -eq 'ffmpeg') {
         if ($cardSamples -lt 7) { throw 'Missing remuxed A/V measurements.' }
-        "- Matched the packaged test card in $cardSamples locally remuxed recordings." | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+        $peak = ($peakTenths / 10.0).ToString('F1', [Globalization.CultureInfo]::InvariantCulture)
+        "- Matched $cardPairs flash/tone pairs in $cardSamples locally remuxed test card recordings. Peak absolute offset $peak ms." | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
     }
     "- Passed local OAuth callback, key retrieval, chat, revocation and project cleanup tests with simulated platforms." | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
     foreach ($line in $measurements) { "- $line" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY }

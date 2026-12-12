@@ -282,6 +282,8 @@ func (f *fanout) monitor(t *testing.T, ctx context.Context, controller *app.App)
 	started := false
 	var interrupted time.Time
 	resumed := false
+	// Arm early enough to get a full sample after the next keyframe.
+	lastWindowAt := f.duration - clipSpan() - 12*time.Second
 	nextLog := time.Duration(0)
 	var worstTick time.Duration
 	defer func() {
@@ -328,7 +330,7 @@ func (f *fanout) monitor(t *testing.T, ctx context.Context, controller *app.App)
 					resumed = true
 					t.Logf("RTMP two-track reconnect in %s", part.last.Sub(interrupted).Round(time.Millisecond))
 				}
-				if started && elapsed > f.duration-18*time.Second {
+				if started && elapsed > lastWindowAt {
 					s.mu.Lock()
 					s.lastWindow = true
 					s.mu.Unlock()
@@ -523,7 +525,7 @@ func (f *fanout) verify(t *testing.T) (recordings [4]string) {
 			audioGap = max(audioGap, part.maxAudioGap)
 			clips = append(clips, part.first)
 			for _, c := range part.windows {
-				if c.duration >= clipSpan {
+				if c.duration >= c.span {
 					clips = append(clips, c)
 				}
 			}
