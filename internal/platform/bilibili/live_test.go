@@ -221,6 +221,111 @@ func TestForeignRoomAndTermination(t *testing.T) {
 	}
 }
 
+func TestProjectRequiresExplicitEndConfirmation(t *testing.T) {
+	for _, response := range []string{
+		`{"code":0}`, `{"code":7000}`, `{"code":7003}`, `{"code":5001}`,
+		`{"code":0,"code":7003}`, `{"code":7003,"Code":0}`, `{}`, `{"code":null}`, "invalid",
+	} {
+		t.Run(response, func(t *testing.T) {
+			var ended atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/start":
+					// ID is known but the other metadata is malformed.
+					fmt.Fprint(w, `{"code":0,"data":{"game_info":{"game_id":"fixture-private"},"anchor_info":{"room_id":"bad"}}}`)
+				case "/end":
+					var b struct {
+						Project string `json:"game_id"`
+					}
+					if json.NewDecoder(r.Body).Decode(&b) != nil || b.Project != "fixture-private" {
+						t.Error("missing project cleanup id")
+					}
+					ended.Add(1)
+					io.WriteString(w, response)
+				default:
+					t.Error("unexpected path")
+				}
+			}))
+			defer srv.Close()
+			var got []chat.ProjectStep
+			s := session{api: api{srv.URL + "/", srv.Client(), credentials{1, "operator", "secret", "identity"}}}
+			err := s.runProject(t.Context(), "", func(chat.Event) {}, func(string, string) {}, func(step chat.ProjectStep) { got = append(got, step) })
+			want := chat.ProjectUnconfirmed
+			if response == `{"code":0}` {
+				want = chat.ProjectEnded
+			}
+			if ended.Load() != 1 || !errors.Is(err, chat.ErrAction) || strings.Contains(err.Error(), "fixture-private") || len(got) != 2 || got[0] != chat.ProjectStarted || got[1] != want {
+				t.Fatal("unverified end or orphaned project", got, err)
+			}
+		})
+	}
+}
+
+func TestUnknownStartRequiresManualCheck(t *testing.T) {
+	for _, scenario := range []string{"lost reply", "invalid", "duplicate", "upstream", "rejected", "before write"} {
+		t.Run(scenario, func(t *testing.T) {
+			var requests atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests.Add(1)
+				if r.URL.Path != "/start" {
+					t.Errorf("unexpected path %s", r.URL.Path)
+				}
+				switch scenario {
+				case "lost reply":
+					c, _, err := w.(http.Hijacker).Hijack()
+					if err != nil {
+						t.Error(err)
+						return
+					}
+					c.Close()
+				case "invalid":
+					io.WriteString(w, "truncated response")
+				case "duplicate":
+					io.WriteString(w, `{"code":7003,"CODE":0}`)
+				case "upstream":
+					w.WriteHeader(http.StatusBadGateway)
+				case "rejected":
+					io.WriteString(w, `{"code":7002}`)
+				}
+			}))
+			defer srv.Close()
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			if scenario == "before write" {
+				cancel()
+			}
+			s := session{api: api{srv.URL + "/", srv.Client(), credentials{1, "operator", "secret", "identity"}}}
+			var steps []chat.ProjectStep
+			err := s.runProject(ctx, "", func(chat.Event) {}, func(string, string) {}, func(step chat.ProjectStep) { steps = append(steps, step) })
+			if scenario == "before write" || scenario == "rejected" {
+				if err == nil || len(steps) > 0 || scenario == "before write" && requests.Load() != 0 {
+					t.Fatal("known disposition marked uncertain", steps)
+				}
+			} else if requests.Load() != 1 || !errors.Is(err, errStartUnknown) || !errors.Is(err, chat.ErrAction) || len(steps) != 1 || steps[0] != chat.ProjectStartUnconfirmed {
+				t.Fatal("lost start reply hidden or retried", steps, err)
+			}
+		})
+	}
+}
+
+func TestStartWithoutGameIDIsNotRetried(t *testing.T) {
+	for _, response := range []string{`{"code":0}`, `{"code":0,"data":{"game_info":{"game_id":"  "}}}`, `{"code":0,"data":null}`} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/start" {
+				t.Error("end request without a project ID")
+			}
+			io.WriteString(w, response)
+		}))
+		s := session{api: api{srv.URL + "/", srv.Client(), credentials{1, "operator", "secret", "identity"}}}
+		var got []chat.ProjectStep
+		err := s.runProject(t.Context(), "", func(chat.Event) {}, func(string, string) {}, func(step chat.ProjectStep) { got = append(got, step) })
+		srv.Close()
+		if !errors.Is(err, chat.ErrAction) || len(got) != 1 || got[0] != chat.ProjectStartUnconfirmed {
+			t.Fatal(got, err)
+		}
+	}
+}
+
 func TestOfficialRoomComparisonClosesMismatchedProject(t *testing.T) {
 	var ended atomic.Bool
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

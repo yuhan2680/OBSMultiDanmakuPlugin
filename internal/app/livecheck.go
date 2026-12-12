@@ -50,7 +50,11 @@ func (a *App) checkProject(step chat.ProjectStep) {
 		a.Check.Record("bilibili", livecheck.ProjectHeartbeat)
 	case chat.ProjectEnded:
 		a.Check.Record("bilibili", livecheck.ProjectEnd)
+	case chat.ProjectStartUnconfirmed:
+		a.markUnknownProject()
+		a.Check.Record("bilibili", livecheck.ProjectStartFailed)
 	case chat.ProjectUnconfirmed:
+		a.markUnknownProject()
 		a.Check.Record("bilibili", livecheck.ProjectEndFailed)
 	}
 }

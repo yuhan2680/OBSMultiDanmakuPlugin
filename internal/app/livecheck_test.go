@@ -76,13 +76,13 @@ func TestLiveCheckOnlyCountsAuthenticatedOfficialSources(t *testing.T) {
 	if snapshot.Chat.Active || snapshot.Channels["youtube"].Chat.Active || !snapshot.Channels["twitch"].Chat.Active {
 		t.Fatal("missing OAuth token counted")
 	}
-	for _, event := range []chat.ProjectStep{chat.ProjectStarted, chat.ProjectHeartbeat, chat.ProjectEnded, chat.ProjectUnconfirmed} {
+	for _, event := range []chat.ProjectStep{chat.ProjectStartUnconfirmed, chat.ProjectStarted, chat.ProjectHeartbeat, chat.ProjectEnded, chat.ProjectUnconfirmed} {
 		a.checkProject(event)
 	}
 	a.Events.Publish(chat.Event{Platform: "bilibili", AuthorName: "private-alias", Text: "private-message"})
 	a.Check.Record("twitch", livecheck.OfficialEvent)
 	view := a.Check.Snapshot()
-	if view.Project.Heartbeats != 1 || view.Project.Starts != 1 || view.Project.EndConfirmed != 1 || view.Project.EndUnconfirmed != 1 || view.Channels["bilibili"].OfficialEvents != 0 {
+	if view.Project.StartUnconfirmed != 1 || view.Project.Heartbeats != 1 || view.Project.Starts != 1 || view.Project.EndConfirmed != 1 || view.Project.EndUnconfirmed != 1 || view.Channels["bilibili"].OfficialEvents != 0 {
 		t.Fatal("unconfirmed cleanup or preview counted as live")
 	}
 	b, err := json.Marshal(view)

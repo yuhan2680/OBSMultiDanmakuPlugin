@@ -66,6 +66,7 @@ const (
 	ProjectHeartbeat
 	ProjectEnded
 	ProjectUnconfirmed
+	ProjectStartUnconfirmed
 )
 
 type Event struct {

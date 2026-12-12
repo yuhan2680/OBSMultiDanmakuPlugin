@@ -59,6 +59,7 @@ type Status = {
   extraRooms?: Record<string, string>;
   setups?: Partial<Record<Platform, RoomSetup.Progress>>;
   biliLive?: BiliLive.Status;
+  biliProjectCheck?: string;
   extraModes?: Record<string, string>;
   extraReady?: Record<string, boolean>;
   rooms?: Partial<Record<Platform, string>>;
@@ -231,6 +232,7 @@ async function http<T>(
         path.startsWith("/api/targets/") ||
         path.startsWith("/api/destinations/") ||
         path === "/api/chat/export" ||
+        path === "/api/chat/bilibili/resume" ||
         path === "/api/platform/setup" ||
         path === "/api/session/start" ||
         path === "/api/rooms/twitcasting" ||
@@ -1522,6 +1524,22 @@ async function boot() {
     el("chat-lanes"),
     document.querySelector<HTMLElement>(".chat-tools")!,
     async (id, op) => {
+      const check =
+        id === "bilibili" && op === "connect" && statusData.biliProjectCheck;
+      if (check) {
+        if (
+          confirm(
+            I18n.t(
+              "已经在哔哩哔哩开放平台确认上次互动场次已结束，继续连接吗？",
+            ),
+          )
+        ) {
+          await http("/api/chat/bilibili/resume", "POST", {
+            biliProjectCheck: check,
+          });
+        }
+        return;
+      }
       await http(`/api/chat/${id}/${op}`, "POST", { sessionOnly });
     },
     refresh,

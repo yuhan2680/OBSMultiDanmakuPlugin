@@ -132,6 +132,9 @@ func (r Report) page() pageData {
 	if r.Exit == nil || !r.Exit.WithinBudget {
 		p.Next = append(p.Next, "核对下方退出检查。请至少启用一次本机推流接入，再从控制台显式退出。")
 	}
+	if r.Project.StartUnconfirmed > 0 {
+		p.Next = append(p.Next, "存在未确认的 B 站启动请求。请在开放平台核对有无仍在运行的场次。")
+	}
 	if r.Project.EndUnconfirmed > 0 || r.Project.Starts > r.Project.EndConfirmed {
 		p.Next = append(p.Next, "存在未确认结束的 B 站项目。请先到开放平台核对场次状态。")
 	}

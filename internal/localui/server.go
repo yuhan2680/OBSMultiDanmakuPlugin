@@ -277,7 +277,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var opts struct {
-		SessionOnly bool `json:"sessionOnly"`
+		SessionOnly      bool   `json:"sessionOnly"`
+		BiliProjectCheck string `json:"biliProjectCheck,omitempty"`
 	}
 	if !body(w, r, &opts, true) {
 		return
@@ -309,6 +310,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case layer == "targets" && (action == "start" || action == "stop"):
 		err = s.app.TargetAt(profile, revision, id, action == "start")
+	case layer == "chat" && id == "bilibili" && action == "resume":
+		err = s.app.ResumeBiliProject(profile, revision, opts.BiliProjectCheck)
 	case layer == "chat" && slices.Contains([]string{"connect", "disconnect", "clear"}, action):
 		err = s.app.Chat(r.Header.Get("X-Profile-ID"), id, action, opts.SessionOnly)
 	case layer == "auth" && slices.Contains([]string{"begin", "device", "revoke"}, action):

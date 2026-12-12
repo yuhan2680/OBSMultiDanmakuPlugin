@@ -76,6 +76,7 @@ type App struct {
 	bili            *biliSession // guarded by op, never stored in the profile
 	biliStatus      BiliStatus   // snapshot guarded by mu
 	biliWatch       sync.WaitGroup
+	projectChecks   map[string]string // pending per-profile end checks, guarded by mu
 }
 
 func New(store *config.Store, launch func(string) error) *App {
@@ -133,6 +134,13 @@ func (a *App) status(profileID string) map[string]any {
 	setups := maps.Clone(a.setups)
 	studio := a.studioStatus
 	bili := a.biliStatus
+	projectCheck := ""
+	if t := settings.Get("bilibili"); t.Mode != "web" {
+		projectCheck = a.projectChecks[profileID]
+		if projectCheck != "" && a.jobs["bilibili"] == nil {
+			states["bilibili"] = State{"ACTION_REQUIRED", checkBiliProject}
+		}
+	}
 	creatorStatus := func(id string) CreatorStatus {
 		status := a.creatorStatus[id]
 		if status.Room != settings.Extra[id] || settings.ExtraMode(id) != "official" {
@@ -145,7 +153,7 @@ func (a *App) status(profileID string) map[string]any {
 	a.mu.Unlock()
 	mix, until := a.Events.MixStatus()
 	emoteCache := a.EmoteCache()
-	return map[string]any{"biliLive": bili, "configRevision": a.store.Revision(), "emoteSession": emoteCache.Session, "emoteRevision": emoteCache.Expire(time.Now()), "youtubeMixCandidate": a.Events.MixCandidate(), "youtubeMixSession": mix, "youtubeMixUntil": until, "profileID": profileID, "extraRooms": settings.Extra, "extraModes": settings.ExtraModes, "extraReady": a.extraReady(settings), "rooms": rooms, "armed": m.Input != "IDLE", "obsURL": fmt.Sprintf("rtmp://127.0.0.1:%d/live", settings.Port),
+	return map[string]any{"biliProjectCheck": projectCheck, "biliLive": bili, "configRevision": a.store.Revision(), "emoteSession": emoteCache.Session, "emoteRevision": emoteCache.Expire(time.Now()), "youtubeMixCandidate": a.Events.MixCandidate(), "youtubeMixSession": mix, "youtubeMixUntil": until, "profileID": profileID, "extraRooms": settings.Extra, "extraModes": settings.ExtraModes, "extraReady": a.extraReady(settings), "rooms": rooms, "armed": m.Input != "IDLE", "obsURL": fmt.Sprintf("rtmp://127.0.0.1:%d/live", settings.Port),
 		"kickOutput": kick, "twitcasting": twit, "chzzk": cz, "cime": ci, "input": map[string]any{"state": m.Input, "error": m.Error, "bitrate": m.InputBitrate, "codec": m.Codec, "uptime": m.Uptime}, "outputs": m.Targets, "chats": states, "setups": setups, "studio": studio}
 }
 
@@ -633,6 +641,9 @@ func (a *App) chatAction(id, action string, temporary bool) error {
 		return errors.New("未知操作")
 	}
 	a.stopJob(id)
+	if id == "bilibili" && t.Mode != "web" && a.needsProjectCheck() {
+		return errors.New(checkBiliProject)
+	}
 	if action == "begin" || action == "revoke" || action == "device" {
 		a.resetEmotes()
 		a.changeRecipient(id)
@@ -724,7 +735,7 @@ func (a *App) finishJob(id string, j *job) {
 
 func (a *App) runChat(ctx context.Context, t config.Target, c chat.Config, adapter source, report func(string, string)) {
 	id := t.ID
-	if id == "bilibili" && a.Check != nil {
+	if id == "bilibili" && t.Mode != "web" {
 		c.Project = a.checkProject
 	}
 	run := adapter.run

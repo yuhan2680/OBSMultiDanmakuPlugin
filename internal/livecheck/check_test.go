@@ -106,7 +106,7 @@ func TestPrivacyAndFixedFields(t *testing.T) {
 func TestLifecycleAndConcurrentSnapshots(t *testing.T) {
 	c := New(time.Now())
 	var workers sync.WaitGroup
-	for _, a := range []Action{OfficialEvent, ProjectStart, ProjectHeartbeat, ProjectEnd, ProjectEndFailed} {
+	for _, a := range []Action{OfficialEvent, ProjectStart, ProjectStartFailed, ProjectHeartbeat, ProjectEnd, ProjectEndFailed} {
 		workers.Go(func() {
 			for range 75 {
 				c.Record("bilibili", a)
@@ -120,7 +120,7 @@ func TestLifecycleAndConcurrentSnapshots(t *testing.T) {
 	workers.Wait()
 	r := c.Snapshot()
 	tw := r.Channels["twitch"]
-	if r.Channels["bilibili"].OfficialEvents != 75 || r.Project != (Project{75, 75, 75, 75}) || tw.Renewals != 2 || tw.Rotations != 1 || tw.FailedRenewals != 1 || r.Channels["bilibili"].Renewals != 0 || tw.Grants != 1 || tw.IngestReads != 1 || tw.Revocations != 1 {
+	if r.Channels["bilibili"].OfficialEvents != 75 || r.Project != (Project{Starts: 75, Heartbeats: 75, EndConfirmed: 75, EndUnconfirmed: 75, StartUnconfirmed: 75}) || tw.Renewals != 2 || tw.Rotations != 1 || tw.FailedRenewals != 1 || r.Channels["bilibili"].Renewals != 0 || tw.Grants != 1 || tw.IngestReads != 1 || tw.Revocations != 1 {
 		t.Fatal(r)
 	}
 }

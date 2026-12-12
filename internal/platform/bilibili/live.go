@@ -47,24 +47,41 @@ func (s session) runProject(ctx context.Context, room string, emit func(chat.Eve
 		projectStep = func(chat.ProjectStep) {}
 	}
 	var p project
-	if err := s.post(ctx, "start", map[string]any{"app_id": s.cred.appID, "code": s.cred.identity}, &p); err != nil {
+	var data json.RawMessage
+	if err := s.post(ctx, "start", map[string]any{"app_id": s.cred.appID, "code": s.cred.identity}, &data); err != nil {
+		if errors.Is(err, errStartUnknown) {
+			projectStep(chat.ProjectStartUnconfirmed)
+		}
 		return err
 	}
-	if p.Game.ID == "" {
-		return errors.New("哔哩哔哩未返回项目场次")
+	// Read the project ID independently so bad chat metadata cannot
+	// prevent cleanup after a successful start.
+	var header struct {
+		Game struct {
+			ID string `json:"game_id"`
+		} `json:"game_info"`
+	}
+	if json.Unmarshal(data, &header) != nil || strings.TrimSpace(header.Game.ID) == "" {
+		projectStep(chat.ProjectStartUnconfirmed)
+		return fmt.Errorf("哔哩哔哩未返回有效场次编号，请在开放平台检查场次状态：%w", chat.ErrAction)
 	}
 	projectStep(chat.ProjectStarted)
 	defer func() {
 		clean, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
-		if err := s.post(clean, "end", map[string]any{"app_id": s.cred.appID, "game_id": p.Game.ID}, nil); err != nil {
+		if err := s.post(clean, "end", map[string]any{"app_id": s.cred.appID, "game_id": header.Game.ID}, nil); err != nil {
 			projectStep(chat.ProjectUnconfirmed)
 			slog.Warn("哔哩哔哩项目结束请求未确认")
-			result = errors.Join(result, errors.New("哔哩哔哩项目结束请求未确认，请在开放平台检查场次状态"))
+			// A previous transport or end-of-live error must not cause
+			// an automatic start while the old project's state is unknown.
+			result = fmt.Errorf("哔哩哔哩项目结束请求未确认，请在开放平台检查场次状态：%w", chat.ErrAction)
 		} else {
 			projectStep(chat.ProjectEnded)
 		}
 	}()
+	if json.Unmarshal(data, &p) != nil || p.Game.ID != header.Game.ID {
+		return fmt.Errorf("哔哩哔哩项目响应无效：%w", chat.ErrAction)
+	}
 	actualRoom := strconv.FormatInt(p.Anchor.Room, 10)
 	if p.Anchor.Room <= 0 || p.WebSocket.Auth == "" || len(p.WebSocket.Links) == 0 {
 		return errors.New("哔哩哔哩未返回完整的房间连接信息")

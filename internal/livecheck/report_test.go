@@ -54,6 +54,7 @@ func TestOfflineCheckPage(t *testing.T) {
 	r.AV = r.Media
 	r.AVChat = r.Combined
 	r.Project.EndUnconfirmed = 1
+	r.Project.StartUnconfirmed = 1
 	r.Exit.WithinBudget = false
 	for k := range r.Manual {
 		r.Manual[k] = true
@@ -68,6 +69,7 @@ func TestOfflineCheckPage(t *testing.T) {
 	render()
 	expect("三路推流与授权聊天曾同时在线", "15.50 秒", "人工确认 17 / 17", "2.0 KiB", "未满足本机退出", "存在未确认结束的 B 站项目")
 	expect("3.46 秒", "单路自动重连成功")
+	expect("未确认的 B 站启动请求", "启动未确认")
 	expect("9 / 4 / 1", "YouTube 出现过授权续期失败")
 	if strings.Contains(out.String(), "仍有未确认的观察项") || strings.Contains(out.String(), "尚未记录到单路恢复") {
 		t.Fatal("contradictory actions")

@@ -186,7 +186,7 @@ func (p *platformPeers) verifyClosed(t *testing.T, r livecheck.Report, media boo
 	for p.sockets.Load() != 0 && time.Now().Before(retired) {
 		time.Sleep(10 * time.Millisecond)
 	}
-	if p.sockets.Load() != 0 || p.projectEnds.Load() != 1 || r.Project.Starts != 1 || r.Project.EndConfirmed != 1 || r.Project.EndUnconfirmed != 0 {
+	if p.sockets.Load() != 0 || p.projectEnds.Load() != 1 || r.Project.Starts != 1 || r.Project.EndConfirmed != 1 || r.Project.EndUnconfirmed != 0 || r.Project.StartUnconfirmed != 0 {
 		t.Fatalf("session cleanup: sockets=%d project=%+v", p.sockets.Load(), r.Project)
 	}
 	if media && (r.Project.Heartbeats < 1 || p.streams.Load() < 2) {

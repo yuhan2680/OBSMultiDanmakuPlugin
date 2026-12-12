@@ -123,6 +123,7 @@ async function http(path, method = "GET", payload) {
                 path.startsWith("/api/targets/") ||
                 path.startsWith("/api/destinations/") ||
                 path === "/api/chat/export" ||
+                path === "/api/chat/bilibili/resume" ||
                 path === "/api/platform/setup" ||
                 path === "/api/session/start" ||
                 path === "/api/rooms/twitcasting" ||
@@ -1199,6 +1200,15 @@ async function boot() {
     createRows();
     RoomSetup.mount();
     ChatViews.mount(el("chat-lanes"), document.querySelector(".chat-tools"), async (id, op) => {
+        const check = id === "bilibili" && op === "connect" && statusData.biliProjectCheck;
+        if (check) {
+            if (confirm(I18n.t("已经在哔哩哔哩开放平台确认上次互动场次已结束，继续连接吗？"))) {
+                await http("/api/chat/bilibili/resume", "POST", {
+                    biliProjectCheck: check,
+                });
+            }
+            return;
+        }
         await http(`/api/chat/${id}/${op}`, "POST", { sessionOnly });
     }, refresh, problem);
     await refresh();

@@ -425,6 +425,18 @@ const englishCatalog: Record<string, string> = {
   移除本场记录: "Dismiss this broadcast",
   "请先在直播中心确认已下播。仅移除合作记录，继续？":
     "Check Live Center first. This only removes the session record. Continue?",
+  "未确认哔哩哔哩互动项目是否已启动，请在开放平台检查场次状态":
+    "Bilibili did not confirm the project start. Check the Open Platform.",
+  "上次互动场次未确认结束，请先在哔哩哔哩开放平台核对，再点击连接":
+    "The previous Bilibili project may still be active. Check the Open Platform before connecting again.",
+  "场次或设置已变化，请重新核对后再连接":
+    "The project or settings changed. Check again before reconnecting.",
+  "已经在哔哩哔哩开放平台确认上次互动场次已结束，继续连接吗？":
+    "Have you checked the Bilibili Open Platform and confirmed the previous project has ended? Connect again?",
+  "哔哩哔哩项目结束请求未确认，请在开放平台检查场次状态":
+    "Bilibili did not confirm the end request. Check the project on the Open Platform.",
+  "哔哩哔哩未返回有效场次编号，请在开放平台检查场次状态":
+    "Bilibili did not return a valid project ID. Check the project on the Open Platform.",
   请先停用哔哩哔哩的手动推流目标: "Disable manual Bilibili output first.",
   请先结束或取消当前哔哩哔哩合作开播:
     "End or cancel the current Bilibili partner broadcast first.",

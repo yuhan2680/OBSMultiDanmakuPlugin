@@ -71,10 +71,11 @@ type Channel struct {
 }
 
 type Project struct {
-	Starts         int `json:"starts"`
-	Heartbeats     int `json:"heartbeats"`
-	EndConfirmed   int `json:"endConfirmed"`
-	EndUnconfirmed int `json:"endUnconfirmed"`
+	Starts           int `json:"starts"`
+	StartUnconfirmed int `json:"startUnconfirmed"`
+	Heartbeats       int `json:"heartbeats"`
+	EndConfirmed     int `json:"endConfirmed"`
+	EndUnconfirmed   int `json:"endUnconfirmed"`
 }
 
 type Exit struct {
@@ -191,6 +192,7 @@ const (
 	Ingest
 	Revoke
 	ProjectStart
+	ProjectStartFailed
 	ProjectHeartbeat
 	ProjectEnd
 	ProjectEndFailed
@@ -236,6 +238,8 @@ func (c *Tracker) Record(id string, what Action) {
 		switch what {
 		case ProjectStart:
 			c.r.Project.Starts++
+		case ProjectStartFailed:
+			c.r.Project.StartUnconfirmed++
 		case ProjectHeartbeat:
 			c.r.Project.Heartbeats++
 		case ProjectEnd:

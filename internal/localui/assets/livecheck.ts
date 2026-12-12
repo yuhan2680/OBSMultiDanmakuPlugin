@@ -35,6 +35,7 @@ namespace LiveCheck {
       starts: number;
       heartbeats: number;
       endConfirmed: number;
+      startUnconfirmed: number;
       endUnconfirmed: number;
     };
   };
@@ -288,6 +289,13 @@ namespace LiveCheck {
               t("开始", "Started", "開始") + " " + p.starts,
               t("心跳", "Heartbeats", "心跳") + " " + p.heartbeats,
               t("结束", "Ended", "結束") + " " + p.endConfirmed,
+              ...(p.startUnconfirmed
+                ? [
+                    t("启动未确认", "Unconfirmed starts", "啟動未確認") +
+                      " " +
+                      p.startUnconfirmed,
+                  ]
+                : []),
               ...(p.endUnconfirmed
                 ? [
                     t("未确认", "Unconfirmed", "未確認") +

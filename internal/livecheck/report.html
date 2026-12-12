@@ -107,8 +107,8 @@ footer{margin-top:22px;padding-top:13px;border-top:1px solid var(--line)}
 </section>
 <div class="block">
 <section class="box"><h2>哔哩哔哩项目场次</h2>
-<dl><dt>启动</dt><dd>{{.Project.Starts}}</dd><dt>心跳</dt><dd>{{.Project.Heartbeats}}</dd><dt>确认结束</dt><dd>{{.Project.EndConfirmed}}</dd><dt>未确认结束</dt><dd>{{.Project.EndUnconfirmed}}</dd></dl>
-<p>{{if not .Project.Starts}}本次未记录到开放平台项目启动。{{else if or .Project.EndUnconfirmed (gt .Project.Starts .Project.EndConfirmed)}}仍需在开放平台核对结束结果。{{else}}已记录项目结束确认。{{end}}</p>
+<dl><dt>启动</dt><dd>{{.Project.Starts}}</dd><dt>启动未确认</dt><dd>{{.Project.StartUnconfirmed}}</dd><dt>心跳</dt><dd>{{.Project.Heartbeats}}</dd><dt>确认结束</dt><dd>{{.Project.EndConfirmed}}</dd><dt>未确认结束</dt><dd>{{.Project.EndUnconfirmed}}</dd></dl>
+<p>{{if .Project.StartUnconfirmed}}部分启动请求需要在开放平台核对。{{else if and (not .Project.Starts) (not .Project.EndUnconfirmed)}}本次未记录到开放平台项目启动。{{else if or .Project.EndUnconfirmed (gt .Project.Starts .Project.EndConfirmed)}}仍需在开放平台核对结束结果。{{else}}已记录项目结束确认。{{end}}</p>
 </section>
 <section class="box"><h2>本机退出检查</h2>
 {{with .Exit}}
