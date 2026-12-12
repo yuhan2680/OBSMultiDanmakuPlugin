@@ -102,10 +102,20 @@ jobs:
           CHAT_TEST_CHROMIUM="$MULTISTREAM_TEST_CHROME" node --test extras/browser-chat/chromium.test.mjs
           go test -count=1 -v ./scripts/browserload
       - name: Verify the installed extension with a local room and the production console
-        if: runner.os == 'Linux'
+        if: runner.os == 'Windows'
+        shell: pwsh
         run: |
-          export CHAT_TEST_CFT="$(command -v chromium || command -v chromium-browser)"
-          test -x "$CHAT_TEST_CFT"
+          # Pin the same Chrome for Testing binary used by the Windows desktop
+          # test. System Chromium launchers need not pass CDP file descriptors.
+          $zip = Join-Path $env:RUNNER_TEMP 'chrome-win64.zip'
+          $url = 'https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.59/win64/chrome-win64.zip'
+          curl.exe --fail --silent --show-error --retry 3 --max-time 120 --output $zip $url
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne '111C3B64DDE36B711AF2B676D7A36ED224F7DE9CCE7F59690B272E5809B7716D') {
+            throw 'Unexpected Chrome for Testing archive'
+          }
+          [IO.Compression.ZipFile]::ExtractToDirectory($zip, $env:RUNNER_TEMP)
+          $env:CHAT_TEST_CFT = Join-Path $env:RUNNER_TEMP 'chrome-win64/chrome.exe'
           go test -count=1 -v -run '^TestInstalledBrowserExtension$' ./scripts/browserload
       - name: Test the console and browser extension in Edge
         if: runner.os == 'Windows'

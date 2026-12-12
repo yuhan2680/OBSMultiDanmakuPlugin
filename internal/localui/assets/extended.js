@@ -234,7 +234,94 @@ var ExtraRooms;
             card.root.hidden = !!platform && platform !== card.site.id;
     }
     ExtraRooms.filter = filter;
-    function matches(e) {
+    // Store the view choice by platform only. Never persist room IDs,
+    // chat content, or the set of events visible when pause was pressed.
+    function messageFilter(id) {
+        const menu = node("select", "extra-filter");
+        menu.setAttribute("aria-label", name(id) + " · " + text("显示消息", "Show messages", "顯示訊息"));
+        menu.title = text("只影响此聊天列表，悬浮窗和导出不变", "Filters this list only. Overlays and exports are unchanged.", "只影響此聊天列表，懸浮窗與匯出不變");
+        const choices = [
+            ["all", text("全部消息", "All messages", "所有訊息")],
+            ["quiet", text("隐藏进房等动态", "Hide activity", "隱藏進房等動態")],
+            ["chat", text("只看聊天", "Chat only", "只看聊天")],
+            ["support", text("礼物与会员", "Gifts & members", "禮物與會員")],
+        ];
+        for (const [value, label] of choices)
+            menu.add(new Option(label, value));
+        const key = "multistream.extra.messages." + id;
+        try {
+            const stored = localStorage.getItem(key);
+            if (stored && choices.some(([value]) => value === stored))
+                menu.value = stored;
+        }
+        catch {
+            /* Storage is optional in private windows. */
+        }
+        menu.onchange = () => {
+            try {
+                if (menu.value === "all")
+                    localStorage.removeItem(key);
+                else
+                    localStorage.setItem(key, menu.value);
+            }
+            catch {
+                /* Keep the in-memory selection. */
+            }
+            const card = cards.get(id);
+            if (card?.show === menu)
+                redraw(card);
+        };
+        return menu;
+    }
+    function pauseKey(e) {
+        // ReceivedAt is assigned on the local server, including for events
+        // that lack an upstream ID. It is stable across a new SSE snapshot.
+        return e.receivedAt + "|" + e.kind + "|" + (e.eventID || "");
+    }
+    const activity = new Set([
+        "join",
+        "like",
+        "follow",
+        "share",
+        "level_up",
+        "stream_start",
+    ]);
+    const comments = new Set([
+        "text",
+        "message",
+        "super_chat",
+        "paid_message",
+        "emotion",
+    ]);
+    const support = new Set([
+        "gift",
+        "gift_notice",
+        "cheer",
+        "membership",
+        "subscription",
+        "super_chat",
+        "super_sticker",
+        "paid",
+        "paid_message",
+        "promotion",
+    ]);
+    function matches(card, e) {
+        if (card.paused && !card.paused.has(pauseKey(e)))
+            return false;
+        switch (card.show.value) {
+            case "quiet":
+                if (activity.has(e.kind))
+                    return false;
+                break;
+            case "chat":
+                if (!comments.has(e.kind))
+                    return false;
+                break;
+            case "support":
+                if (!support.has(e.kind))
+                    return false;
+                break;
+        }
         return (!query ||
             [
                 e.authorName,
@@ -497,7 +584,7 @@ var ExtraRooms;
             nav: entry,
             session: "",
             active: false,
-            paused: false,
+            show: messageFilter(id),
             pending: 0,
             queue: [],
         };
@@ -522,11 +609,17 @@ var ExtraRooms;
             root.append(hint);
         }
         const pause = button(I18n.t("暂停"), async () => {
-            card.paused = !card.paused;
+            card.paused = card.paused
+                ? undefined
+                : new Set((buffer.get(id) || [])
+                    .filter((e) => belongsTo(card, e))
+                    .map(pauseKey));
+            pause.setAttribute("aria-pressed", String(!!card.paused));
             pause.textContent = card.paused ? I18n.t("继续") : I18n.t("暂停");
             if (!card.paused)
                 redraw(card);
         });
+        pause.setAttribute("aria-pressed", "false");
         const open = button(I18n.t("悬浮窗"), async () => {
             const data = await http("/api/overlay");
             if (!data.supported)
@@ -551,7 +644,7 @@ var ExtraRooms;
                 await command("remove");
         }));
         options.append(group);
-        tools.append(pause, open, options);
+        tools.append(card.show, pause, open, options);
         root.append(list, tools);
         el("extended-chat-lanes").append(root);
         cards.set(id, card);
@@ -571,6 +664,9 @@ var ExtraRooms;
             follow: text("关注", "Follow", "追蹤"),
             like: text("点赞", "Like", "按讚"),
             share: text("分享", "Share", "分享"),
+            join: text("进房", "Joined", "進房"),
+            gift_notice: text("礼物播报", "Gift notice", "禮物播報"),
+            stream_start: text("开播", "Live", "開播"),
             promotion: text("应援", "Promotion", "應援"),
             emotion: text("表情", "Emote", "表情"),
             level_up: text("升级", "Level up", "升級"),
@@ -610,7 +706,8 @@ var ExtraRooms;
         else
             body.append(EmotePacks.render(e));
         line.append(body);
-        if (e.emotes && !e.text.includes(e.emotes))
+        if (e.emotes &&
+            !e.emotes.split(/\s+/).every((token) => e.text.includes(token)))
             line.append(node("small", "extra-emotes", e.emotes));
         for (const v of [
             e.amount && e.amount.decimal + " " + e.amount.currency,
@@ -639,7 +736,7 @@ var ExtraRooms;
         card.queue = [];
         card.list.replaceChildren();
         for (const e of buffer.get(card.site.id) ?? [])
-            if (belongsTo(card, e) && matches(e))
+            if (belongsTo(card, e) && matches(card, e))
                 card.list.append(message(e));
         card.list.scrollTop = card.list.scrollHeight;
     }
@@ -677,7 +774,7 @@ var ExtraRooms;
             redraw(c);
             return;
         }
-        if (c.paused || !matches(e))
+        if (c.paused || !matches(c, e))
             return;
         c.queue.push(e);
         if (c.queue.length > cap)

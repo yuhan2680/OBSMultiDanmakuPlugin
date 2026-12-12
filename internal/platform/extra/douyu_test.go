@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"encoding/binary"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -63,8 +64,22 @@ func TestDouyuLiveRead(t *testing.T) {
 	defer cancel()
 	start := time.Now()
 	var connected time.Time
-	var count int
-	err := Douyu(ctx, chat.Config{Room: room}, func(chat.Event) { count++ }, func(s, _ string) {
+	var count, gifts, named, combos int
+	missing := map[string]int{}
+	err := Douyu(ctx, chat.Config{Room: room}, func(e chat.Event) {
+		count++
+		if e.Kind == "gift" {
+			gifts++
+			if strings.HasPrefix(e.Text, "送出 ") {
+				named++
+			} else if id, ok := strings.CutPrefix(e.Text, "礼物 #"); ok && douyuID(id) {
+				missing[id]++
+			}
+			if strings.Contains(e.SourceUnits, "连击") {
+				combos++
+			}
+		}
+	}, func(s, _ string) {
 		if s == "CONNECTED" {
 			connected = time.Now()
 		}
@@ -74,8 +89,112 @@ func TestDouyuLiveRead(t *testing.T) {
 	}
 	window := time.Since(connected)
 	t.Logf("public room login %.2fs, connected %.2fs, displayed event count %d", connected.Sub(start).Seconds(), window.Seconds(), count)
+	t.Logf("gifts %d, named %d, with combo counter %d", gifts, named, combos)
+	t.Logf("unlisted public gift type counts: %v", missing)
 	if !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, chat.ErrEnded) {
 		t.Fatal(err)
+	}
+}
+
+func TestDouyuLiveCatalog(t *testing.T) {
+	room := os.Getenv("MULTISTREAM_TEST_DOUYU_ROOM")
+	if room == "" {
+		t.Skip("set MULTISTREAM_TEST_DOUYU_ROOM to check the public gift list")
+	}
+	gifts := douyuGifts(t.Context(), room)
+	if len(gifts) == 0 {
+		t.Fatal("no public gifts returned")
+	}
+	props := douyuProps(t.Context(), room)
+	if len(props) == 0 {
+		t.Fatal("no global prop names returned")
+	}
+	t.Logf("public gift catalog contains %d room gifts and %d global props", len(gifts), len(props))
+}
+
+func TestDouyuPropList(t *testing.T) {
+	const good = `DYConfigCallback({"error":0,"callback":"propGiftConfig","data":{"1582":{"name":"小怪兽","pc":42},"0":{"name":"invalid"},"3":{"name":"hidden\nname"},"20462":{"name":"星星"}}});`
+	for _, bad := range []string{good + "alert(1);", strings.Replace(good, "DYConfigCallback", "other", 1), strings.Replace(good, "propGiftConfig", "wrong", 1), strings.Replace(good, ":0", ":1", 1), strings.Replace(good, "});", "},{});", 1)} {
+		if len(decodeDouyuProps([]byte(bad))) > 0 {
+			t.Error("accepted invalid prop response")
+		}
+	}
+	props := decodeDouyuProps([]byte(good))
+	if len(props) != 2 || props["1582"].Name != "小怪兽" || props["1582"].PriceInfo.Price != "" {
+		t.Fatal(props)
+	}
+	old := client
+	saved := cachedProps.Swap(nil)
+	defer func() { client = old; cachedProps.Store(saved) }()
+	calls := 0
+	client = &http.Client{Transport: fixtureTransport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		if r.Method != "GET" || r.URL.String() != douyuPropsURL {
+			t.Error("external destination changed")
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(good))}, nil
+	})}
+	for _, primaryFirst := range []bool{false, true} {
+		gifts := douyuCatalog{}
+		primary := douyuUpdate{true, douyuCatalog{"1582": {Name: "房间赠礼"}}}
+		if primaryFirst {
+			gifts.merge(primary)
+		}
+		gifts.merge(douyuUpdate{false, douyuProps(t.Context(), "42")})
+		if !primaryFirst {
+			gifts.merge(primary)
+		}
+		if gifts["1582"].Name != "房间赠礼" || gifts["20462"].Name != "星星" {
+			t.Fatal(gifts)
+		}
+	}
+	if calls != 1 || cachedProps.Load().props["1582"].Name != "小怪兽" {
+		t.Fatal("cache missed or overwritten")
+	}
+}
+
+func TestDouyuCatalog(t *testing.T) {
+	old := client
+	defer func() { client = old }()
+	var calls int
+	body := `{"error":0,"data":{"giftList":[
+		{"id":20002,"name":"办卡","priceInfo":{"price":600,"priceType":"YUCHI"}},
+		{"id":"20006","name":" 赞 ","priceInfo":{"price":"10","priceType":"YUWAN"}},
+		{"id":"9","name":"测试","priceInfo":{"price":75,"priceType":"IGNORE"}},
+		{"id":13,"name":"abc\nxyz"},{"id":8,"name":" "},{"id":"99","priceInfo":"bad"},{"id":-7,"name":"异常"}
+	]}}`
+	client = &http.Client{Transport: fixtureTransport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		if r.Method != http.MethodGet || r.URL.String() != "https://gift.douyucdn.cn/api/gift/v3/web/list?rid=42" || r.Header.Get("Cookie") != "" || r.Header.Get("Authorization") != "" {
+			t.Error("unexpected catalog request")
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})}
+	if douyuGifts(t.Context(), "42&user=1") != nil || calls != 0 {
+		t.Fatal("invalid room reached the network")
+	}
+	gifts := douyuGifts(t.Context(), "42")
+	if len(gifts) != 3 || calls != 1 {
+		t.Fatal(gifts)
+	}
+	for _, tc := range []struct{ id, count, hits, name, units string }{
+		{"20002", "2", "7", "送出 办卡", "2 个 · 7 连击 · 标价 600 YUCHI/个"},
+		{"20006", "", "0", "送出 赞", "1 个 · 标价 10 YUWAN/个"},
+		{"9", "1", "-3", "送出 测试", "1 个"},
+		{"11", "12", "999999999999", "礼物 #11", "12 个"},
+		{"0", "1", "", "", ""}, {"-1", "1", "", "", ""}, {"20002", "4294967296", "", "", ""},
+		{"20002", "-2", "", "", ""}, {"20002", "0", "", "", ""},
+	} {
+		var got chat.Event
+		gifts.event("42", map[string]string{"type": "dgb", "gfid": tc.id, "gfcnt": tc.count, "hits": tc.hits}, func(e chat.Event) { got = e })
+		if got.Text != tc.name || got.SourceUnits != tc.units || got.Amount != nil || (tc.name == "") != (got.Kind == "") {
+			t.Errorf("%+v: %+v", tc, got)
+		}
+	}
+	for _, body = range []string{`{"error":1,"data":{"giftList":[{"id":1,"name":"x"}]}}`, `{"data":{"giftList":[{"id":1,"name":"x"}]}}`, `{"error":0,"data":{"giftList":[{"id":1,"name":"x"},{"id":1,"name":"other"}]}}`} {
+		if douyuGifts(t.Context(), "42") != nil {
+			t.Fatal("accepted failed or ambiguous response")
+		}
 	}
 }
 
@@ -124,12 +243,23 @@ func TestDouyuPublicSession(t *testing.T) {
 	defer srv.Close()
 	var events []chat.Event
 	var connected int
-	err := douyuSession(t.Context(), "ws"+strings.TrimPrefix(srv.URL, "http"), "00042", 10*time.Millisecond, func(e chat.Event) { events = append(events, e) }, func(s, _ string) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	var stopped bool
+	slowCatalog := func(ctx context.Context, room string) douyuCatalog {
+		if room != "42" {
+			t.Error("noncanonical catalog room")
+		}
+		<-ctx.Done()
+		stopped = true
+		return nil
+	}
+	err := douyuSession(ctx, "ws"+strings.TrimPrefix(srv.URL, "http"), "00042", 10*time.Millisecond, func(e chat.Event) { events = append(events, e) }, func(s, _ string) {
 		if s == "CONNECTED" {
 			connected++
 		}
-	})
-	if !errors.Is(err, chat.ErrEnded) || connected != 1 || len(events) != 2 {
+	}, slowCatalog)
+	if !stopped || ctx.Err() != nil || !errors.Is(err, chat.ErrEnded) || connected != 1 || len(events) != 2 {
 		t.Fatalf("session: %v connected=%d events=%v", err, connected, events)
 	}
 	e := events[0]
@@ -217,7 +347,7 @@ func TestDouyuRoomNotices(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := douyuEvent("42", fields, func(e chat.Event) { events = append(events, e) }); err != nil {
+		if err := (douyuCatalog{}).event("42", fields, func(e chat.Event) { events = append(events, e) }); err != nil {
 			t.Fatal(err)
 		}
 	}

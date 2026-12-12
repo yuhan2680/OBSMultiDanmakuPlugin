@@ -45,6 +45,8 @@ func TestBrowserModerationAndSourceChange(t *testing.T) {
   const next={...event,text:"new-protocol",protocol:"official"};
   // In a reconnect, the first snapshot may arrive before status.
   ExtraRooms.history([prev,next]);
+  check(rows()==="","new snapshot exposed while paused");
+  [...card().querySelectorAll("button")].find(b=>b.textContent==="继续").click();
   check(rows().includes(prev.text)&&!rows().includes(next.text),"mixed modes");
   const changed={...statusData,extraModes:{...statusData.extraModes,twitcasting:"official"}};
   ExtraRooms.update(changed);

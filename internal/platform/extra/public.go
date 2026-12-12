@@ -23,6 +23,10 @@ var client = &http.Client{Timeout: 12 * time.Second, CheckRedirect: func(*http.R
 var protocolError = fmt.Errorf("平台未返回有效的公开聊天数据，请检查房间或使用平台网页：%w", chat.ErrAction)
 
 func request(ctx context.Context, address string, data []byte, out any) error {
+	return requestWithDecoder(ctx, address, data, func(raw []byte) error { return json.Unmarshal(raw, out) })
+}
+
+func requestWithDecoder(ctx context.Context, address string, data []byte, decode func([]byte) error) error {
 	method := http.MethodGet
 	if data != nil {
 		method = http.MethodPost
@@ -51,7 +55,7 @@ func request(ctx context.Context, address string, data []byte, out any) error {
 		return fmt.Errorf("平台无法提供该房间的公开聊天（HTTP %d），请在网页核对：%w", resp.StatusCode, chat.ErrAction)
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, (2<<20)+1))
-	if err != nil || len(raw) > 2<<20 || json.Unmarshal(raw, out) != nil {
+	if err != nil || len(raw) > 2<<20 || decode(raw) != nil {
 		return protocolError
 	}
 	return nil

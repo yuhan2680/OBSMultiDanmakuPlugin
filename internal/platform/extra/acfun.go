@@ -81,15 +81,26 @@ func AcFun(ctx context.Context, c chat.Config, emit Emit, report Report) error {
 }
 
 func acEvent(room string, m ac.DanmuMessage) chat.Event {
-	e := chat.Event{RoomID: room}
+	e := chat.Event{Platform: "acfun", RoomID: room}
 	if t := m.GetSendTime(); t > 0 {
 		e.PublishedAt = time.UnixMilli(t).UTC()
 	}
 	if u := m.GetUserInfo(); u != nil {
 		e.AuthorName = u.Nickname
-		e.AuthorID = strconv.FormatInt(u.UserID, 10)
+		if u.UserID > 0 {
+			e.AuthorID = strconv.FormatInt(u.UserID, 10)
+		}
 		if u.Medal.ClubName != "" {
-			e.Badges = fmt.Sprintf("%s %d", u.Medal.ClubName, u.Medal.Level)
+			e.Badges = u.Medal.ClubName
+			if u.Medal.Level > 0 {
+				e.Badges += fmt.Sprintf(" %d", u.Medal.Level)
+			}
+		}
+		if u.ManagerType == ac.NormalManager {
+			if e.Badges != "" {
+				e.Badges += " · "
+			}
+			e.Badges += "房管"
 		}
 	}
 	switch v := m.(type) {
@@ -99,17 +110,48 @@ func acEvent(room string, m ac.DanmuMessage) chat.Event {
 			e.EventID = fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%s:%d:%s", e.AuthorID, v.SendTime, v.Content))))
 		}
 	case *ac.Gift:
-		e.Kind, e.Text = "gift", "送出 "+v.GiftName
+		if v.Count <= 0 || v.Combo < 0 {
+			return chat.Event{}
+		}
+		name := strings.TrimSpace(v.GiftName)
+		if name == "" {
+			if v.GiftID <= 0 {
+				return chat.Event{}
+			}
+			name = fmt.Sprintf("礼物 #%d", v.GiftID)
+		}
+		e.Kind, e.Text = "gift", "送出 "+name
 		e.SourceUnits = fmt.Sprintf("× %d", int64(v.Count)*int64(max(1, v.Combo)))
+		// A single combo ID is reused as the cumulative counter advances.
+		// Only deduplicate an exact repeat of the same step.
+		if v.ComboID != "" && v.GiftID > 0 && e.AuthorID != "" {
+			key := fmt.Sprintf("gift:%s:%d:%d:%d:%s", e.AuthorID, v.GiftID, v.Count, v.Combo, v.ComboID)
+			e.EventID = fmt.Sprintf("%x", sha256.Sum256([]byte(key)))
+		}
 		if v.PayWalletType == 1 && v.Value > 0 {
 			e.Amount = &chat.Money{Decimal: fmt.Sprintf("%d.%03d", v.Value/1000, v.Value%1000), Currency: "AC 币"}
 		}
+	case *ac.ThrowBanana:
+		if v.BananaCount <= 0 {
+			return chat.Event{}
+		}
+		e.Kind, e.Text, e.SourceUnits = "gift", "送出香蕉", fmt.Sprintf("× %d", v.BananaCount)
+	case *ac.Like:
+		e.Kind, e.Text = "like", "点赞"
+	case *ac.EnterRoom:
+		e.Kind, e.Text = "join", "进入直播间"
+	case *ac.ShareLive:
+		e.Kind, e.Text = "share", "分享了直播间"
 	case *ac.JoinClub:
+		if id := v.UperInfo.UserID; id != 0 && strconv.FormatInt(id, 10) != room {
+			return chat.Event{}
+		}
 		e.Kind, e.Text = "membership", "加入守护团"
 	case *ac.FollowAuthor:
 		e.Kind, e.Text = "follow", "关注了主播"
 	case *ac.RichText:
 		var b strings.Builder
+		var emotes []string
 		for _, part := range v.Segments {
 			switch p := part.(type) {
 			case *ac.RichTextUserInfo:
@@ -117,10 +159,17 @@ func acEvent(room string, m ac.DanmuMessage) chat.Event {
 			case *ac.RichTextPlain:
 				b.WriteString(p.Text)
 			case *ac.RichTextImage:
-				b.WriteString(p.AlternativeText)
+				if alt := strings.TrimSpace(p.AlternativeText); alt != "" {
+					b.WriteString(alt)
+					emotes = append(emotes, alt)
+				} else {
+					b.WriteString("[图片]")
+				}
 			}
 		}
-		e.Kind, e.Text = "text", b.String()
+		if b.Len() > 0 {
+			e.Kind, e.Text, e.Emotes = "text", b.String(), strings.Join(emotes, " ")
+		}
 	}
 	return e
 }
@@ -141,9 +190,13 @@ func AcFunWorker(room string) int {
 	enc := json.NewEncoder(os.Stdout)
 	var mu sync.Mutex
 	send := func(m ac.DanmuMessage) {
+		e := acEvent(room, m)
+		if e.Kind == "" {
+			return
+		}
 		mu.Lock()
 		defer mu.Unlock()
-		if enc.Encode(acEvent(room, m)) != nil {
+		if enc.Encode(e) != nil {
 			os.Exit(1)
 		}
 	}
@@ -164,6 +217,10 @@ func AcFunWorker(room string) int {
 	})
 	live.OnComment(func(_ *ac.AcFunLive, v *ac.Comment) { send(v) })
 	live.OnGift(func(_ *ac.AcFunLive, v *ac.Gift) { send(v) })
+	live.OnThrowBanana(func(_ *ac.AcFunLive, v *ac.ThrowBanana) { send(v) })
+	live.OnLike(func(_ *ac.AcFunLive, v *ac.Like) { send(v) })
+	live.OnEnterRoom(func(_ *ac.AcFunLive, v *ac.EnterRoom) { send(v) })
+	live.OnShareLive(func(_ *ac.AcFunLive, v *ac.ShareLive) { send(v) })
 	live.OnJoinClub(func(_ *ac.AcFunLive, v *ac.JoinClub) { send(v) })
 	live.OnRichText(func(_ *ac.AcFunLive, v *ac.RichText) { send(v) })
 	live.OnFollowAuthor(func(_ *ac.AcFunLive, v *ac.FollowAuthor) { send(v) })

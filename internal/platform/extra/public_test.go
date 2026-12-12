@@ -114,7 +114,58 @@ func TestAcFunEvents(t *testing.T) {
 		t.Fatal(g)
 	}
 	r := acEvent("8", &ac.RichText{Segments: []ac.RichTextSegment{&ac.RichTextPlain{Text: "hi"}, &ac.RichTextImage{AlternativeText: "!"}}})
-	if r.Text != "hi!" {
+	if r.Text != "hi!" || r.Emotes != "!" {
 		t.Fatal(r)
+	}
+}
+
+func TestAcFunInteractions(t *testing.T) {
+	u := ac.DanmuCommon{SendTime: 12345, UserInfo: ac.UserInfo{UserID: 1, Nickname: "Example", Medal: ac.MedalInfo{ClubName: "星光", Level: 3}, ManagerType: ac.NormalManager}}
+	for _, tc := range []struct {
+		msg  ac.DanmuMessage
+		kind string
+	}{
+		{(*ac.Like)(&u), "like"}, {(*ac.EnterRoom)(&u), "join"}, {(*ac.FollowAuthor)(&u), "follow"},
+		{&ac.ShareLive{DanmuCommon: u, SharePlatformIcon: "https://example.invalid/icon"}, "share"},
+		{&ac.JoinClub{JoinTime: u.SendTime, UperInfo: ac.UserInfo{UserID: 8}, FansInfo: u.UserInfo}, "membership"},
+		{&ac.ThrowBanana{DanmuCommon: u, BananaCount: 6}, "gift"},
+	} {
+		e := acEvent("8", tc.msg)
+		if e.Platform != "acfun" || e.Kind != tc.kind || e.PublishedAt.UnixMilli() != u.SendTime || e.Badges != "星光 3 · 房管" || e.AuthorID != "1" || e.AuthorName != "Example" || e.Amount != nil || strings.Contains(e.Text, "https:") || e.Text == "" || (e.Kind == "gift" && e.SourceUnits != "× 6") {
+			t.Errorf("unexpected %T: %+v", tc.msg, e)
+		}
+	}
+	for _, m := range []ac.DanmuMessage{&ac.ThrowBanana{BananaCount: -1}, &ac.Gift{Count: 1, Combo: -1}, &ac.Gift{Count: 0}, &ac.Gift{Count: 1}, &ac.JoinClub{UperInfo: ac.UserInfo{UserID: 99}}, &ac.RichText{}} {
+		if e := acEvent("8", m); e.Kind != "" {
+			t.Fatalf("accepted invalid %T: %+v", m, e)
+		}
+	}
+	r := acEvent("8", &ac.RichText{Segments: []ac.RichTextSegment{
+		&ac.RichTextUserInfo{UserInfo: u.UserInfo}, &ac.RichTextImage{Pictures: []string{"https://example.invalid/ignored"}},
+		&ac.RichTextPlain{Text: "hi"}, &ac.RichTextImage{AlternativeText: "[茶]"},
+	}})
+	if r.AuthorID != "1" || r.Text != "Example[图片]hi[茶]" || r.Emotes != "[茶]" {
+		t.Fatal(r)
+	}
+}
+
+func TestAcFunGiftSteps(t *testing.T) {
+	g := &ac.Gift{DanmuCommon: ac.DanmuCommon{UserInfo: ac.UserInfo{UserID: 14}}, ComboID: "test-combo", Count: 2, Combo: 1, Value: 2, GiftDetail: ac.GiftDetail{GiftID: 2, PayWalletType: 2}}
+	first := acEvent("8", g)
+	if first.Amount != nil || first.SourceUnits != "× 2" || first.Text != "送出 礼物 #2" || first.EventID == "" || strings.Contains(first.EventID, "test-combo") {
+		t.Fatal(first)
+	}
+	if first.EventID != acEvent("8", g).EventID {
+		t.Fatal("repeat changed identity")
+	}
+	g.Combo++
+	second := acEvent("8", g)
+	if second.EventID == first.EventID || second.SourceUnits != "× 4" || second.Amount != nil {
+		t.Fatal(second)
+	}
+	g.UserID = 0
+	anonymous := acEvent("8", g)
+	if anonymous.EventID != "" || anonymous.AuthorID != "" {
+		t.Fatal("anonymous gifts must not be combined")
 	}
 }

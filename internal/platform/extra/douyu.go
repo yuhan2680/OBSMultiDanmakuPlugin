@@ -5,13 +5,16 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/coder/websocket"
@@ -42,10 +45,136 @@ var douyuHTTP = func() *http.Client {
 // Douyu joins the public barrage group as a read-only guest. All outbound
 // packet bodies consist of fixed protocol commands and a canonical room ID.
 func Douyu(ctx context.Context, c chat.Config, emit Emit, report Report) error {
-	return douyuSession(ctx, douyuEndpoint, c.Room, 45*time.Second, emit, report)
+	return douyuSession(ctx, douyuEndpoint, c.Room, 45*time.Second, emit, report, douyuGifts, douyuProps)
 }
 
-func douyuSession(ctx context.Context, endpoint, room string, heartbeat time.Duration, emit Emit, report Report) error {
+type douyuGift struct {
+	ID        json.Number
+	Name      string
+	PriceInfo struct {
+		Price     json.Number
+		PriceType string
+	}
+}
+
+type douyuCatalog map[string]douyuGift
+
+// Public room catalog. A network error, malformed entry, or an early gift
+// must not stop the chat socket or cause us to guess the item's identity.
+func douyuGifts(ctx context.Context, room string) douyuCatalog {
+	var result struct {
+		Error *int
+		Data  struct{ GiftList []json.RawMessage }
+	}
+	if !douyuID(room) {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	if request(ctx, "https://gift.douyucdn.cn/api/gift/v3/web/list?rid="+room, nil, &result) != nil ||
+		result.Error == nil || *result.Error != 0 || len(result.Data.GiftList) > 4096 {
+		return nil
+	}
+	catalog := make(douyuCatalog, len(result.Data.GiftList))
+	for _, raw := range result.Data.GiftList {
+		var g douyuGift
+		if json.Unmarshal(raw, &g) != nil {
+			continue
+		}
+		id := g.ID.String()
+		g.Name = strings.TrimSpace(g.Name)
+		if !douyuID(id) || !douyuName(g.Name) {
+			continue
+		}
+		if old, exists := catalog[id]; exists && old != g {
+			return nil
+		}
+		catalog[id] = g
+	}
+	return catalog
+}
+
+func douyuName(s string) bool {
+	return s != "" && len(s) <= 160 && strings.IndexFunc(s, unicode.IsControl) < 0
+}
+
+const douyuPropsURL = "https://webconf.douyucdn.cn/resource/common/prop_gift_list/prop_gift_config.json"
+
+type douyuPropCache struct {
+	until time.Time
+	props douyuCatalog
+}
+
+var cachedProps atomic.Pointer[douyuPropCache]
+
+// The cross-room public prop list complements the room-specific paid gifts.
+// Cache just the display names so reconnects do not repeatedly fetch the list.
+// A JSONP wrapper is data: only accept the known callback and a single JSON value.
+func douyuProps(ctx context.Context, _ string) douyuCatalog {
+	if entry := cachedProps.Load(); entry != nil && time.Now().Before(entry.until) {
+		return entry.props
+	}
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	var props douyuCatalog
+	err := requestWithDecoder(ctx, douyuPropsURL, nil, func(raw []byte) error {
+		props = decodeDouyuProps(raw)
+		if len(props) == 0 {
+			return protocolError
+		}
+		return nil
+	})
+	if err != nil {
+		return nil
+	}
+	cachedProps.Store(&douyuPropCache{time.Now().Add(time.Hour), props})
+	return props
+}
+
+func decodeDouyuProps(raw []byte) douyuCatalog {
+	raw, ok := bytes.CutPrefix(bytes.TrimSpace(raw), []byte("DYConfigCallback("))
+	if !ok {
+		return nil
+	}
+	raw, ok = bytes.CutSuffix(raw, []byte(");"))
+	var envelope struct {
+		Error    *int
+		Callback string
+		Data     map[string]struct{ Name string }
+	}
+	if !ok || json.Unmarshal(raw, &envelope) != nil || envelope.Error == nil || *envelope.Error != 0 || envelope.Callback != "propGiftConfig" || len(envelope.Data) > 8192 {
+		return nil
+	}
+	props := make(douyuCatalog, len(envelope.Data))
+	for id, p := range envelope.Data {
+		if name := strings.TrimSpace(p.Name); douyuID(id) && douyuName(name) {
+			props[id] = douyuGift{ID: json.Number(id), Name: name}
+		}
+	}
+	return props
+}
+
+type douyuLoader func(context.Context, string) douyuCatalog
+
+type douyuUpdate struct {
+	primary bool
+	items   douyuCatalog
+}
+
+func (gifts douyuCatalog) merge(update douyuUpdate) {
+	for id, g := range update.items {
+		if _, ok := gifts[id]; !ok || update.primary {
+			gifts[id] = g
+		}
+	}
+}
+
+func douyuID(value string) bool {
+	n, err := strconv.ParseUint(value, 10, 63)
+	return err == nil && n > 0 && strconv.FormatUint(n, 10) == value
+}
+
+func douyuSession(ctx context.Context, endpoint, room string, heartbeat time.Duration, emit Emit, report Report, catalogs ...douyuLoader) error {
 	id, err := strconv.ParseUint(room, 10, 63)
 	if err != nil || id == 0 {
 		return fmt.Errorf("请填写斗鱼直播间的数字房间号：%w", chat.ErrAction)
@@ -69,6 +198,8 @@ func douyuSession(ctx context.Context, endpoint, room string, heartbeat time.Dur
 		return err
 	}
 	loggedIn := false
+	gifts := make(douyuCatalog)
+	loaded := make(chan douyuUpdate, len(catalogs))
 	loginDeadline := time.Now().Add(12 * time.Second)
 	for {
 		deadline := loginDeadline
@@ -106,6 +237,13 @@ func douyuSession(ctx context.Context, endpoint, room string, heartbeat time.Dur
 				}
 				loggedIn = true
 				report("CONNECTED", "")
+				for i, load := range catalogs {
+					workers.Add(1)
+					go func() {
+						defer workers.Done()
+						loaded <- douyuUpdate{primary: i == 0, items: load(active, room)}
+					}()
+				}
 				workers.Add(1)
 				go func() {
 					defer workers.Done()
@@ -125,7 +263,10 @@ func douyuSession(ctx context.Context, endpoint, room string, heartbeat time.Dur
 				}()
 			default:
 				if loggedIn {
-					return douyuEvent(room, fields, emit)
+					for len(loaded) > 0 {
+						gifts.merge(<-loaded)
+					}
+					return gifts.event(room, fields, emit)
 				}
 			}
 			return nil
@@ -191,7 +332,7 @@ func douyuFields(body string) (map[string]string, error) {
 	return fields, nil
 }
 
-func douyuEvent(room string, m map[string]string, emit Emit) error {
+func (gifts douyuCatalog) event(room string, m map[string]string, emit Emit) error {
 	if rid := m["rid"]; rid != "" && rid != room {
 		return nil
 	}
@@ -211,11 +352,23 @@ func douyuEvent(room string, m map[string]string, emit Emit) error {
 			count = "1"
 		}
 		n, err := strconv.ParseUint(count, 10, 32)
-		if err != nil || n == 0 || m["gfid"] == "" {
+		if err != nil || n == 0 || !douyuID(m["gfid"]) {
 			return nil
 		}
 		e.Kind, e.Text = "gift", "礼物 #"+m["gfid"]
 		e.SourceUnits = strconv.FormatUint(n, 10) + " 个"
+		if hits, err := strconv.ParseUint(m["hits"], 10, 32); err == nil && hits > 1 {
+			e.SourceUnits += fmt.Sprintf(" · %d 连击", hits)
+		}
+		if g, ok := gifts[m["gfid"]]; ok {
+			e.Text = "送出 " + g.Name
+			// Catalog price in the provider's raw denomination. It isn't a
+			// transaction amount. Combo counters are cumulative, not invoices.
+			unit := g.PriceInfo.PriceType
+			if price, err := g.PriceInfo.Price.Int64(); err == nil && price > 0 && (unit == "YUCHI" || unit == "YUWAN") {
+				e.SourceUnits += fmt.Sprintf(" · 标价 %d %s/个", price, unit)
+			}
+		}
 	case "spbc":
 		// Some site-wide broadcasts concern a different receiving room.
 		if m["drid"] != room || m["gn"] == "" {

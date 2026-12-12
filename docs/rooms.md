@@ -4,6 +4,8 @@
 
 每个平台可连接一个房间。可以点击左侧平台名定位房间，按用户名或内容搜索，暂停滚动，打开独立 Windows 悬浮窗，或从「更多」导出 TXT、CSV、JSON。扩展聊天栏显示最近 500 条消息，所有来源共用 5,000 条的本机内存记录。切换房间会断开当前平台的旧连接并清理旧消息。移除房间会一并删除保存的房间标识。
 
+每个房间的消息列表下方可以选择「只看聊天」「隐藏进房等动态」或「礼物与会员」。醒目留言在聊天和礼物两种视图中都显示。选择按平台保存在当前浏览器，只影响这一栏，不会改变悬浮窗和导出内容。暂停期间仍会移除已撤回的消息。
+
 ## 选择接收方式
 
 粘贴扩展房间链接后，等到显示 **已识别**，可在链接下方先选协议再连接。已添加的房间可直接展开 **接入协议**。选好后点击 **应用设置**，再点房间旁的连接按钮。更改会断开旧连接并清空本房间记录，程序会为当前方案记住选择。遇到限流、权限不足或站点改版时，请核对平台规则，再决定是否手动改用另一种方式。
@@ -25,14 +27,14 @@
 
 | 站点 | 链接示例 | 目前接收的内容 |
 | --- | --- | --- |
-| AcFun | `live.acfun.cn/live/123456` | 使用主播 UID。文字、礼物、守护团、关注和富文本。连接时会临时启动一个同名子进程，断开后结束。 |
+| AcFun | `live.acfun.cn/live/123456` | 使用主播 UID。支持评论、礼物连击、投蕉、守护团、房管和粉丝徽章、富文本表情、关注、点赞、进房及分享。连接时会临时启动一个同名子进程，断开后结束。 |
 | NicoNico 生放送 | `live.nicovideo.jp/watch/lv123456789` 或 `nico.ms/lv123456789` | 需要允许访客进入的直播节目。可读实时评论、徽章、礼物、应援、表情文字、会员和关注通知。应援的「合計」指整场累计，只有旧版消息可单列当次点数。 |
 | SHOWROOM | `www.showroom-live.com/r/room_name` 或 `www.showroom-live.com/room/profile?room_id=123` | 显示最近评论，再用 WebSocket 接收新评论和礼物。点数是目录里每件礼物的标称值，未知礼物保留编号。另可选择每 5 秒轮询评论，高峰时可能遗漏。 |
 | Kick | `kick.com/channel` 或 `kick.com/popout/channel/chat` | 公开聊天、徽章、原生表情、撤回、清屏、订阅、赠订、频道奖励及 KICKs 礼物。礼物依赖平台提供对应的附加频道。 |
 | CHZZK（치지직） | `chzzk.naver.com/live/0123456789abcdef0123456789abcdef` | 使用完整频道标识。支持公开聊天、徽章、表情标识、赞助、订阅和可匹配的撤回。 |
-| 斗鱼 | `www.douyu.com/123456` | 文字、徽章、礼物、酬勤、进房和开关播事件。请用数字房间号。 |
+| 斗鱼 | `www.douyu.com/123456` | 文字、徽章、礼物、酬勤、进房和开关播事件。按数字房间号查询礼物名称。名称未查到时显示编号。数量、连击与平台原单位的单件标价分开显示，标价不能用来判断实付金额。 |
 
-这些站点使用各自的公开网页协议，随站点变更可能失效。协议线索与依赖包括 [AcFun danmu](https://github.com/orzogc/acfundanmu)、[NicoNico 消息定义](https://github.com/n-air-app/nicolive-comment-protobuf)、[NDGRClient](https://github.com/tsukumijima/NDGRClient)、[SHOWROOM 评论](https://github.com/wlerin/showroom/blob/master/showroom/api/endpoints/live.py)、[实时订阅格式](https://qiita.com/TYoichiro/items/535137094d6ca413b10f)、[Kick 消息](https://github.com/malithedeveloper/streamer-bot-kick-socket/blob/main/docs/WEBSOCKET-EVENTS.md)、[Kick 的分频道事件记录](https://github.com/AnisAbdellatif/kicksdk/blob/main/docs/KICK.md)、[CHZZK 客户端](https://github.com/kimcore/chzzk)、[CHZZK 消息格式](https://github.com/hypn4/chzzk-python/blob/main/docs/unofficial-chat-websocket-protocol.md) 和 [斗鱼弹幕](https://github.com/Kexiii/pydouyu)。
+这些站点使用各自的公开网页协议，随站点变更可能失效。协议线索与依赖包括 [AcFun danmu](https://github.com/orzogc/acfundanmu)、[NicoNico 消息定义](https://github.com/n-air-app/nicolive-comment-protobuf)、[NDGRClient](https://github.com/tsukumijima/NDGRClient)、[SHOWROOM 评论](https://github.com/wlerin/showroom/blob/master/showroom/api/endpoints/live.py)、[实时订阅格式](https://qiita.com/TYoichiro/items/535137094d6ca413b10f)、[Kick 消息](https://github.com/malithedeveloper/streamer-bot-kick-socket/blob/main/docs/WEBSOCKET-EVENTS.md)、[Kick 的分频道事件记录](https://github.com/AnisAbdellatif/kicksdk/blob/main/docs/KICK.md)、[CHZZK 客户端](https://github.com/kimcore/chzzk)、[CHZZK 消息格式](https://github.com/hypn4/chzzk-python/blob/main/docs/unofficial-chat-websocket-protocol.md)、[斗鱼弹幕](https://github.com/Kexiii/pydouyu)、[房间礼物目录](https://gift.douyucdn.cn/api/gift/v3/web/list?rid=9999)和[全站道具目录](https://webconf.douyucdn.cn/resource/common/prop_gift_list/prop_gift_config.json)。
 
 ## 从浏览器接收公开评论
 
