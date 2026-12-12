@@ -1,5 +1,7 @@
 # 本机数据使用与撤销授权
 
+仅在主动启动「实播联调」时，程序新建临时目录并强制在内存中保留凭据。退出后清理临时方案，并在启动目录或用户目录生成本机 JSON 报告，包含系统与版本、开始时间、时长、连接与授权计数、核对项和退出结果。报告不包含账号、密钥、房间、聊天正文或端口号，不会自动上传。请自行删除不再需要的报告。意外断电或强制结束可能留下临时设置。
+
 OBS 多平台直播台由主播在自己的设备上运行。设置、凭据引用和窗口位置保存在当前用户的配置目录。平台推流地址和密钥、API Key、身份码及 OAuth 令牌由系统凭据库保存，选择「仅用于本次运行」时保存在进程内存中。OBS WebSocket 配对密码只用于当前连接。
 
 启用输出后，应用直接向所选接入点发送 OBS 音视频。连接聊天时，应用向选定的平台请求该房间及授权所需的频道、场次或消息数据，并在本机显示来源、用户名、消息和平台返回的富事件。自动等待开播等选项会在后台查询已选平台。授权读取推流信息、手动发言和回复均为独立操作。上传、分享或更改直播间可见范围由主播在相应创作后台控制。
@@ -20,6 +22,8 @@ OBS 多平台直播台由主播在自己的设备上运行。设置、凭据引�
 
 ## 繁體中文
 
+僅在主動啟動「實播聯調」時，程式建立暫存目錄，憑證只保留在記憶體中。退出後清理暫存方案，並在啟動目錄或使用者目錄產生本機 JSON 報告，包含系統和版本、開始時間、時長、連線與授權計數、核對項目及退出結果。報告不含帳戶、金鑰、房間、聊天內容或連接埠號碼，不會自動上傳。請自行刪除不再需要的報告。強制結束可能留下暫存設定。
+
 確認撤銷 Google 或 Twitch 授權時，本機會中斷該路聊天、清除訊息、關閉串流資訊讀取。成功重新授權、更換應用程式 ID 或撤銷時，會移除舊授權取得的欄位並停用使用這些欄位的轉推。手填值及舊版無來源紀錄的值會保留。網路失敗時會保留權杖供重試，請在帳戶後台核對授權狀態。如要讓原串流金鑰失效，請在平台重設。
 
 使用 N Air 或本機接收時，只有持有本次配對資訊的程式才能提交事件。選用 TikFinity 時會連線至本機執行的第三方應用程式。請核對帳戶和來源，並在使用前瞭解該程式與平台共用的資料。停止本機接收後，請視需要另行關閉外部工具。
@@ -35,6 +39,8 @@ OBS 多平台直播台由主播在自己的设备上运行。设置、凭据引�
 嗶哩嗶哩 Web 登入資料與推流金鑰採用相同的儲存方式。AcFun 訪客連線由獨立子程序執行。擴充平台的房間識別碼和協定選擇隨方案儲存和匯出，官方介面憑證預設僅於本次執行保留。瀏覽器擴充功能只在手動開啟後轉送所選公開區域的新增作者、留言文字和自選的互動類型、訊息編號、徽章、表情文字、金額、單位及撤回標記，不讀取 Cookie。請勿選取私聊、付費區域或個人資料。停止接收或切換方案會結束該次接收。
 
 ## English
+
+Only an explicitly requested live check creates an isolated profile and forces credentials to stay in memory. On exit, the supervisor removes the temporary profile and saves a JSON report in the launch folder or home directory. It contains the OS and build, start time, durations, connection and authorization counters, manual checks and shutdown results. Account and room IDs, credentials, messages and port numbers are excluded. Reports stay local until you choose to share or delete them. An abrupt termination may leave temporary settings behind.
 
 If you select an official webhook service, the authorized platform sends chat, interactions and public user details to the server you choose. The server keeps a temporary in-memory queue for the paired desktop and the configured channel. Disconnecting clears the queue and requests removal of any subscriptions created for this connection. Use only a server you trust.
 

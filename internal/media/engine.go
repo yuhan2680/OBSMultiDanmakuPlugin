@@ -56,6 +56,9 @@ type Status struct {
 }
 
 type TargetStatus struct {
+	// Generation lets local sampling distinguish two different publishers
+	// even if a disable/enable cycle fits between successive samples.
+	Generation   uint64      `json:"-"`
 	QueueBytes   int         `json:"queueBytes"`
 	QueueResets  int         `json:"queueResets"`
 	LatencyP95Ms int64       `json:"latencyP95Ms"`
@@ -273,7 +276,7 @@ func (e *Engine) resetTarget(t *target) {
 	if t.endpoint != nil {
 		state = "WAITING_FOR_INPUT"
 	}
-	t.status = TargetStatus{State: state, PlainRTMP: t.endpoint != nil && t.endpoint.Scheme == "rtmp"}
+	t.status = TargetStatus{Generation: t.status.Generation + 1, State: state, PlainRTMP: t.endpoint != nil && t.endpoint.Scheme == "rtmp"}
 	if t.blocked != "" {
 		t.status.State = "ACTION_REQUIRED"
 		t.status.Error = t.blocked

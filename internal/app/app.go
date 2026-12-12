@@ -16,6 +16,7 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/diagnostics"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/emotes"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/livecheck"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/media"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/obs"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/overlay"
@@ -39,8 +40,9 @@ type job struct {
 	callback       *oauth.CallbackReceiver
 }
 type App struct {
-	op              commandLock // setup commits acquire it with a cancellable context
-	mu              sync.Mutex  // session generations and chat state
+	Check           *livecheck.Tracker // nil outside an isolated -live-check session
+	op              commandLock        // setup commits acquire it with a cancellable context
+	mu              sync.Mutex         // session generations and chat state
 	root            context.Context
 	cancel          context.CancelFunc
 	store           *config.Store
@@ -85,6 +87,10 @@ func NewAtPort(store *config.Store, launch func(string) error, port int) *App {
 		a.recipients[id] = config.Random()
 		a.tokens[id] = new(sync.Mutex)
 		a.states[id] = State{"DISCONNECTED", ""}
+	}
+	if store.LiveCheck() {
+		a.Check = livecheck.New(time.Now())
+		a.inputWatch.Go(a.watchCheck)
 	}
 	a.inputWatch.Go(a.watchInput)
 	return a
@@ -164,6 +170,7 @@ func (a *App) Form() Form {
 	s := a.store.Settings()
 	f := Form{ProfileID: a.store.Profiles().Active, ExpectedRooms: make(map[string]string, len(s.Targets)), Version: s.Version, Port: s.Port, Automation: &s.Automation}
 	f.Revision = a.store.Revision()
+	f.SessionOnly = a.store.LiveCheck()
 	f.OBSRevision = a.store.SecretRevision("obs")
 	for _, t := range s.Targets {
 		f.ExpectedRooms[t.ID] = t.Room
@@ -449,6 +456,9 @@ func (a *App) armRelay() error {
 	if err = a.engine.Start(cfg.Port, key); err != nil {
 		return err
 	}
+	if a.Check != nil {
+		a.Check.Listen(cfg.Port)
+	}
 	clear(a.manualStop)
 	return nil
 }
@@ -544,6 +554,9 @@ func (a *App) stopJob(id string) {
 		<-j.done
 	}
 	a.mu.Lock()
+	if a.states[id].State == "CONNECTED" {
+		a.Check.Record(id, livecheck.ChatInterrupted)
+	}
 	a.states[id] = State{"DISCONNECTED", ""}
 	delete(a.setups, id)
 	a.mu.Unlock()
@@ -649,6 +662,7 @@ func (a *App) chatAction(id, action string, temporary bool) error {
 			} else {
 				a.resetEmotes()
 				a.Events.ForgetSource(id)
+				a.Check.Record(id, livecheck.Revoke)
 				report("DISCONNECTED", "授权已撤销")
 			}
 			return
@@ -667,6 +681,9 @@ func (a *App) newJob(id string, activeChat bool) (context.Context, *job, func(st
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		if a.jobs[id] == j && ctx.Err() == nil {
+			if a.states[id].State == "CONNECTED" && state != "CONNECTED" {
+				a.Check.Record(id, livecheck.ChatInterrupted)
+			}
 			a.states[id] = State{state, detail}
 		}
 	}
@@ -683,6 +700,9 @@ func (a *App) finishJob(id string, j *job) {
 
 func (a *App) runChat(ctx context.Context, t config.Target, c chat.Config, adapter source, report func(string, string)) {
 	id := t.ID
+	if id == "bilibili" && a.Check != nil {
+		c.Project = a.checkProject
+	}
 	run := adapter.run
 	if t.AutoLive {
 		run = adapter.runWhileLive
@@ -704,6 +724,9 @@ func (a *App) runChat(ctx context.Context, t config.Target, c chat.Config, adapt
 				e.Protocol = t.Mode
 				if e.Protocol == "" {
 					e.Protocol = "official"
+				}
+				if a.Check != nil && officialChat(t) {
+					a.Check.Record(id, livecheck.OfficialEvent)
 				}
 				a.Events.Publish(e)
 			}

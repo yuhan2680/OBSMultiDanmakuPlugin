@@ -123,6 +123,10 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           python scripts/smoke.py "$env:RUNNER_TEMP/multistream.exe"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python scripts/sync_clip.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python scripts/smoke.py --live-check "$env:RUNNER_TEMP/multistream.exe"
       - name: Check client report validation in PowerShell 5.1 and 7
         if: runner.os == 'Windows'
         shell: pwsh
@@ -181,6 +185,8 @@ jobs:
           Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber
           foreach ($arch in 'arm64','amd64') {
             python scripts/smoke.py --startup-only "$env:RUNNER_TEMP/windows/multistream-$arch.exe"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            python scripts/smoke.py --startup-only --live-check "$env:RUNNER_TEMP/windows/multistream-$arch.exe"
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
             & ./scripts/clean-windows/verify.ps1 -Executable "$env:RUNNER_TEMP/windows/multistream-$arch.exe" -ReportFile "$env:RUNNER_TEMP/windows-runtime-$arch.json" -EnvironmentType Hosted
           }

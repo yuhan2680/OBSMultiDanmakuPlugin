@@ -3,3 +3,4 @@
 /coverage.out
 node_modules/
 *.test.exe
+multistream-check-*.json

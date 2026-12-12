@@ -100,6 +100,10 @@ namespace Destinations {
     bindPaste(t?.id ?? "generic", url, key);
     const enable = choice(form, I18n.t("启用此目标"), t?.enabled),
       temporary = choice(form, I18n.t("新凭据仅用于本次运行"));
+    if (statusData?.liveCheck) {
+      temporary.checked = true;
+      temporary.disabled = true;
+    }
     const message = node("p", "error");
     message.setAttribute("role", "alert");
     const save = node("button", "save", I18n.t("保存"));

@@ -70,13 +70,18 @@ func startBrowser(t *testing.T, script string) browserFixture {
 
 func startBrowserAtSize(t *testing.T, script, size string) browserFixture {
 	t.Helper()
-	chrome := os.Getenv("MULTISTREAM_TEST_CHROME")
-	if chrome == "" {
-		t.Skip("set MULTISTREAM_TEST_CHROME to run the optional browser benchmark")
-	}
 	store, err := config.Open(t.TempDir(), false)
 	if err != nil {
 		t.Fatal(err)
+	}
+	return startWithStore(t, script, size, store)
+}
+
+func startWithStore(t *testing.T, script, size string, store *config.Store) browserFixture {
+	t.Helper()
+	chrome := os.Getenv("MULTISTREAM_TEST_CHROME")
+	if chrome == "" {
+		t.Skip("set MULTISTREAM_TEST_CHROME to run the optional browser benchmark")
 	}
 	controller := app.New(store, func(string) error { return nil })
 	t.Cleanup(controller.Close)

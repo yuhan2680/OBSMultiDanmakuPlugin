@@ -14,6 +14,8 @@ var ErrWaiting = errors.New("等待平台开播")
 var ErrLimited = errors.New("平台限流")
 
 type Config struct {
+	// Project records only the lifecycle of an authorized Bilibili project.
+	Project               func(ProjectStep)
 	Room, ClientID, AppID string
 	Mode                  string
 	SendEnabled           bool
@@ -33,6 +35,15 @@ type Config struct {
 }
 
 type Callback struct{ Code, State string }
+
+type ProjectStep uint8
+
+const (
+	ProjectStarted ProjectStep = iota
+	ProjectHeartbeat
+	ProjectEnded
+	ProjectUnconfirmed
+)
 
 type Event struct {
 	Platform    string    `json:"platform"`

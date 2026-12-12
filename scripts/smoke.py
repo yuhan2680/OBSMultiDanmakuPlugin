@@ -27,7 +27,7 @@ def wait_for(read, predicate, seconds=8):
     raise RuntimeError("Timed out waiting for expected state")
 
 
-def exercise(exe, folder, startup_only=False):
+def exercise(exe, folder, startup_only=False, live_check=False):
     ffmpeg = None if startup_only else shutil.which("ffmpeg")
     if not startup_only and not ffmpeg:
         raise RuntimeError("Install FFmpeg on the development machine to run this test")
@@ -42,9 +42,14 @@ def exercise(exe, folder, startup_only=False):
         if sys.platform == "darwin":
             config_home = folder / "Library" / "Application Support"
     started = time.monotonic()
-    with subprocess.Popen([copied, "-no-browser", "-ui-port", "0"], cwd=folder, env=env,
+    flags = ["-no-browser", "-ui-port", "0"]
+    if live_check:
+        flags.append("-live-check")
+        env.update(TEMP=str(folder), TMPDIR=str(folder), TMP=str(folder))
+    with subprocess.Popen([copied, *flags], cwd=folder, env=env,
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as app:
         encoder = None
+        csrf = ""
         try:
             links = queue.Queue()
 
@@ -75,9 +80,18 @@ def exercise(exe, folder, startup_only=False):
                 probe.bind(("127.0.0.1", 0))
                 port = probe.getsockname()[1]
             cfg = request("/api/config")
+            if live_check:
+                assert cfg["sessionOnly"]
+                assert request("/api/status")["liveCheck"]["schema"] == "multistream.live-check/v1"
+                cfg["sessionOnly"] = False  # the server enforces memory-only even with an outdated UI
+                cfg["targets"][0]["label"] = "fixture-private-label"
+                cfg["targets"][0]["secrets"] = {"streamKey": "fixture-private-key"}
+                mark = {"key": "visibility", "checked": True}
+                assert request("/api/live-check/mark", "POST", mark)["operatorChecks"]["visibility"]
+                assert not config_home.exists()
             cfg["port"] = port
             request("/api/config", "PUT", cfg)
-            key = request("/api/ingest/rotate", "POST", {"sessionOnly": True})["key"]
+            key = request("/api/ingest/rotate", "POST", {"sessionOnly": not live_check})["key"]
             request("/api/session/start", "POST", {})
             get_input = lambda: request("/api/status")["input"]
             assert get_input()["state"] == "LISTENING"
@@ -87,6 +101,8 @@ def exercise(exe, folder, startup_only=False):
                     pass
             else:
                 fixture = Path(__file__).resolve().parents[1] / "internal/media/testdata/avc-aac.flv"
+                if live_check:
+                    fixture = Path(__file__).resolve().parents[1] / "docs/media/sync.mp4"
                 encoder = subprocess.Popen([ffmpeg, "-nostdin", "-loglevel", "error", "-re",
                     "-stream_loop", "-1", "-i", str(fixture), "-t", "5", "-c", "copy",
                     "-f", "flv", f"rtmp://127.0.0.1:{port}/live/{key}"],
@@ -95,14 +111,32 @@ def exercise(exe, folder, startup_only=False):
                 assert encoder.wait(timeout=10) == 0
                 wait_for(get_input, lambda s: s["state"] == "WAITING_FOR_INPUT")
                 media = {"codec": receiving["codec"], "observed_input_bps": receiving["bitrate"]}
-            request("/api/session/stop", "POST", {})
-            assert get_input()["state"] == "IDLE"
-            settings = config_home / "OBSMultiDanmakuPlugin/instances" / str(url.port) / "settings.json"
-            assert key not in settings.read_text(encoding="utf-8")
+            if live_check:
+                # Leave the RTMP listener armed. The explicit Exit must release it.
+                settings, = folder.glob("multistream-live-check-*/session-*/settings.json")
+                raw = settings.read_text(encoding="utf-8")
+                assert key not in raw and "fixture-private-key" not in raw
+                assert all(v.startswith("ram-") for v in json.loads(raw)["credentialRefs"].values())
+                assert request("/api/config")["sessionOnly"]
+            else:
+                request("/api/session/stop", "POST", {})
+                assert get_input()["state"] == "IDLE"
+                settings = config_home / "OBSMultiDanmakuPlugin/instances" / str(url.port) / "settings.json"
+                assert key not in settings.read_text(encoding="utf-8")
             closing = time.monotonic()
             request("/api/exit", "POST", {})
             assert app.wait(timeout=10) == 0
             shutdown = time.monotonic() - closing
+            if live_check:
+                assert not config_home.exists() and not settings.exists()
+                report, = folder.glob("multistream-check-*.json")
+                raw = report.read_text(encoding="utf-8")
+                assert not any(v in raw for v in (key, token, csrf, "fixture-private", "rtmp://", "127.0.0.1"))
+                data = json.loads(raw)
+                assert data["operatorChecks"]["visibility"]
+                assert data["exit"]["withinLocalBudget"] and data["exit"]["mediaPortsReleased"] == 1
+                assert data["threeOutputs"]["totalMs"] == data["threeOfficialChats"]["totalMs"] == 0
+                media["live_check"] = data["exit"]
             return {"sha256": hashlib.sha256(copied.read_bytes()).hexdigest(),
                     "bytes": copied.stat().st_size, "startup_seconds": round(cold, 3),
                     **media,
@@ -111,6 +145,12 @@ def exercise(exe, folder, startup_only=False):
             if encoder and encoder.poll() is None:
                 encoder.kill()
                 encoder.wait()
+            if live_check and csrf and app.poll() is None:
+                try:
+                    request("/api/exit", "POST", {})
+                    app.wait(timeout=10)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
             if app.poll() is None:
                 app.kill()
                 app.wait()
@@ -119,12 +159,13 @@ def exercise(exe, folder, startup_only=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exe", type=Path, default=Path("dist/multistream.exe"), nargs="?")
+    parser.add_argument("--live-check", action="store_true", help="Verify an isolated session and its exit report")
     parser.add_argument("--startup-only", action="store_true",
                         help="Verify the standalone console, RTMP listener and exit without a test encoder")
     args = parser.parse_args()
     temp = tempfile.TemporaryDirectory()
     try:
-        result = exercise(args.exe.resolve(), Path(temp.name), args.startup_only)
+        result = exercise(args.exe.resolve(), Path(temp.name), args.startup_only, args.live_check)
     finally:
         # The Windows ARM x64 emulator can briefly retain the exited image.
         deadline = time.monotonic() + 15

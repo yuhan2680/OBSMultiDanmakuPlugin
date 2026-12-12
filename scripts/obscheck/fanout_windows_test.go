@@ -351,8 +351,17 @@ func (f *fanout) monitor(t *testing.T, ctx context.Context, controller *app.App)
 					t.Fatal("all three outputs must recover")
 				}
 				outputs := controller.Status()["outputs"].(map[string]media.TargetStatus)
+				record := controller.Check.Snapshot()
+				t.Logf("local three-output samples=%d total=%dms longest=%dms gaps=%d", record.Samples, record.Media.TotalMS, record.Media.LongestMS, record.Gaps)
+				if record.Media.TotalMS < (f.duration/2).Milliseconds() || record.Chat.TotalMS != 0 || record.Combined.TotalMS != 0 || record.Project.Starts != 0 {
+					t.Fatal("local media was not timed or counted as account acceptance")
+				}
 				for n, s := range f.sinks {
 					v := outputs[s.id]
+					channel := record.Channels[s.id]
+					if channel.WrittenBytes == 0 || channel.OfficialEvents != 0 || channel.Reconnects != v.Retries || n == 1 && channel.Resumptions < 1 {
+						t.Fatalf("%s: local observations do not match the forced reconnection: %+v", s.id, channel)
+					}
 					if v.State != "PUBLISHING" || v.QueueResets != 0 || v.Bitrate == 0 || v.LatencyP95Ms > 500 || (n != 1 && v.Retries != 0) {
 						t.Fatalf("%s output: %+v", s.id, v)
 					}

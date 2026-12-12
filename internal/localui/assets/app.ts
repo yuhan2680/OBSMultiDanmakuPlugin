@@ -48,6 +48,7 @@ type Output = {
 };
 type ChatStatus = { state: string; detail?: string };
 type Status = {
+  liveCheck?: LiveCheck.Report;
   configRevision?: string;
   extraRooms?: Record<string, string>;
   setups?: Partial<Record<Platform, RoomSetup.Progress>>;
@@ -424,6 +425,7 @@ function render(s: Status) {
   }
   statusData = s;
   if (s.csrf) csrf = s.csrf;
+  if (s.liveCheck) LiveCheck.update(s.liveCheck);
   const input = s.input;
   el("input-state").textContent = labelState(input.state || "IDLE");
   el("input-error").textContent = I18n.t(input.error || "");
@@ -1312,6 +1314,10 @@ function openSettings(which: Platform | "obs") {
   el("settings-error").hidden = true;
   if (which === "obs") buildOBS(body);
   else buildTarget(body, which);
+  if (statusData?.liveCheck) {
+    input("sessionOnly").checked = true;
+    input("sessionOnly").disabled = true;
+  }
   if (!dialog.open) dialog.showModal();
   el("save-settings").textContent =
     which !== "obs" && RoomSetup.continuing(which)

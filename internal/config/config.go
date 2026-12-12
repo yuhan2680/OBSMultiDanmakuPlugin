@@ -191,6 +191,7 @@ func (systemVault) Get(s, k string) (string, error) { return keyring.Get(s, k) }
 func (systemVault) Delete(s, k string) error        { return keyring.Delete(s, k) }
 
 type Store struct {
+	sessionOnly    bool
 	mu             sync.Mutex
 	revision       string
 	secretRevision map[string]string
@@ -219,6 +220,27 @@ func (s *Store) SecretRevision(id string) string {
 	defer s.mu.Unlock()
 	return s.secretRevision[id]
 }
+
+// OpenLiveCheck is deliberately fresh and cannot import a normal instance's
+// existing profiles or create system keyring records.
+func OpenLiveCheck(root string, port int) (*Store, error) {
+	dir, err := os.MkdirTemp(root, "session-")
+	if err != nil {
+		return nil, err
+	}
+	s, err := Open(dir, false)
+	if err != nil {
+		return nil, err
+	}
+	s.sessionOnly = true
+	cfg := s.Settings()
+	cfg.Port = port
+	if err = s.Update(&cfg, nil, true); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+func (s *Store) LiveCheck() bool { return s.sessionOnly }
 
 func Open(dir string, recoverFile bool) (*Store, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
@@ -457,6 +479,7 @@ func (s *Store) OAuthIngestFields(id string) map[string]bool {
 func (s *Store) update(settings *Settings, changes map[string]string, temporary, fromOAuth bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	temporary = temporary || s.sessionOnly
 	next := s.data
 	if settings != nil {
 		next.Settings = *settings

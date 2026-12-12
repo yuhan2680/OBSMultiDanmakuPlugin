@@ -16,6 +16,7 @@ TARGETS = {"amd64": ("x64", 0x8664), "arm64": ("ARM64", 0xAA64)}
 STATIC = {
     "README.md", "LICENSE", "TODO.md", "internal/localui/notices.txt",
     "internal/localui/sbom.json", "internal/localui/privacy.md",
+    "docs/media/sync.mp4",
     "scripts/clean-windows/prepare.ps1", "scripts/clean-windows/verify.ps1",
     "scripts/clean-windows/compare.ps1", "scripts/clean-windows/run.ps1",
 }
@@ -130,6 +131,7 @@ def main() -> None:
 4. 关闭网页后程序会继续运行。结束时请在控制台或系统托盘选择「退出」。
 
 使用说明见 README.md，更多平台的接入方法见 docs\\rooms.md。
+如需独立联调，双击「实播联调.cmd」。试播前核对平台可见范围和 OBS 场景。详见 docs\\live-acceptance.md。
 可选浏览器扩展在 extras\\browser-chat。普通使用无需执行 scripts 内的测试脚本。
 本地测试只需在程序里填写凭据。请勿在 Issues 中发送 Cookie、密钥或带有登录信息的截图。
 
@@ -137,7 +139,14 @@ def main() -> None:
 第三方清单、许可证和隐私说明见 internal\\localui。文件校验值见 SHA256SUMS。
 https://github.com/yuhan2680/OBSMultiDanmakuPlugin/tree/{commit}
 """
-        bundle = {**files, name: program, meta: metadata, "使用说明.txt": windows_text(help_text)}
+        launch = (
+            '@echo off\r\nsetlocal DisableDelayedExpansion\r\n'
+            'pushd "%~dp0" || exit /b 1\r\n'
+            f'"%~dp0{name}" -live-check\r\n'
+            'set "rc=%ERRORLEVEL%"\r\npopd\r\npause\r\nexit /b %rc%\r\n'
+        )
+        bundle = {**files, name: program, meta: metadata, "使用说明.txt": windows_text(help_text),
+                  "实播联调.cmd": launch.encode("ascii")}
         write_bundle(bundle, DIST / f"MultiDanmaku-{commit[:7]}-windows-{label.lower()}.zip")
 
 

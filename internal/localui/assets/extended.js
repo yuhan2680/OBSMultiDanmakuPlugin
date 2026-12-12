@@ -291,6 +291,10 @@ var ExtraRooms;
             : "Client Secret", "", "", "password");
         credential.maxLength = 2048;
         const temporary = checkbox(inputs, site.id + "-session", text("仅用于本次运行", "Only for this session", "僅用於本次執行"), true);
+        if (statusData?.liveCheck) {
+            temporary.checked = true;
+            temporary.disabled = true;
+        }
         const commit = async (clear) => {
             const official = select.value === "official" && !clear;
             const pair = official

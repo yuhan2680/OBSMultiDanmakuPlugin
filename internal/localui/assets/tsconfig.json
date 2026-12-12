@@ -13,6 +13,7 @@
     "i18n.ts",
     "emotes.ts",
     "app.ts",
+    "livecheck.ts",
     "bililive.ts",
     "views.ts",
     "controls.ts",

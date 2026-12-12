@@ -7,6 +7,7 @@ import (
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/livecheck"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/media"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/youtube"
 )
@@ -54,7 +55,11 @@ func (a *App) adoptIngest(t config.Target, base, key string, sessionOnly bool) e
 	}
 	// Match the setup wizard. Never redirect an active output to a new
 	// broadcast while the operator is only fetching settings.
-	return a.store.SaveOAuthIngest(nil, t.ID, base, key, sessionOnly)
+	if err := a.store.SaveOAuthIngest(nil, t.ID, base, key, sessionOnly); err != nil {
+		return err
+	}
+	a.Check.Record(t.ID, livecheck.Ingest)
+	return nil
 }
 
 // Discard only fetched fields. Explicit manual edits in this same transaction

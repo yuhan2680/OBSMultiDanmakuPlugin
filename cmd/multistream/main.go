@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/app"
@@ -31,7 +32,12 @@ func main() {
 		os.Exit(1)
 	}
 }
-func run() error {
+func run() (resultErr error) {
+	child := len(os.Args) > 1 && os.Args[1] == "-live-check-child"
+	if child {
+		os.Args = append(os.Args[:1], os.Args[2:]...)
+	}
+	check := flag.Bool("live-check", false, "独立实播联调，凭据只保存在内存，退出后写入脱敏报告")
 	uiPort := flag.Int("ui-port", config.UIPort, "本机控制台端口，其他端口使用独立的实例目录，0 由系统分配")
 	noBrowser := flag.Bool("no-browser", false, "在终端显示一次性控制台链接")
 	minimized := flag.Bool("minimized", false, "仅在 Windows 系统托盘启动")
@@ -39,6 +45,17 @@ func run() error {
 	autostart := flag.String("autostart", "", "Windows 登录时启动：on / off / status")
 	recoverSettings := flag.Bool("recover-settings", false, "备份现有设置文件，使用安全默认值")
 	flag.Parse()
+	if child && !*check {
+		return errors.New("缺少联调参数")
+	}
+	if *check {
+		if *autostart != "" || *recoverSettings {
+			return errors.New("联调不可修改登录启动或恢复常用设置")
+		}
+		if *uiPort == config.UIPort {
+			*uiPort = 17864
+		}
+	}
 	if *uiPort < 0 || *uiPort > 65535 {
 		return errors.New("控制台端口范围为 0 至 65535")
 	}
@@ -48,14 +65,20 @@ func run() error {
 		}
 		return startupCommand(*autostart)
 	}
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return errors.New("无法确定当前用户的配置目录")
+	if *check && !child {
+		return superviseCheck()
 	}
-	dir = filepath.Join(dir, config.Service)
+	var dir string
+	if !*check {
+		user, err := os.UserConfigDir()
+		if err != nil {
+			return errors.New("无法确定当前用户的配置目录")
+		}
+		dir = filepath.Join(user, config.Service)
+	}
 	addr := fmt.Sprintf("127.0.0.1:%d", *uiPort)
 	listener, err := net.Listen("tcp4", addr)
-	if *uiPort != config.UIPort {
+	if !*check && *uiPort != config.UIPort {
 		port := *uiPort
 		if err == nil {
 			port = listener.Addr().(*net.TCPAddr).Port
@@ -63,6 +86,9 @@ func run() error {
 		dir = filepath.Join(dir, "instances", strconv.Itoa(port))
 	}
 	if err != nil {
+		if *check {
+			return fmt.Errorf("联调端口 %d 已使用，请换一个 -ui-port 并核对 Twitch 应用回调地址", *uiPort)
+		}
 		if !*recoverSettings {
 			// A second double-click may overlap the first process's initialization.
 			for range 6 {
@@ -76,7 +102,17 @@ func run() error {
 		return fmt.Errorf("无法启动控制台，端口 %d 已占用。请检查占用程序，恢复设置前请先退出当前实例", *uiPort)
 	}
 	defer listener.Close()
-	store, err := config.Open(dir, *recoverSettings)
+	var store *config.Store
+	if *check {
+		store, err = checkStore()
+		if err == nil {
+			dir = store.Directory()
+			fmt.Println("独立实播联调 · 临时方案 · 不会自动开播。请在平台核对可见范围，使用专用 OBS 场景。")
+			fmt.Printf("Twitch 回调 http://localhost:%d/oauth/twitch\n", listener.Addr().(*net.TCPAddr).Port)
+		}
+	} else {
+		store, err = config.Open(dir, *recoverSettings)
+	}
 	if err != nil {
 		return err
 	}
@@ -84,12 +120,24 @@ func run() error {
 	defer stop()
 	addr = listener.Addr().String()
 	controller := app.NewAtPort(store, openBrowser, listener.Addr().(*net.TCPAddr).Port)
+	exit := stop
+	closed := false
+	if *check {
+		var requested atomic.Int64
+		exit = func() { requested.CompareAndSwap(0, time.Now().UnixNano()); stop() }
+		defer func() {
+			h := handoff{Report: controller.Check.Snapshot(), UIPort: listener.Addr().(*net.TCPAddr).Port, MediaPorts: controller.Check.Ports(), ExitRequestedNS: requested.Load(), Closed: closed}
+			if err := h.write(); err != nil {
+				resultErr = errors.New("本机联调记录写入失败")
+			}
+		}()
+	}
 	if store.Settings().Automation.ArmOnLaunch {
 		if err := controller.Session(true); err != nil {
 			fmt.Fprintln(os.Stderr, "自动待命未启动：", err)
 		}
 	}
-	ui := localui.New(controller, addr, stop)
+	ui := localui.New(controller, addr, exit)
 	server := &http.Server{Handler: ui, ReadTimeout: 10 * time.Second, ReadHeaderTimeout: 4 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10,
 		BaseContext: func(net.Listener) context.Context { return ctx }, ErrorLog: log.New(os.Stderr, "HTTP: ", 0)}
 	result := make(chan error, 1)
@@ -131,7 +179,7 @@ func run() error {
 			browse(false)
 		}
 	}()
-	actions := desktopActions{app: controller, browse: func() { browse(true) }, exit: stop}
+	actions := desktopActions{app: controller, browse: func() { browse(true) }, exit: exit}
 	var raised time.Time
 running:
 	for {
@@ -171,6 +219,7 @@ running:
 	}()
 	select {
 	case <-done:
+		closed = true
 	case <-time.After(9 * time.Second):
 		server.Close()
 		return errors.New("关闭超时，已结束本机连接，请在平台检查直播状态")

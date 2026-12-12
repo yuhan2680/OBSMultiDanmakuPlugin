@@ -35,10 +35,17 @@ func Run(ctx context.Context, c chat.Config, emit func(chat.Event), state func(s
 	}
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	s := session{api{apiBase, client, cred}, 20 * time.Second, 30 * time.Second, 75 * time.Second}
-	return s.run(ctx, c.Room, emit, state)
+	return s.runProject(ctx, c.Room, emit, state, c.Project)
 }
 
 func (s session) run(ctx context.Context, room string, emit func(chat.Event), state func(string, string)) (result error) {
+	return s.runProject(ctx, room, emit, state, nil)
+}
+
+func (s session) runProject(ctx context.Context, room string, emit func(chat.Event), state func(string, string), projectStep func(chat.ProjectStep)) (result error) {
+	if projectStep == nil {
+		projectStep = func(chat.ProjectStep) {}
+	}
 	var p project
 	if err := s.post(ctx, "start", map[string]any{"app_id": s.cred.appID, "code": s.cred.identity}, &p); err != nil {
 		return err
@@ -46,12 +53,16 @@ func (s session) run(ctx context.Context, room string, emit func(chat.Event), st
 	if p.Game.ID == "" {
 		return errors.New("哔哩哔哩未返回项目场次")
 	}
+	projectStep(chat.ProjectStarted)
 	defer func() {
 		clean, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 		if err := s.post(clean, "end", map[string]any{"app_id": s.cred.appID, "game_id": p.Game.ID}, nil); err != nil {
+			projectStep(chat.ProjectUnconfirmed)
 			slog.Warn("哔哩哔哩项目结束请求未确认")
 			result = errors.Join(result, errors.New("哔哩哔哩项目结束请求未确认，请在开放平台检查场次状态"))
+		} else {
+			projectStep(chat.ProjectEnded)
 		}
 	}()
 	actualRoom := strconv.FormatInt(p.Anchor.Room, 10)
@@ -78,6 +89,7 @@ func (s session) run(ctx context.Context, room string, emit func(chat.Event), st
 					cancel(err)
 					return
 				}
+				projectStep(chat.ProjectHeartbeat)
 			}
 		}
 	}()

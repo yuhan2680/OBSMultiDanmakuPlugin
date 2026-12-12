@@ -118,7 +118,7 @@ func TestInstalledStudio(t *testing.T) {
 	if _, err = os.Stat(fixture); err != nil {
 		t.Fatal(err)
 	}
-	settings, err := config.Open(filepath.Join(dir, "ui-settings"), false)
+	settings, err := config.OpenLiveCheck(dir, 1935)
 	if err != nil {
 		t.Fatal(err)
 	}

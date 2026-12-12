@@ -302,6 +302,8 @@ function render(s) {
     statusData = s;
     if (s.csrf)
         csrf = s.csrf;
+    if (s.liveCheck)
+        LiveCheck.update(s.liveCheck);
     const input = s.input;
     el("input-state").textContent = labelState(input.state || "IDLE");
     el("input-error").textContent = I18n.t(input.error || "");
@@ -999,6 +1001,10 @@ function openSettings(which) {
         buildOBS(body);
     else
         buildTarget(body, which);
+    if (statusData?.liveCheck) {
+        input("sessionOnly").checked = true;
+        input("sessionOnly").disabled = true;
+    }
     if (!dialog.open)
         dialog.showModal();
     el("save-settings").textContent =

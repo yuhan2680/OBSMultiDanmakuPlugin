@@ -9,6 +9,7 @@ import (
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/livecheck"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/media"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/twitch"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/youtube"
@@ -91,7 +92,11 @@ func (a *App) authorizeJob(ctx context.Context, id string, j *job, c chat.Config
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return a.replaceOAuthAccess(id, grant, temporary)
+	if err := a.replaceOAuthAccess(id, grant, temporary); err != nil {
+		return err
+	}
+	a.Check.Record(id, livecheck.Grant)
+	return nil
 }
 
 // BeginSetup starts an operator-requested setup for the current profile. All
@@ -318,6 +323,7 @@ func (a *App) saveSetupIngest(ctx context.Context, profileID, id, base, key, roo
 	if err := a.store.SaveOAuthIngest(&settings, id, base, key, sessionOnly); err != nil {
 		return err
 	}
+	a.Check.Record(id, livecheck.Ingest)
 	if roomChanged {
 		a.changeRecipient(id)
 		a.Events.ForgetSource(id)

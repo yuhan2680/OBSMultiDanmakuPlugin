@@ -27,6 +27,8 @@ var content embed.FS
 var staticFiles = map[string]string{
 	"/":                 "assets/index.html",
 	"/app.js":           "assets/app.js",
+	"/livecheck.js":     "assets/livecheck.js",
+	"/livecheck.css":    "assets/livecheck.css",
 	"/bililive.js":      "assets/bililive.js",
 	"/app.css":          "assets/app.css",
 	"/views.js":         "assets/views.js",
@@ -226,6 +228,21 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 403, "操作校验失败，请刷新控制台")
 		return
 	}
+	if r.Method == "POST" && p == "/api/live-check/mark" && s.app.Check != nil {
+		var mark struct {
+			Key     string `json:"key"`
+			Checked *bool  `json:"checked"`
+		}
+		if !body(w, r, &mark, false) {
+			return
+		}
+		if mark.Checked == nil || !s.app.Check.Mark(mark.Key, *mark.Checked) {
+			fail(w, 400, "无效的验收项目")
+			return
+		}
+		jsonOut(w, 200, s.app.Check.Snapshot())
+		return
+	}
 	if r.Method == "POST" && p == "/api/bili-live" {
 		s.biliCommand(w, r)
 		return
@@ -304,6 +321,9 @@ func reply(w http.ResponseWriter, err error) {
 }
 func (s *Server) status() map[string]any {
 	st := s.app.Status()
+	if s.app.Check != nil {
+		st["liveCheck"] = s.app.Check.Snapshot()
+	}
 	st["csrf"] = s.csrf
 	return st
 }

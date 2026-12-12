@@ -174,7 +174,10 @@ func TestOpenPlatformSession(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- s.run(ctx, "12", func(e chat.Event) { emitted <- e }, func(string, string) {}) }()
+	var counts [4]atomic.Int32
+	go func() {
+		done <- s.runProject(ctx, "12", func(e chat.Event) { emitted <- e }, func(string, string) {}, func(step chat.ProjectStep) { counts[step].Add(1) })
+	}()
 	select {
 	case event := <-emitted:
 		if event.RoomID != "12" || event.AuthorName != "玩家🐈" || event.Text != "你好！" || event.EventID != "m" {
@@ -185,7 +188,7 @@ func TestOpenPlatformSession(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("no chat received")
 	}
-	for beats.Load() == 0 || wsBeats.Load() < 2 {
+	for beats.Load() == 0 || wsBeats.Load() < 2 || counts[chat.ProjectHeartbeat].Load() == 0 {
 		if ctx.Err() != nil {
 			t.Fatal("heartbeats missing")
 		}
@@ -195,7 +198,7 @@ func TestOpenPlatformSession(t *testing.T) {
 	if err := <-done; !errors.Is(err, context.Canceled) {
 		t.Fatalf("unexpected shutdown: %v", err)
 	}
-	if ended.Load() != 1 {
+	if ended.Load() != 1 || counts[chat.ProjectStarted].Load() != 1 || counts[chat.ProjectEnded].Load() != 1 || counts[chat.ProjectUnconfirmed].Load() != 0 {
 		t.Fatal("project cleanup missing")
 	}
 }
