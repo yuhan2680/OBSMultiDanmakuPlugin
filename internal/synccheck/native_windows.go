@@ -255,16 +255,24 @@ func decoder(t *object, audio bool, dst *track) (consumeSample, error) {
 	}, nil
 }
 
-// A Goertzel bin at 880 Hz in each 10 ms window. Derive window timestamps
-// from the original presentation time of every decoded PCM buffer.
+// A Goertzel bin at 880 Hz in each 10 ms window. Some Windows AAC decoders
+// report the same timestamp for priming and the next buffer. Account for
+// decoded PCM samples once, while preserving the original movie offset,
+// forward gaps and rejecting a significant discontinuity.
 func pcmDetector(channels, rate int, dst *track) consumeSample {
 	coeff := 2 * math.Cos(2*math.Pi*880/float64(rate))
+	next := math.Inf(-1)
 	return func(at float64, b []byte) error {
 		block := 2 * channels
 		if len(b)%block != 0 || len(b) > block*rate {
 			return errDecode
 		}
 		frames := len(b) / block
+		if next-at > 0.05 {
+			return errTime
+		}
+		at = max(at, next)
+		next = at + float64(frames)/float64(rate)
 		for i := 0; i < frames; i += rate / 100 {
 			n := min(rate/100, frames-i)
 			if n < rate/200 {
