@@ -1,6 +1,8 @@
 "use strict";
 // Traditional Chinese interface strings. Placeholders are filled with original values.
 const traditionalCatalog = {
+    "切换 Twitch 聊天协议需要重新授权，请确认后重试。": "切換 Twitch 聊天協定需要重新授權，請確認後重試。",
+    "请填写 Twitch 应用 Client ID 并授权。仅获得书面许可的客户端可使用访客 IRC。": "請填入 Twitch 應用程式的 Client ID 並授權。只有取得書面許可的用戶端可使用訪客 IRC。",
     "AcFun 已终止当前访客连接，请到直播间核对访问权限：operator action required": "AcFun 已終止目前的訪客連線，請至直播間確認存取權限。",
     "该斗鱼房间有访问限制，请在平台网页核对：operator action required": "此鬥魚房間有存取限制，請至平台網頁確認。",
     "分享文本里有多个网址，请一次只粘贴一个直播间链接": "分享文字中有多個網址，請一次只貼上一個直播間連結。",

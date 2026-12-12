@@ -30,11 +30,11 @@ func TestLocalQRAndNativeYouTubeLink(t *testing.T) {
       const room=document.querySelector('#settings [name="room"]');
       const link=Array.from(document.querySelectorAll("#settings a")).find(a=>a.textContent.includes("YouTube"));
       const valid="abcdefghijk";
-      for(const input of [valid,"https://youtu.be/"+valid,"https://www.youtube.com/watch?v="+valid+"&si=ignored","https://m.youtube.com/live/"+valid]){
+      for(const input of [valid,"https://youtu.be/"+valid,"https://www.youtube.com/watch?v="+valid+"&si=ignored","https://m.youtube.com/live/"+valid,"https://www.youtube.com/live_chat?is_popout=1&v="+valid,"https://youtube.com/embed/"+valid,"https://youtube.com/shorts/"+valid]){
         room.value=input;room.dispatchEvent(new Event("input"));
         assert(!link.hidden&&link.href==="https://www.youtube.com/live_chat?is_popout=1&v="+valid&&link.rel.includes("noreferrer"),"invalid native chat target")
       }
-      for(const input of ["","https://example.com/live/"+valid,"https://evil.invalid@youtube.com/watch?v="+valid]){
+      for(const input of ["","https://example.com/live/"+valid,"https://evil.invalid@youtube.com/watch?v="+valid,"https://youtube.com/live_chat?v="+valid+"&v=other","https://youtu.be/"+valid+"?v=other"]){
         room.value=input;room.dispatchEvent(new Event("input"));assert(link.hidden&&!link.hasAttribute("href"),"invalid room link visible")
       }
       document.getElementById("close-settings").click();

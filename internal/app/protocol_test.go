@@ -132,7 +132,12 @@ func TestProtocolBeforeConnection(t *testing.T) {
 	connect := func(choice ProtocolChoice) (RoomConnection, error) {
 		return a.ConnectSelectedRoom(t.Context(), "default", "https://kick.com/room", true, false, &choice)
 	}
-	for _, bad := range []ProtocolChoice{{"kick", "room", "web", "poll"}, {"kick", "else", "web", "official"}, {"douyu", "room", "web", "browser"}, {"kick", "room", "official", "browser"}} {
+	for _, bad := range []ProtocolChoice{
+		{Platform: "kick", Room: "room", Expected: "web", Mode: "poll"},
+		{Platform: "kick", Room: "else", Expected: "web", Mode: "official"},
+		{Platform: "douyu", Room: "room", Expected: "web", Mode: "browser"},
+		{Platform: "kick", Room: "room", Expected: "official", Mode: "browser"},
+	} {
 		if _, err := connect(bad); err == nil || len(store.Settings().Extra) > 0 {
 			t.Fatal("stale or unsupported choice")
 		}

@@ -677,14 +677,23 @@ function youtubeChatPopout(raw: string): string {
     if (url.protocol !== "https:" || url.username || url.password || url.port)
       return "";
     const path = url.pathname.replace(/^\/|\/$/g, "");
+    const ids = url.searchParams.getAll("v");
+    if (ids.length > 1) return "";
     if (url.hostname === "youtu.be") id = path;
     else if (
-      ["www.youtube.com", "youtube.com", "m.youtube.com"].includes(url.hostname)
+      [
+        "www.youtube.com",
+        "youtube.com",
+        "m.youtube.com",
+        "music.youtube.com",
+      ].includes(url.hostname)
     ) {
-      if (path === "watch") id = url.searchParams.get("v") ?? "";
-      else if (path.startsWith("live/")) id = path.slice(5);
+      if (path === "watch" || path === "live_chat") id = ids[0] ?? "";
+      else if (/^(live|embed|shorts)\//.test(path))
+        id = path.slice(path.indexOf("/") + 1);
       else return "";
     } else return "";
+    if (ids.length && id !== ids[0]) return "";
   }
   return valid(id)
     ? "https://www.youtube.com/live_chat?is_popout=1&v=" + id

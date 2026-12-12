@@ -4,6 +4,25 @@ var RoomSetup;
     let editGeneration = 0;
     let previewTimer;
     let choice;
+    function targetHint(target, mode, room) {
+        const text = ExtraRooms.text;
+        if (target.id === "youtube") {
+            if (mode === "web")
+                return text("公开网页只读，不能发送或自动等待开播。请先核对平台规则，改版或限流可能影响连接。", "Public web chat. No sending or automatic live detection. Check site rules. Changes or rate limits can interrupt chat.", "公開網頁唯讀，無法傳送或自動等待開播。請先確認平台規則，改版或限流可能影響連線。");
+            if (room.includes("/") || room.startsWith("@"))
+                return I18n.t("频道主页需使用网页只读模式，也可以粘贴本场视频链接。");
+            return text("使用本场视频链接和 Google 授权，受 YouTube 接口配额限制。", "Use a live video URL and Google authorization. YouTube API quotas apply.", "使用本場影片連結和 Google 授權，受 YouTube API 配額限制。");
+        }
+        if (target.id === "bilibili")
+            return mode === "official"
+                ? text("需获批的开放平台应用与主播身份码。", "Requires an approved application and the broadcaster’s identity code.", "需要已核准的開放平台應用程式和實況主身分碼。")
+                : text("直连前需确认已获平台对本房间的书面许可。", "Direct access requires written permission for this room.", "直連前須確認已取得平台對此房間的書面許可。");
+        if (target.has?.token && mode !== (target.mode || "official"))
+            return text("切换协议需要重新授权 Twitch。", "Changing protocols requires a new Twitch authorization.", "切換協定需要重新授權 Twitch。");
+        return mode === "irc"
+            ? text("本人频道可登录读取。访客 IRC 需要事先取得书面许可。", "Sign in for your own channel. Guest IRC requires prior written permission.", "本人頻道可登入讀取。訪客 IRC 需要事先取得書面許可。")
+            : text("需要 Twitch 应用 Client ID 和本人频道授权。", "Requires a Twitch client ID and authorization for your own channel.", "需要 Twitch 應用程式 Client ID 和本人頻道授權。");
+    }
     function previewMode(room) {
         choice = undefined;
         const root = el("room-protocol");
@@ -12,23 +31,42 @@ var RoomSetup;
         if (!room)
             return;
         const site = ExtraRooms.lookup(room.platform);
-        if (!site || site.protocols.length < 2)
+        const target = cfg.targets.find((t) => t.id === room.platform);
+        const protocols = site?.protocols ?? target?.protocols;
+        if (!protocols || protocols.length < 2)
             return;
-        const expected = statusData?.extraModes?.[site.id] || site.defaultMode;
+        const expected = site
+            ? statusData?.extraModes?.[site.id] || site.defaultMode
+            : target?.mode || "official";
+        // Keep the revision from preview, even if another window updates cfg
+        // while the operator is deciding which protocol to use.
+        const revision = target ? cfg.revision : undefined;
         const label = node("label", "", ExtraRooms.text("接入协议", "Chat protocol", "接入協定"));
         const select = node("select");
+        select.disabled = busy;
         label.htmlFor = select.id = "room-protocol-mode";
-        for (const p of site.protocols)
+        for (const p of protocols)
             select.add(new Option(I18n.t(p.label), p.id));
-        select.value = expected;
+        select.value =
+            target?.id === "bilibili" && !target.mode && !target.approved
+                ? "web"
+                : expected;
         const note = node("span", "help");
+        note.id = "room-protocol-hint";
+        select.setAttribute("aria-describedby", note.id);
         const sync = () => {
             choice = {
                 platform: room.platform,
                 room: room.room,
                 expected,
                 mode: select.value,
+                revision,
             };
+            if (!site) {
+                if (target)
+                    note.textContent = targetHint(target, select.value, room.room);
+                return;
+            }
             const local = select.value === "tikfinity"
                 ? ExtraRooms.tikHint()
                 : ExtraRooms.localHint(select.value);
@@ -56,7 +94,7 @@ var RoomSetup;
                         : ExtraRooms.text("连接时设置官方凭据", "Enter credentials at setup", "連線時設定官方憑證")
                     : select.value === "browser"
                         ? ExtraRooms.text("需手动选取公开评论区", "Select public comments in the browser", "需手動選取公開留言區")
-                        : ExtraRooms.text("非官方只读连接，请确认读取权限和平台规则。", "Unofficial read-only chat. Check permissions and site rules.", "非官方唯讀連線，請確認讀取權限和平台規則。");
+                        : ExtraRooms.text("非官方只读连接，请确认权限和平台规则。改版或限流可能影响连接。", "Unofficial read-only chat. Check permissions and site rules. Changes or rate limits can interrupt chat.", "非官方唯讀連線，請確認權限和平台規則。改版或限流可能影響連線。");
         };
         sync();
         select.addEventListener("change", sync);
@@ -181,11 +219,28 @@ var RoomSetup;
         });
     }
     RoomSetup.mount = mount;
-    async function connect(link, web = false) {
+    async function connect(link, web = false, selected = choice) {
+        if (selected && selected.expected !== selected.mode) {
+            const target = cfg.targets.find((t) => t.id === selected?.platform);
+            if (target?.id === "twitch" && target.has?.token) {
+                if (!confirm(ExtraRooms.text("切换 Twitch 聊天协议会断开当前聊天并清除本机的 Twitch 登录授权，接下来需要重新登录。继续吗？", "Changing Twitch chat protocols disconnects chat and removes the local Twitch login. You will need to sign in again. Continue?", "切換 Twitch 聊天協定會中斷目前聊天並清除本機的 Twitch 登入授權，接著需要重新登入。繼續嗎？"))) {
+                    show(I18n.t("已取消连接"));
+                    return false;
+                }
+                selected = { ...selected, reauthorize: true };
+            }
+            if (target?.id === "youtube" &&
+                selected.mode === "web" &&
+                !web &&
+                !confirm(ExtraRooms.text("确认有权读取此公开聊天并切换到网页只读模式？切换后无法发送消息或自动等待开播。", "Do you have permission to read this public chat? Switching to web chat disables sending and automatic live detection.", "確認有權讀取此公開聊天室並切換至網頁唯讀模式？切換後無法傳送訊息或自動等待開播。"))) {
+                show(I18n.t("已取消连接"));
+                return false;
+            }
+        }
         const room = await http("/api/rooms/connect", "POST", {
             link,
-            web,
-            choice,
+            web: web && !selected,
+            choice: selected,
             sessionOnly,
         });
         linkField().value = room.url;
@@ -193,7 +248,8 @@ var RoomSetup;
         if (room.next === "choose-web") {
             if (!web &&
                 confirm(ExtraRooms.text("频道链接需要 YouTube 网页只读模式。请确认有权读取此公开聊天。切换后无法发送消息。继续吗？", "Use read-only YouTube web chat for this channel? Only continue if you have permission. Sending will be disabled.", "頻道連結需使用 YouTube 網頁唯讀模式。請確認有權讀取公開聊天。切換後無法傳送訊息。繼續嗎？")))
-                return connect(room.url, true);
+                return connect(room.url, true, selected ? { ...selected, mode: "web" } : undefined);
+            previewMode(room);
             show(description(room, I18n.t("已取消连接")));
             return false;
         }
@@ -241,6 +297,7 @@ var RoomSetup;
             if (cfg.targets.find((t) => t.id === platform)?.room !== room.room)
                 throw new Error(I18n.t("直播间已更改，请重新打开平台设置。"));
             if (!confirmAccountChange(cfg.targets.find((t) => t.id === platform))) {
+                previewMode(room);
                 show(I18n.t("已取消授权。"));
                 return false;
             }
@@ -258,8 +315,11 @@ var RoomSetup;
     RoomSetup.continuing = continuing;
     function closed() {
         selectingBroadcast = undefined;
-        if (waiting)
+        if (waiting) {
+            if (linkField().value === waiting.url)
+                previewMode(waiting);
             show(description(waiting, I18n.t("已取消连接")));
+        }
         waiting = undefined;
     }
     RoomSetup.closed = closed;
@@ -321,6 +381,7 @@ var RoomSetup;
                 intended.room) {
             waiting = undefined;
             tracked = undefined;
+            previewMode();
             show(I18n.t("直播间已更改，请重新打开平台设置。"));
             if (dialog.open)
                 el("save-settings").textContent = I18n.t("保存设置");
@@ -367,6 +428,13 @@ var RoomSetup;
         const p = tracked.room.platform;
         const step = tracked.setup ? s.setups?.[p] : undefined;
         const chat = s.chats?.[p];
+        // Keep the error visible and offer the registered choices. Do not
+        // overwrite a manual selection on subsequent status snapshots.
+        if (!choice &&
+            linkField().value === tracked.room.url &&
+            (step?.stage === "error" || chat?.state === "ACTION_REQUIRED") &&
+            (!s.configRevision || cfg.revision === s.configRevision))
+            previewMode(tracked.room);
         const message = step && step.stage !== "done"
             ? stageText(step)
             : [labelState(chat?.state || "CONNECTING"), I18n.t(chat?.detail || "")]

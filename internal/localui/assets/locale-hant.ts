@@ -1,5 +1,9 @@
 // Traditional Chinese interface strings. Placeholders are filled with original values.
 const traditionalCatalog: Record<string, string> = {
+  "切换 Twitch 聊天协议需要重新授权，请确认后重试。":
+    "切換 Twitch 聊天協定需要重新授權，請確認後重試。",
+  "请填写 Twitch 应用 Client ID 并授权。仅获得书面许可的客户端可使用访客 IRC。":
+    "請填入 Twitch 應用程式的 Client ID 並授權。只有取得書面許可的用戶端可使用訪客 IRC。",
   "AcFun 已终止当前访客连接，请到直播间核对访问权限：operator action required":
     "AcFun 已終止目前的訪客連線，請至直播間確認存取權限。",
   "该斗鱼房间有访问限制，请在平台网页核对：operator action required":

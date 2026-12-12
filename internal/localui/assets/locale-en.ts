@@ -1,4 +1,8 @@
 const englishCatalog: Record<string, string> = {
+  "切换 Twitch 聊天协议需要重新授权，请确认后重试。":
+    "Changing the Twitch chat protocol requires a new authorization. Confirm the change and try again.",
+  "请填写 Twitch 应用 Client ID 并授权。仅获得书面许可的客户端可使用访客 IRC。":
+    "Enter your Twitch client ID and authorize. Guest IRC requires prior written permission for this client.",
   "AcFun 已终止当前访客连接，请到直播间核对访问权限：operator action required":
     "AcFun ended this guest connection. Check access in the live room.",
   "该斗鱼房间有访问限制，请在平台网页核对：operator action required":
