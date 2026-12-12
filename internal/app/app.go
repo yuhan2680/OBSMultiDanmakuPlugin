@@ -23,6 +23,7 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/oauth"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/twitch"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/youtube"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 )
 
 type State struct {
@@ -787,6 +788,12 @@ func (a *App) runChat(ctx context.Context, t config.Target, c chat.Config, adapt
 			return
 		}
 		if ctx.Err() != nil {
+			return
+		}
+		// One approval opens one viewer session. A transport error must
+		// never reconnect an extension to a new broadcast on its own.
+		if site, ok := rooms.Lookup(id); ok && site.WebApproval() && t.Mode == "web" {
+			report("ACTION_REQUIRED", "请在房间旁点击「核对并连接」，确认本场已获平台书面许可")
 			return
 		}
 		report("RETRY_WAIT", safeDetail(err, "聊天连接中断，稍后自动重连"))

@@ -14,7 +14,7 @@ func (s Site) DefaultMode() string {
 
 // A saved protocol choice is never a grant to open a gated viewer socket.
 func (s Site) WebApproval() bool {
-	return s.ID == "huya" || s.ID == "kuaishou" || s.ID == "twitcasting" || s.ID == "rumble" || s.ID == "live17"
+	return s.ID == "huya" || s.ID == "kuaishou" || s.ID == "twitcasting" || s.ID == "rumble" || s.ID == "live17" || s.ID == "picarto"
 }
 
 func (s Site) Supports(mode string) bool {

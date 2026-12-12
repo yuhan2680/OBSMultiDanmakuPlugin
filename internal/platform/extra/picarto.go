@@ -29,11 +29,12 @@ func ValidPicartoToken(token string) bool {
 }
 
 type picartoChannel struct {
-	ID      json.Number `json:"user_id"`
-	Name    string      `json:"name"`
-	Online  *bool       `json:"online"`
-	Private *bool       `json:"private"`
-	Adult   *bool       `json:"adult"`
+	ID       json.Number     `json:"user_id"`
+	Name     string          `json:"name"`
+	Online   *bool           `json:"online"`
+	Private  *bool           `json:"private"`
+	Adult    *bool           `json:"adult"`
+	LastLive json.RawMessage `json:"last_live"`
 }
 
 func picartoCheck(ctx context.Context, room string) (picartoChannel, error) {
@@ -105,10 +106,12 @@ func Picarto(ctx context.Context, c chat.Config, emit Emit, report Report) error
 	}
 	defer ws.CloseNow()
 	report("CONNECTED", "")
-	return picartoRead(ctx, ws, c.Room, channel.ID.String(), emit, 30*time.Second)
+	return picartoRead(ctx, ws, c.Room, channel, 0, emit, 30*time.Second)
 }
 
-func picartoRead(ctx context.Context, ws *websocket.Conn, room, id string, emit Emit, interval time.Duration) error {
+func picartoRead(ctx context.Context, ws *websocket.Conn, room string, channel picartoChannel, guestSince int64, emit Emit, interval time.Duration) error {
+	id := channel.ID.String()
+	started := stringOrUint(channel.LastLive)
 	live, stop := context.WithCancelCause(ctx)
 	done := make(chan struct{})
 	defer func() {
@@ -136,7 +139,7 @@ func picartoRead(ctx context.Context, ws *websocket.Conn, room, id string, emit 
 					stop(err)
 					return
 				}
-				if c.ID.String() != id {
+				if c.ID.String() != id || guestSince != 0 && started != stringOrUint(c.LastLive) {
 					stop(picartoAccess)
 					return
 				}
@@ -154,7 +157,7 @@ func picartoRead(ctx context.Context, ws *websocket.Conn, room, id string, emit 
 		if kind != websocket.MessageText {
 			return protocolError
 		}
-		if err := picartoFrame(room, id, b, emit); err != nil {
+		if err := decodePicartoFrame(room, id, b, guestSince, emit); err != nil {
 			return err
 		}
 	}

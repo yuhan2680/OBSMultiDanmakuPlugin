@@ -26,12 +26,12 @@ func TestWebPermissionDialog(t *testing.T) {
   };
   window.confirm=q=>{question=q;return allow};
   const link=find("#room-link");
-  for(const [id,base] of [["huya","https://www.huya.com/"],["kuaishou","https://live.kuaishou.com/u/"],["live17","https://17.live/en/live/"],["twitcasting","https://twitcasting.tv/"],["rumble","https://rumble.com/chat/popup/"]]){
+  for(const [id,base] of [["huya","https://www.huya.com/"],["kuaishou","https://live.kuaishou.com/u/"],["live17","https://17.live/en/live/"],["twitcasting","https://twitcasting.tv/"],["picarto","https://picarto.tv/"],["rumble","https://rumble.com/chat/popup/"]]){
   grant=null;question="";allow=false;
   const room=id==="rumble"?"36":id==="live17"?"123":"alice";
   link.value=base+room;
   link.dispatchEvent(new Event("input"));
-  await wait(()=>find('#room-protocol-mode [value="web"]')&&find('#room-protocol-mode [value="'+(id==="live17"?"obs17":"official")+'"]')&&find("#room-protocol-mode").value===(id==="rumble"?"official":"browser"));
+  await wait(()=>find('#room-protocol-mode [value="web"]')&&find('#room-protocol-mode [value="'+(id==="live17"?"obs17":"official")+'"]')&&find("#room-protocol-mode").value===(["picarto","rumble"].includes(id)?"official":"browser"));
   const select=find("#room-protocol-mode");
   select.value="web";
   select.dispatchEvent(new Event("change"));

@@ -83,7 +83,7 @@ func TestPicartoRoomBoundaries(t *testing.T) {
 		}
 	}
 	site, ok := Lookup("picarto")
-	if !ok || site.DefaultMode() != "official" || site.AccountKind() != "token" || !site.Supports("browser") || !site.Supports("local") || site.Supports("web") {
+	if !ok || site.DefaultMode() != "official" || site.AccountKind() != "token" || !site.Supports("browser") || !site.Supports("local") || !site.Supports("web") || !site.WebApproval() {
 		t.Fatal("incorrect channel options")
 	}
 }

@@ -171,7 +171,7 @@ func TestPicartoBotTransport(t *testing.T) {
 					t.Fatal(e)
 				}
 				defer ws.CloseNow()
-				err = picartoRead(ctx, ws, "artist", info.ID.String(), emit, 10*time.Millisecond)
+				err = picartoRead(ctx, ws, "artist", info, 0, emit, 10*time.Millisecond)
 				if scenario == "offline" {
 					want = chat.ErrEnded
 				}

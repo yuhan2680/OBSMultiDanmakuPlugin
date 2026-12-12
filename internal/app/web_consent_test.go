@@ -2,14 +2,41 @@ package app
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 )
 
+func TestViewerDropNeverReusesConsent(t *testing.T) {
+	for _, id := range []string{"huya", "kuaishou", "twitcasting", "live17", "rumble", "picarto"} {
+		t.Run(id, func(t *testing.T) {
+			a := &App{Events: chat.NewBuffer()}
+			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+			defer cancel()
+			var calls int
+			var state, detail string
+			job := source{run: func(context.Context, chat.Config, func(chat.Event), func(string, string)) error {
+				calls++
+				return errors.New("temporary connection error")
+			}}
+			a.runChat(ctx, config.Target{ID: id, Mode: "web"}, chat.Config{Mode: "web", DirectReadApproved: true}, job, func(s, d string) {
+				state, detail = s, d
+				if s == "RETRY_WAIT" {
+					cancel()
+				}
+			})
+			if state != "ACTION_REQUIRED" || detail == "" || calls != 1 {
+				t.Fatal(id, state, detail, calls)
+			}
+		})
+	}
+}
+
 func TestWebConsentIsPerConnection(t *testing.T) {
-	for _, test := range []struct{ id, base string }{{"huya", "https://www.huya.com/"}, {"kuaishou", "https://live.kuaishou.com/u/"}, {"live17", "https://17.live/en/live/"}, {"twitcasting", "https://twitcasting.tv/"}, {"rumble", "https://rumble.com/chat/popup/"}} {
+	for _, test := range []struct{ id, base string }{{"huya", "https://www.huya.com/"}, {"kuaishou", "https://live.kuaishou.com/u/"}, {"live17", "https://17.live/en/live/"}, {"twitcasting", "https://twitcasting.tv/"}, {"rumble", "https://rumble.com/chat/popup/"}, {"picarto", "https://picarto.tv/"}} {
 		t.Run(test.id, func(t *testing.T) { checkWebConsent(t, test.id, test.base) })
 	}
 }
@@ -27,6 +54,9 @@ func checkWebConsent(t *testing.T, id, base string) {
 		return ctx.Err()
 	}}
 	room, other, initial := "alice", "bob", "browser"
+	if id == "picarto" {
+		initial = "official"
+	}
 	if id == "rumble" {
 		room, other, initial = "36", "37", "official"
 	}

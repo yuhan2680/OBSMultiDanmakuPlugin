@@ -32,7 +32,7 @@ func checkScopedGrant(t *testing.T, platform string) {
   link.dispatchEvent(new Event("input"));
   await wait(()=>document.querySelector('#room-protocol-mode [value="official"]'));
   const select=document.querySelector("#room-protocol-mode");
-  check(select.value==="official"&&!!select.querySelector('[value="web"]')===rumble,"unsafe default");
+  check(select.value==="official"&&!!select.querySelector('[value="web"]'),"unsafe default");
   document.querySelector("#room-connect").click();
   const card=()=>document.querySelector("#extra-"+site);
   const panel=()=>card()?.querySelector(".source-method");

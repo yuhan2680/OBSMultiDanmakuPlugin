@@ -39,11 +39,15 @@ type pmiPublic struct {
 	Whisper   json.RawMessage `json:"whisper"`
 	IsWhisper json.RawMessage `json:"isWhisper"`
 	Direct    json.RawMessage `json:"is_private"`
+	History   json.RawMessage `json:"history"`
+	IsHistory json.RawMessage `json:"isHistory"`
+	Timestamp json.RawMessage `json:"d"`
 }
 
 func (c pmiPublic) allows(id, room string) bool {
 	return (c.Type == "" || c.LongType == "" || c.Type == c.LongType) &&
 		(len(c.Channel) == 0 || stringOrUint(c.Channel) == id || strings.EqualFold(stringOrUint(c.Channel), room)) &&
+		!viewerFlag(c.History) && !viewerFlag(c.IsHistory) &&
 		!viewerFlag(c.IsWhisper) && !viewerFlag(c.Direct) &&
 		!viewerFlag(c.Private) && !viewerFlag(c.Locked) && !viewerFlag(c.Hidden) && !viewerFlag(c.Whisper) && !viewerFlag(c.Paginated) && !viewerFlag(c.Past)
 }
@@ -73,6 +77,12 @@ type pmiLine struct {
 }
 
 func picartoFrame(room, id string, b []byte, emit Emit) error {
+	return decodePicartoFrame(room, id, b, 0, emit)
+}
+
+// Guests can receive replayed batches and messages from linked rooms.
+// Require a channel binding on the public event or its envelope for them.
+func decodePicartoFrame(room, id string, b []byte, guestSince int64, emit Emit) error {
 	var frame struct {
 		pmiPublic
 		Message  json.RawMessage `json:"m"`
@@ -85,6 +95,17 @@ func picartoFrame(room, id string, b []byte, emit Emit) error {
 	}
 	if frame.Code == "JWT_TOKEN" || frame.Success != nil && !*frame.Success {
 		return picartoAccess
+	}
+	if guestSince != 0 {
+		switch frame.kind() {
+		case "stream":
+			if !frame.allows(id, room) {
+				return picartoGuestAccess
+			}
+			return guestPicartoStream(room, id, frame.Message, frame.Messages)
+		case "error", "denied", "authentication":
+			return picartoGuestAccess
+		}
 	}
 	if !frame.allows(id, room) {
 		return nil
@@ -114,6 +135,9 @@ func picartoFrame(room, id string, b []byte, emit Emit) error {
 	for _, item := range rows {
 		var line pmiLine
 		if len(item) == 0 || item[0] != '{' || json.Unmarshal(item, &line) != nil || !line.allows(id, room) {
+			continue
+		}
+		if guestSince != 0 && !guestPicartoLine(frame.pmiPublic, line.pmiPublic, guestSince) {
 			continue
 		}
 		if e, ok := line.event(room, id, kind); ok {
