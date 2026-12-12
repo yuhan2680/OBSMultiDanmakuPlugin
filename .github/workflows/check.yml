@@ -209,6 +209,13 @@ jobs:
             python scripts/smoke.py --startup-only --live-check "$env:RUNNER_TEMP/windows/multistream-$arch.exe"
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
             & ./scripts/clean-windows/verify.ps1 -Executable "$env:RUNNER_TEMP/windows/multistream-$arch.exe" -ReportFile "$env:RUNNER_TEMP/windows-runtime-$arch.json" -EnvironmentType Hosted
+            $result = & "$env:RUNNER_TEMP/windows/multistream-$arch.exe" -sync-check -json docs/media/sync.mp4
+            if ($LASTEXITCODE) { throw "Windows 11 $arch recording check failed $result" }
+            $sample = ($result | ConvertFrom-Json).samples[0]
+            if ($sample.pairs -ne 10 -or -not $sample.withinBudget -or $sample.peakMs -gt 50) {
+              throw "Unexpected Windows 11 $arch result $result"
+            }
+            Write-Host "$arch recording test $result"
           }
       - name: Save Windows client runtime evidence
         if: always()

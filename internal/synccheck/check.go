@@ -23,6 +23,9 @@ var (
 	errMFUnavailable = errors.New("Windows 媒体组件不可用，请安装媒体功能包或改用 -ffmpeg 模式")
 	errFile          = errors.New("请选择本机普通录像文件，大小不超过 512 MiB")
 	errPattern       = errors.New("没有识别出连续的新版测试片节奏，请检查卡顿、杂音或遮挡，重新录制 10 至 20 秒")
+	errTime          = errors.New("解码时间戳不连续，请尝试用 FFmpeg 检查原始录像")
+	errDuration      = errors.New("闪光或提示音长度异常，请检查画面遮挡、冻结和录屏音效")
+	errCoverage      = errors.New("只有部分录屏包含测试信号，请检查是否中途断音或冻结")
 	errVideo         = errors.New("可用闪光不足，请将新版测试片全屏居中播放，避免遮挡白色方块")
 	errAudio         = errors.New("提示音不足，请检查录屏的第一条音轨是否录入播放器声音")
 	errDecode        = errors.New("无法解码，请使用包含画面和声音的 H.264/AAC MP4 录像")
@@ -64,11 +67,15 @@ func Analyze(ctx context.Context, name string, useFFmpeg bool) (Result, error) {
 	if err = ctx.Err(); err != nil {
 		return Result{}, err
 	}
-	var v, a track
+	return analyzeTracks(ctx, path, useFFmpeg, &track{}, &track{})
+}
+
+func analyzeTracks(ctx context.Context, path string, useFFmpeg bool, v, a *track) (Result, error) {
+	var err error
 	if useFFmpeg {
-		err = decodeFFmpeg(ctx, path, &v, &a)
+		err = decodeFFmpeg(ctx, path, v, a)
 	} else {
-		err = decodeNative(ctx, path, &v, &a)
+		err = decodeNative(ctx, path, v, a)
 	}
 	if err != nil {
 		return Result{}, err
@@ -77,7 +84,7 @@ func Analyze(ctx context.Context, name string, useFFmpeg bool) (Result, error) {
 	// A few matching pulses do not establish sync if the rest of a track
 	// is silent, frozen or absent. Allow one clipped pulse at either edge.
 	if result.WithinBudget && (!v.covered(result.Pairs) || !a.covered(result.Pairs)) {
-		return Result{}, errPattern
+		return Result{}, errCoverage
 	}
 	return result, err
 }
@@ -97,7 +104,7 @@ func (p *track) covered(pairs int) bool {
 
 func (p *track) observe(at float64, high bool) error {
 	if math.IsNaN(at) || math.IsInf(at, 0) || math.Abs(at) > 86400 || p.seen && at < p.last-0.000001 {
-		return errPattern
+		return errTime
 	}
 	if !p.seen {
 		p.first = at
@@ -108,11 +115,11 @@ func (p *track) observe(at float64, high bool) error {
 	if p.high && p.completeStart {
 		duration := at - p.rise
 		if duration > 0.32 {
-			return errPattern
+			return errDuration
 		}
 		if !high && duration >= 0.04 {
 			if duration < 0.075 || len(p.starts) >= scanSeconds+2 {
-				return errPattern
+				return errDuration
 			}
 			p.starts = append(p.starts, p.rise)
 		}

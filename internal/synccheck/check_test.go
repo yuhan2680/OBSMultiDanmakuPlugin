@@ -15,18 +15,23 @@ import (
 var clipPath = filepath.Join("..", "..", "docs", "media", "sync.mp4")
 
 func TestClip(t *testing.T) {
+	path, err := localPath(clipPath)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, ff := range []bool{false, true} {
 		if ff || runtime.GOOS != "windows" {
 			if _, err := exec.LookPath("ffmpeg"); err != nil {
 				continue
 			}
 		}
-		got, err := Analyze(t.Context(), clipPath, ff)
+		var v, a track
+		got, err := analyzeTracks(t.Context(), path, ff, &v, &a)
 		if errors.Is(err, errMFUnavailable) {
 			t.Log("native decoder unavailable")
 			continue
 		}
-		t.Logf("ffmpeg=%v: %+v %v", ff, got, err)
+		t.Logf("ffmpeg=%v: %+v %v, synthetic video=%+v audio=%+v", ff, got, err, v, a)
 		if err != nil || !got.WithinBudget || got.Pairs != 10 || got.PeakMS > 50 {
 			t.Error("unexpected sync result")
 		}
