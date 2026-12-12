@@ -12,6 +12,13 @@
 | 本机扫描 | 在 Go 1.26.12 下用 `govulncheck` 1.10.0 逐目标检查主程序与合作服务。数据库时间为 2026-12-11 21:51 UTC，未报告可达漏洞。扫描结果对应本次依赖版本和数据库快照。 |
 | 便携包 | 只装入相同提交的单文件、元数据、说明、可选工具、许可及源码归档。`source.zip` 含 `go.mod`、`go.sum` 与构建脚本，重新构建需取得相应的 Go 工具链和模块。 |
 
+### 下载文件核对
+
+[日常构建](../.github/workflows/check.yml)和[发布流程](../.github/workflows/release.yml)使用[固定版本和摘要](../scripts/release-versions.json)的 hoshi-build。构建时回读每个程序中的 Git 提交、工作区状态、架构与编译器，核对六个程序的描述文件、`SHA256SUMS`、两份 Windows ZIP 及各自校验文件。验证 ZIP 时对照 Git 归档核对全部内容，含对应源码、启动脚本和许可。可在本机[独立重做](build.md#检查整套下载文件)。
+
+只有 [Release 发布事件](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#release)触发上传。以事件提交构建，读写权限分配给独立的上传任务。上传前重新检查全部文件，核对标签仍指向该提交，按 Release 编号读取[附件列表](https://docs.github.com/en/rest/releases/assets#list-release-assets)。保留其他附件，已上传且大小、摘要一致的文件直接跳过。若有同名冲突、缺少摘要或存在上传残件，先由发布者核实。补齐缺少的文件后，重新核对远端的大小和摘要。流程不删除已有附件。
+
+`RELEASE.json` 供复核使用，不能证明签名或平台审批已经完成。普通提交仅生成测试用下载文件。
 ### 许可证与例外
 
 - 项目采用 [GNU GPL 第 3 版](../LICENSE)。[AcFun 依赖](https://github.com/orzogc/acfundanmu/blob/61914a0a3099/LICENSE)附带同版本的许可证。请在发布时核对用户取得对应源码的途径，保留许可证、版权和修改说明。可参考 [GPL 第 6 节](https://www.gnu.org/licenses/gpl-3.0.html#section6)。

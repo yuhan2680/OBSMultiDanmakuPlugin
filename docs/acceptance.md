@@ -27,7 +27,7 @@
 
 ### Owncast
 
-在[独立 Linux 作业](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/48965953978/job/150605681645)中启动 [Owncast 0.3.0 原版服务](https://github.com/owncast/owncast/releases/tag/v0.3.0)，网络命名空间仅有回环接口。测试访客发送一条带格式的合成消息，官方签名回调和访客 WebSocket 收到相同的编号、署名及纯文本。管理员撤回后，回调侧历史清空，访客侧收到对应编号的删除。断开后可重新绑定端口。测试连接经专用构建标签映射到本机，不涵盖公网 DNS 与 TLS 部署。
+在[独立 Linux 作业](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/runs/48967361320/job/150610093099)中启动 [Owncast 0.3.0 原版服务](https://github.com/owncast/owncast/releases/tag/v0.3.0)，网络命名空间仅有回环接口。测试访客发送一条带自定义表情和格式的合成消息，官方签名回调和访客 WebSocket 收到相同的编号、署名、纯文本及表情，同时核对了测试表情的名称和 PNG 缓存。管理员撤回后，回调侧历史清空，访客侧收到对应编号的删除。断开后可重新绑定端口。测试连接经专用构建标签映射到本机，不涵盖公网 DNS 与 TLS 部署。
 
 [签名回调与访客直连](owncast.md)共用消息解析。回环 HTTP、WebSocket 和权限测试连续三轮通过。验证过重复签名、过期、乱序撤回、域名不符、旧密钥和访客停用。Chrome 和 Edge 均通过本场密钥按需复制、断开、换密钥、访客取消及逐次确认。Chrome for Testing 159 实际加载了扩展，依次在 ShowLive.tw、AcFun 弹幕页、Picarto、Altstream、Rumble 和 Owncast 的合成页面上，核对房间、可见消息、金额、撤回和旧配对失效。没有向公网服务器注册访客。
 

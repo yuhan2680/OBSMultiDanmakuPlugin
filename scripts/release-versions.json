@@ -1,3 +1,13 @@
 {
-  "go": "go1.26.12"
+  "go": "go1.26.12",
+  "hoshi": {
+    "version": "v0.5.0",
+    "sha256": {
+      "hoshi-darwin-amd64": "c4d10c606d715955cdb354801ed8a8785baf8583922f60a145ea689a7bb641d0",
+      "hoshi-darwin-arm64": "7c56f8db0c3a9c3f97b1ad870c4d3068cfb995840020b1d8c32e6dc80de7ce92",
+      "hoshi-linux-amd64": "b5e34baddf25b6516f65a3e3421d59f6c63d26d99b3333248401f2b4f216c26e",
+      "hoshi-linux-arm64": "fe1de30a35d042749969e04a3ecc3a27ffbc743339cde7a3e6cacaf522c1f614",
+      "hoshi-windows-amd64.exe": "2bc7c9f6cc0c01fbf1ac6cd43af4148e7a26a5e16483795515e93393ceb22035"
+    }
+  }
 }

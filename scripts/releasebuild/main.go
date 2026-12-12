@@ -14,7 +14,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 )
 
 var supported = []string{"darwin/amd64", "darwin/arm64", "linux/amd64", "linux/arm64", "windows/amd64", "windows/arm64"}
@@ -74,7 +73,7 @@ func build(target, compiler string) (string, string, error) {
 		settings[s.Key] = s.Value
 	}
 	rev := settings["vcs.revision"]
-	if info.GoVersion != compiler || settings["GOOS"] != system || settings["GOARCH"] != arch || settings["CGO_ENABLED"] != "0" || len(rev) != 40 || settings["vcs.modified"] == "" {
+	if info.GoVersion != compiler || settings["GOOS"] != system || settings["GOARCH"] != arch || settings["CGO_ENABLED"] != "0" || len(rev) != 40 || settings["vcs.modified"] == "" || settings["vcs.time"] == "" {
 		return "", "", fmt.Errorf("unexpected build metadata for %s, check compiler pin and Git checkout", target)
 	}
 	if system == "linux" {
@@ -96,7 +95,7 @@ func build(target, compiler string) (string, string, error) {
 	hash := fmt.Sprintf("%x", sha256.Sum256(binary))
 	metadata, err := json.MarshalIndent(map[string]any{
 		"schema": "multistream.release/v1", "service": "multistream", "version": info.Main.Version,
-		"commit": rev, "dirty": settings["vcs.modified"] == "true", "built_at": time.Now().UTC().Format(time.RFC3339),
+		"commit": rev, "dirty": settings["vcs.modified"] == "true", "source_date": settings["vcs.time"],
 		"target":   map[string]string{"os": system, "arch": arch},
 		"artifact": map[string]any{"name": name, "sha256": hash, "bytes": len(binary), "kind": "file", "files": 1},
 		"builder":  map[string]string{"tool": "go build", "go_version": info.GoVersion},

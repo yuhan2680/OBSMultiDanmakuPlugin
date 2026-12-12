@@ -22,6 +22,20 @@ go run ./scripts/releasebuild windows/amd64
 
 Windows 便携包由 `python scripts/package_portable.py` 生成。先从无本地改动的提交运行 `go run ./scripts/releasebuild windows/amd64 windows/arm64`。脚本比对版本、Go 编译器、架构、PE 文件头、字节数和 SHA-256，附上该提交的 `source.zip`、说明、可选扩展、运行时声明和 Windows 测试入口。每个 ZIP 旁有同名 `.sha256` 文件。摘要用于检查完整性，正式发行时仍应检查来源和发布者签名。
 
+### 检查整套下载文件
+
+安装 Python 3.10 或更高版本，在干净的 Git 工作区执行下面的命令。最后一行指定的目录必须尚未创建。检查过程不会登录 GitHub 或上传文件。
+
+```sh
+go run ./scripts/releasebuild
+python -B scripts/package_portable.py
+python -B scripts/release_assets_test.py
+python -B scripts/release_assets.py --stage dist/verified
+python -B scripts/release_assets.py --check-stage dist/verified
+```
+
+生成的 `dist/verified/RELEASE.json` 记录提交、编译器、17 个附件的大小与 SHA-256，以及同一提交的源码、许可、依赖和隐私声明摘要。`.release.json` 中的 `source_date` 取自 Git 提交时间。便携包使用固定的 ZIP 时间戳和文件模式。重试时请使用同一构建环境，不同平台的 Git 和压缩工具仍可能产生差异。更多细节见[发布前检查](release-audit.md#下载文件核对)。
+
 按改动范围选择以下检查。
 
 - 修改控制台后运行 `npx --yes --package=typescript@5.9.3 tsc -p internal/localui/assets`，同时提交 TypeScript 和生成的 JavaScript。

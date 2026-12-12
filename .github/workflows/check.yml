@@ -19,47 +19,14 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: Install hoshi-build (latest binary)
+      - name: Install the verified hoshi-build binary
         shell: bash
-        run: |
-          set -euo pipefail
-          case "${RUNNER_OS}" in
-            Linux)   os="linux"; ext="" ;;
-            macOS)   os="darwin"; ext="" ;;
-            Windows) os="windows"; ext=".exe" ;;
-            *) echo "Unsupported OS: ${RUNNER_OS}" >&2; exit 1 ;;
-          esac
-          case "${RUNNER_ARCH}" in
-            X64)   arch="amd64" ;;
-            ARM64) arch="arm64" ;;
-            *) echo "Unsupported architecture: ${RUNNER_ARCH}" >&2; exit 1 ;;
-          esac
-          asset="hoshi-${os}-${arch}${ext}"
-          base="https://github.com/Hoshivel/hoshi-build/releases/latest/download"
-          bin_dir="${RUNNER_TEMP}/hoshi/bin"
-          mkdir -p "${bin_dir}"
-          bin_path="${bin_dir}/hoshi${ext}"
-          curl -fsSL "${base}/${asset}" -o "${bin_path}"
-          curl -fsSL "${base}/${asset}.release.json" -o "${bin_dir}/${asset}.release.json"
-          expected="$(jq -r '.artifact.sha256' "${bin_dir}/${asset}.release.json" | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
-          if command -v sha256sum >/dev/null 2>&1; then
-            actual="$(sha256sum < "${bin_path}" | awk '{print $1}' | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
-          else
-            actual="$(shasum -a 256 < "${bin_path}" | awk '{print $1}' | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
-          fi
-          if [[ "${actual}" != "${expected}" ]]; then
-            echo "SHA-256 mismatch for ${asset}: expected ${expected}, got ${actual}" >&2
-            exit 1
-          fi
-          chmod +x "${bin_path}"
-          if command -v cygpath >/dev/null 2>&1; then
-            cygpath -w "${bin_dir}" >> "$GITHUB_PATH"
-          else
-            echo "${bin_dir}" >> "$GITHUB_PATH"
-          fi
+        run: bash scripts/setup-hoshi.sh
       - name: Setup and test with hoshi-build
         shell: bash
         run: |
@@ -70,17 +37,19 @@ jobs:
       - name: Build the application for desktop acceptance
         shell: bash
         run: go build -trimpath -o "$RUNNER_TEMP/multistream.exe" ./cmd/multistream
-      - name: Cross-compile standalone Windows executables
+      - name: Verify all release files and prepare desktop downloads
         if: runner.os == 'Linux'
         shell: bash
         run: |
           set -euo pipefail
-          go run ./scripts/releasebuild windows/amd64 windows/arm64
-          python3 scripts/package_portable.py
-          (cd dist && sha256sum -c MultiDanmaku-*.zip.sha256)
+          python3 -B scripts/release_assets_test.py
+          go run ./scripts/releasebuild
+          python3 -B scripts/package_portable.py
+          python3 -B scripts/release_assets.py --commit "$GITHUB_SHA" --stage "$RUNNER_TEMP/verified"
+          python3 -B scripts/release_assets.py --commit "$GITHUB_SHA" --check-stage "$RUNNER_TEMP/verified"
           mkdir -p "$RUNNER_TEMP/windows"
-          cp dist/multistream-windows-amd64.exe "$RUNNER_TEMP/windows/multistream-amd64.exe"
-          cp dist/multistream-windows-arm64.exe "$RUNNER_TEMP/windows/multistream-arm64.exe"
+          cp "$RUNNER_TEMP/verified/multistream-windows-amd64.exe" "$RUNNER_TEMP/windows/multistream-amd64.exe"
+          cp "$RUNNER_TEMP/verified/multistream-windows-arm64.exe" "$RUNNER_TEMP/windows/multistream-arm64.exe"
       - uses: actions/upload-artifact@v7
         if: runner.os == 'Linux'
         with:
@@ -91,7 +60,25 @@ jobs:
         if: runner.os == 'Linux'
         with:
           name: windows-portable
-          path: dist/MultiDanmaku-*.zip*
+          path: ${{ runner.temp }}/verified/MultiDanmaku-*.zip*
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Linux'
+        with:
+          name: macos-standalone
+          path: |
+            ${{ runner.temp }}/verified/multistream-darwin-*
+            ${{ runner.temp }}/verified/RELEASE.json
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Linux'
+        with:
+          name: linux-standalone
+          path: |
+            ${{ runner.temp }}/verified/multistream-linux-*
+            ${{ runner.temp }}/verified/RELEASE.json
           if-no-files-found: error
           retention-days: 14
       - name: Test the console and browser extension in Chrome
@@ -198,6 +185,8 @@ jobs:
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           name: windows-standalone

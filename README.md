@@ -25,7 +25,7 @@
 
 Windows 双击运行，浏览器会自动打开控制台。macOS 和 Linux 请先为文件添加执行权限，再从终端运行。程序无需放入 OBS 的插件目录。预览包未签名，可用同一版本的 `SHA256SUMS` 核对下载文件。
 
-> 本页介绍 `main` 分支。早期预览版 v0.0.1 缺少新版界面和扩展平台。Windows 用户想体验最新版，可登录 GitHub，在[构建记录](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/workflows/check.yml)打开最近成功的主分支构建。选择 **windows-standalone** 下载单文件，或选 **windows-portable** 下载含说明和扩展的便携包。其他系统可[从源码构建](docs/build.md)。
+> 本页介绍 `main` 分支。早期预览版 v0.0.1 缺少新版界面和扩展平台。想体验最新版，可登录 GitHub，在[构建记录](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/workflows/check.yml)打开最近成功的主分支构建。在页面底部的 **Artifacts** 里按系统选择 `windows-standalone`、`macos-standalone` 或 `linux-standalone`。Windows 也可选 `windows-portable` 下载含说明和扩展的便携包。过期后可[从源码构建](docs/build.md)。
 
 ## 我想看弹幕
 

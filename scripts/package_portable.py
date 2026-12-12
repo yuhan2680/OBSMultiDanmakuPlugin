@@ -73,56 +73,72 @@ def common_files(source: bytes, commit: str) -> dict[str, bytes]:
     return result
 
 
-def verify_program(data: bytes, metadata: bytes, name: str, arch: str, commit: str, compiler: str) -> None:
+def verify_program(data: bytes, metadata: bytes, name: str, arch: str, commit: str, compiler: str,
+                   system: str = "windows") -> None:
     manifest = json.loads(metadata)
     require(manifest.get("schema") == "multistream.release/v1", "invalid release metadata")
     require(manifest.get("service") == "multistream" and manifest.get("dirty") is False, "not a clean build")
     require(manifest.get("commit") == commit, "program and source revisions differ")
-    require(manifest.get("target") == {"os": "windows", "arch": arch}, "wrong target")
+    require(manifest.get("target") == {"os": system, "arch": arch}, "wrong target")
     require(manifest["builder"]["go_version"] == compiler, "wrong Go compiler")
     artifact = manifest["artifact"]
     require(artifact["name"] == name and artifact["bytes"] == len(data) and
             artifact["sha256"] == digest(data), "program digest mismatch")
+    if system == "linux":
+        machine = {"amd64": 62, "arm64": 183}[arch]
+        require(data[:6] == b"\x7fELF\x02\x01" and data[18:20] == struct.pack("<H", machine), "wrong ELF machine")
+        return
+    if system == "darwin":
+        machine = {"amd64": 0x01000007, "arm64": 0x0100000c}[arch]
+        require(data[:8] == struct.pack("<II", 0xfeedfacf, machine), "wrong Mach-O machine")
+        return
+    require(system == "windows", "unsupported OS")
     require(len(data) >= 64 and data[:2] == b"MZ", "not a Windows program")
     start = struct.unpack_from("<I", data, 0x3c)[0]
     require(data[start:start + 6] == b"PE\0\0" + struct.pack("<H", TARGETS[arch][1]), "wrong PE machine")
 
 
-def write_bundle(files: dict[str, bytes], dest: Path) -> None:
+def checked_contents(files: dict[str, bytes]) -> dict[str, bytes]:
     require(len(set(n.casefold() for n in files)) == len(files), "duplicate Windows file names")
     checks = "".join(f"{digest(files[k])}  {k}\n" for k in sorted(files)).encode("utf-8")
+    return {**files, "SHA256SUMS": checks}
+
+
+def verify_bundle(src: Path, files: dict[str, bytes]) -> None:
+    with zipfile.ZipFile(src) as archive:
+        expected = checked_contents(files)
+        require(sorted(archive.namelist()) == sorted(expected), "unexpected bundle entries")
+        for entry in archive.infolist():
+            data = expected[entry.filename]
+            require(entry.file_size == len(data) and entry.external_attr == 0o100644 << 16 and
+                    archive.read(entry) == data, f"bundle verification failed for {entry.filename}")
+
+
+def write_bundle(files: dict[str, bytes], dest: Path) -> None:
     with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
         work = Path(temp) / dest.name
-        with zipfile.ZipFile(work, "w", zipfile.ZIP_DEFLATED, compresslevel=7) as archive:
-            for name in sorted(files):
+        with zipfile.ZipFile(work, "w") as archive:
+            for name, data in sorted(checked_contents(files).items()):
                 path = PurePosixPath(name)
                 require(not path.is_absolute() and ".." not in path.parts and not set(name) & set("\\:\r\n"),
                         "unsafe file name")
-                archive.writestr(name, files[name])
-            archive.writestr("SHA256SUMS", checks)
-        with zipfile.ZipFile(work) as archive:
-            require(archive.read("SHA256SUMS") == checks, "corrupt checksum manifest")
-            for name, data in files.items():
-                require(archive.read(name) == data, f"bundle verification failed for {name}")
+                # Use the ZIP epoch and a fixed mode so a retry has the same checksum.
+                entry = zipfile.ZipInfo(name)
+                entry.create_system = 3
+                entry.external_attr = 0o100644 << 16
+                archive.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=7)
+        verify_bundle(work, files)
         work.replace(dest)
     checksum = digest(dest.read_bytes())
     Path(str(dest) + ".sha256").write_bytes(f"{checksum}  {dest.name}\n".encode("ascii"))
     print(f"{checksum}  {dest.name}")
 
 
-def main() -> None:
-    commit = git("rev-parse", "HEAD").decode("ascii").strip()
-    source = git("archive", "--format=zip", commit)
-    files = common_files(source, commit)
-    with zipfile.ZipFile(io.BytesIO(source)) as repo:
-        compiler = json.loads(repo.read("scripts/release-versions.json"))["go"]
-    for arch, (label, _) in TARGETS.items():
-        name = f"multistream-windows-{arch}.exe"
-        meta = name + ".release.json"
-        program = (DIST / name).read_bytes()
-        metadata = (DIST / meta).read_bytes()
-        verify_program(program, metadata, name, arch, commit, compiler)
-        help_text = f"""OBS 多平台直播台 · Windows {label}
+def bundle_contents(files: dict[str, bytes], program: bytes, metadata: bytes, arch: str, commit: str) -> dict[str, bytes]:
+    label = TARGETS[arch][0]
+    name = f"multistream-windows-{arch}.exe"
+    meta = name + ".release.json"
+    help_text = f"""OBS 多平台直播台 · Windows {label}
 版本 {commit}
 
 1. 先解压全部文件，双击 {name}。
@@ -141,16 +157,32 @@ def main() -> None:
 第三方清单、许可证和隐私说明见 internal\\localui。文件校验值见 SHA256SUMS。
 https://github.com/yuhan2680/OBSMultiDanmakuPlugin/tree/{commit}
 """
-        launch = (
-            '@echo off\r\nsetlocal DisableDelayedExpansion\r\n'
-            'pushd "%~dp0" || exit /b 1\r\n'
-            f'"%~dp0{name}" -live-check\r\n'
-            'set "rc=%ERRORLEVEL%"\r\npopd\r\npause\r\nexit /b %rc%\r\n'
-        )
-        bundle = {**files, name: program, meta: metadata, "使用说明.txt": windows_text(help_text),
-                  "实播联调.cmd": launch.encode("ascii"),
-                  "音画检查.cmd": launch.replace(" -live-check", " -sync-check").encode("ascii"),
-                  "播放器比对.cmd": launch.replace(" -live-check", " -sync-check -players").encode("ascii")}
+    launch = (
+        '@echo off\r\nsetlocal DisableDelayedExpansion\r\n'
+        'pushd "%~dp0" || exit /b 1\r\n'
+        f'"%~dp0{name}" -live-check\r\n'
+        'set "rc=%ERRORLEVEL%"\r\npopd\r\npause\r\nexit /b %rc%\r\n'
+    )
+    bundle = {**files, name: program, meta: metadata, "使用说明.txt": windows_text(help_text),
+              "实播联调.cmd": launch.encode("ascii"),
+              "音画检查.cmd": launch.replace(" -live-check", " -sync-check").encode("ascii"),
+              "播放器比对.cmd": launch.replace(" -live-check", " -sync-check -players").encode("ascii")}
+    return bundle
+
+
+def main() -> None:
+    commit = git("rev-parse", "HEAD").decode("ascii").strip()
+    source = git("archive", "--format=zip", commit)
+    files = common_files(source, commit)
+    with zipfile.ZipFile(io.BytesIO(source)) as repo:
+        compiler = json.loads(repo.read("scripts/release-versions.json"))["go"]
+    for arch, (label, _) in TARGETS.items():
+        name = f"multistream-windows-{arch}.exe"
+        meta = name + ".release.json"
+        program = (DIST / name).read_bytes()
+        metadata = (DIST / meta).read_bytes()
+        verify_program(program, metadata, name, arch, commit, compiler)
+        bundle = bundle_contents(files, program, metadata, arch, commit)
         write_bundle(bundle, DIST / f"MultiDanmaku-{commit[:7]}-windows-{label.lower()}.zip")
 
 

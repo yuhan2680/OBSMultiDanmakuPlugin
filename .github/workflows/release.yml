@@ -7,22 +7,25 @@ on:
     types: [published]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.event.release.id }}
   cancel-in-progress: false
 
 jobs:
-  build-and-upload:
-    name: Build and Upload Binaries (hoshi-build)
+  build:
+    name: Audit, build and verify downloads
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    outputs:
+      artifact: verified-downloads-${{ github.run_attempt }}
     steps:
-      - name: Checkout release tag
+      - name: Checkout the exact release commit
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.sha }}
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Set up Go
@@ -31,29 +34,9 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Install hoshi-build (latest binary)
+      - name: Install the verified hoshi-build binary
         shell: bash
-        run: |
-          set -euo pipefail
-          case "$(uname -m)" in
-            x86_64|amd64) arch="amd64" ;;
-            aarch64|arm64) arch="arm64" ;;
-            *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
-          esac
-          asset="hoshi-linux-${arch}"
-          base="https://github.com/Hoshivel/hoshi-build/releases/latest/download"
-          bin_dir="${RUNNER_TEMP}/hoshi/bin"
-          mkdir -p "${bin_dir}"
-          curl -fsSL "${base}/${asset}" -o "${bin_dir}/hoshi"
-          curl -fsSL "${base}/${asset}.release.json" -o "${bin_dir}/${asset}.release.json"
-          expected="$(jq -r '.artifact.sha256' "${bin_dir}/${asset}.release.json" | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
-          actual="$(sha256sum < "${bin_dir}/hoshi" | awk '{print $1}' | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
-          if [[ "${actual}" != "${expected}" ]]; then
-            echo "SHA-256 mismatch for ${asset}: expected ${expected}, got ${actual}" >&2
-            exit 1
-          fi
-          chmod +x "${bin_dir}/hoshi"
-          echo "${bin_dir}" >> "$GITHUB_PATH"
+        run: bash scripts/setup-hoshi.sh
 
       - name: Setup and test with hoshi-build
         shell: bash
@@ -68,16 +51,40 @@ jobs:
         run: |
           set -euo pipefail
           bash scripts/audit-release.sh
+          python3 -B scripts/release_assets_test.py
           go run ./scripts/releasebuild
-          (cd dist && sha256sum -c SHA256SUMS)
-          python3 scripts/package_portable.py
-          (cd dist && sha256sum -c MultiDanmaku-*.zip.sha256)
+          python3 -B scripts/package_portable.py
+          python3 -B scripts/release_assets.py --commit "$GITHUB_SHA" --stage "$RUNNER_TEMP/verified"
 
-      - name: Upload release assets
-        shell: bash
+      - uses: actions/upload-artifact@v7
+        with:
+          name: verified-downloads-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verified/
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
+
+  upload:
+    name: Add missing files and verify published digests
+    needs: build
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: ${{ runner.temp }}/verified
+      - name: Recheck all files and upload without replacing existing attachments
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: |
-          set -euo pipefail
-          gh release upload "${RELEASE_TAG}" dist/* --repo "${GITHUB_REPOSITORY}" --clobber
+        run: python3 -B scripts/release_assets.py --commit "$GITHUB_SHA" --publish "$RUNNER_TEMP/verified"
