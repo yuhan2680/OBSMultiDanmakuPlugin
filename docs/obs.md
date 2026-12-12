@@ -47,6 +47,12 @@ go test -count=1 -v -tags obscheck -run '^TestInstalledStudio$' -timeout 4m ./sc
 
 测试会在约三分之一时断开一路，检查其他两路是否持续播放、重连是否从关键帧开始、音视频时间戳是否递增。接收端在开始、重连后、每半小时及末段保留六秒样本，按原始时间戳解码，比较中央白块和提示音的出现时间。单个样本至少四对有效信号，每对时间差上限 125 毫秒。这是本项目的本地回归标准，真实平台的转码延迟及播放效果仍需在原生播放器检查。
 
+### 同时检查授权和聊天
+
+在 Windows 上可单独运行 `go test -tags obscheck -count=1 -v -run '^TestLocalPlatformSessions$' ./scripts/obscheck`。这一项不需要安装 OBS。它使用真实回调处理器、签名、令牌交换、聊天适配器和撤销流程，平台接口都在本机模拟。不会打开登录网页或连接真实账号。
+
+要让 OBS 同时推流，在上面一分钟测试的 `go test` 前设置 `$env:MULTISTREAM_OBS_CHAT_FIXTURE = '1'`。测试会核对 Google 临时端口和 Twitch 登记端口能否隔离两个回调，拒绝错误和重放的授权，使用取得的模拟密钥向本机推流。同时接收 YouTube gRPC、B 站开放平台与 Twitch EventSub 消息，持续检查项目心跳和聊天翻页，退出时检查场次清理与连接释放。完成后执行 `Remove-Item Env:MULTISTREAM_OBS_CHAT_FIXTURE`。四小时长测只测媒体，要求授权聊天计时为零。
+
 ### 独立 Windows 长测
 
 [Windows OBS relay soak](https://github.com/yuhan2680/OBSMultiDanmakuPlugin/actions/workflows/windows-obs-soak.yml) 在单独的 Windows x64 虚拟机上执行同一套三路测试。可以选择 `1m` 冒烟测试或 `4h` 长测。主分支只在改动该工作流文件时自动运行长测。无需账号，不会向真实直播间推流。

@@ -56,24 +56,30 @@ function Test-ObsFanout {
     if ($env:RUNNER_ARCH -ne 'X64') { throw 'Fanout requires a Windows x64 runner.' }
     $env:MULTISTREAM_OBS_FFMPEG = (Get-Command ffmpeg.exe -ErrorAction Stop).Source
     $env:MULTISTREAM_OBS_FANOUT = $Duration
+    $combined = $Duration -eq '1m'
+    $env:MULTISTREAM_OBS_CHAT_FIXTURE = if ($combined) { '1' } else { '0' }
     $timeout = if ($Duration -eq '4h') { '4h15m' } else { '4m' }
     $verified = $false
+    $sessions = $false
     $measurements = @()
-    go test -tags obscheck -count=1 -json -run '^TestInstalledStudio$' -timeout $timeout ./scripts/obscheck | ForEach-Object {
+    go test -tags obscheck -count=1 -json -run '^(TestInstalledStudio|TestLocalPlatformSessions)$' -timeout $timeout ./scripts/obscheck | ForEach-Object {
         $event = $_ | ConvertFrom-Json
         if ($event.Output) {
             $line = $event.Output.TrimEnd()
             Write-Host $line
-            if ($line -match 'RTMP two-track reconnect|publish P95=|decoded flash/tone pairs') {
+            if ($event.Test -eq 'TestInstalledStudio' -and $line -match 'RTMP two-track reconnect|publish P95=|decoded flash/tone pairs|local chat sessions closed') {
                 $measurements += $line.Trim()
             }
         }
         if ($event.Test -eq 'TestInstalledStudio' -and $event.Action -eq 'pass') { $verified = $true }
+        if ($event.Test -eq 'TestLocalPlatformSessions' -and $event.Action -eq 'pass') { $sessions = $true }
     }
-    if ($LASTEXITCODE -or -not $verified -or $measurements.Count -ne 7) {
-        throw 'OBS three-sink A/V and reconnect test failed or incomplete.'
+    $expected = if ($combined) { 8 } else { 7 }
+    if ($LASTEXITCODE -or -not $verified -or -not $sessions -or $measurements.Count -ne $expected) {
+        throw 'OBS three-sink A/V, reconnect or simulated chat test failed or incomplete.'
     }
     "### OBS to three loopback sinks ($Duration)" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+    "- Passed local OAuth callback, key retrieval, chat, revocation and project cleanup tests with simulated platforms." | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
     foreach ($line in $measurements) { "- $line" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY }
 }
 if ($FanoutOnly) {

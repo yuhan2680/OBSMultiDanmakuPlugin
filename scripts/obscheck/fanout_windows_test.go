@@ -27,9 +27,10 @@ import (
 )
 
 type fanout struct {
-	duration time.Duration
-	ffmpeg   string
-	sinks    [3]*sink
+	withChats bool
+	duration  time.Duration
+	ffmpeg    string
+	sinks     [3]*sink
 }
 
 type sink struct {
@@ -55,7 +56,7 @@ type segment struct {
 }
 
 // This mode is opt-in because it also needs an FFmpeg development executable.
-func prepareFanout(t *testing.T, controller *app.App, settings *config.Store) *fanout {
+func prepareFanout(t *testing.T, controller *app.App, settings *config.Store, withChats bool) *fanout {
 	t.Helper()
 	spec := os.Getenv("MULTISTREAM_OBS_FANOUT")
 	if spec == "" {
@@ -66,7 +67,7 @@ func prepareFanout(t *testing.T, controller *app.App, settings *config.Store) *f
 	if err != nil || d < time.Minute || d > 6*time.Hour || ffmpeg == "" {
 		t.Fatal("fanout requires 1m to 6h and MULTISTREAM_OBS_FFMPEG")
 	}
-	f := &fanout{duration: d, ffmpeg: ffmpeg}
+	f := &fanout{duration: d, ffmpeg: ffmpeg, withChats: withChats}
 	// Simulate the approved host suffixes without performing name resolution.
 	hosts := []string{"fixture.rtmps.youtube.com", "fixture.bilivideo.com", "fixture.live-video.net"}
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -113,6 +114,10 @@ func prepareFanout(t *testing.T, controller *app.App, settings *config.Store) *f
 			s.mu.Unlock()
 			<-done
 		})
+		if withChats && id != "bilibili" {
+			// The real setup code must fetch these two keys from the mock platforms.
+			continue
+		}
 		edits[id+"/ingestURL"] = scheme + "://" + hosts[n] + []string{"/live2", "/live-bvc", "/app"}[n]
 		edits[id+"/streamKey"] = "local-fixture-" + id
 		for i := range cfg.Targets {
@@ -353,13 +358,21 @@ func (f *fanout) monitor(t *testing.T, ctx context.Context, controller *app.App)
 				outputs := controller.Status()["outputs"].(map[string]media.TargetStatus)
 				record := controller.Check.Snapshot()
 				t.Logf("local three-output samples=%d total=%dms longest=%dms gaps=%d", record.Samples, record.Media.TotalMS, record.Media.LongestMS, record.Gaps)
-				if record.Media.TotalMS < (f.duration/2).Milliseconds() || record.Chat.TotalMS != 0 || record.Combined.TotalMS != 0 || record.Project.Starts != 0 {
-					t.Fatal("local media was not timed or counted as account acceptance")
+				minimum := (f.duration / 2).Milliseconds()
+				if record.Media.TotalMS < minimum {
+					t.Fatal("local media was not timed")
+				}
+				if f.withChats {
+					if record.Combined.TotalMS < minimum || record.Combined.TotalMS > record.Media.TotalMS || record.Combined.TotalMS > record.Chat.TotalMS || record.Project.Starts != 1 || record.Project.Heartbeats < 1 {
+						t.Fatal("combined media/chat samples or project heartbeat missing")
+					}
+				} else if record.Chat.TotalMS != 0 || record.Combined.TotalMS != 0 || record.Project.Starts != 0 {
+					t.Fatal("local media alone was counted as account acceptance")
 				}
 				for n, s := range f.sinks {
 					v := outputs[s.id]
 					channel := record.Channels[s.id]
-					if channel.WrittenBytes == 0 || channel.OfficialEvents != 0 || channel.Reconnects != v.Retries || n == 1 && channel.Resumptions < 1 {
+					if channel.WrittenBytes == 0 || (channel.OfficialEvents != 0) != f.withChats || channel.Reconnects != v.Retries || n == 1 && channel.Resumptions < 1 {
 						t.Fatalf("%s: local observations do not match the forced reconnection: %+v", s.id, channel)
 					}
 					if v.State != "PUBLISHING" || v.QueueResets != 0 || v.Bitrate == 0 || v.LatencyP95Ms > 500 || (n != 1 && v.Retries != 0) {

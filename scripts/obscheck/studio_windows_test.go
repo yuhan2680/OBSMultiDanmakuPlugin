@@ -122,10 +122,22 @@ func TestInstalledStudio(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	controller := app.New(settings, func(string) error { return nil })
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	var peers *platformPeers
+	if os.Getenv("MULTISTREAM_OBS_CHAT_FIXTURE") == "1" {
+		if os.Getenv("MULTISTREAM_OBS_FANOUT") != "1m" {
+			t.Fatal("the combined offline test requires the one-minute A/V fixture")
+		}
+		peers = newPlatformPeers(t)
+	}
+	controller := app.NewAtPort(settings, peers.launch, l.Addr().(*net.TCPAddr).Port)
 	closeController := sync.OnceFunc(controller.Close)
 	defer closeController()
-	outputs := prepareFanout(t, controller, settings)
+	outputs := prepareFanout(t, controller, settings, peers != nil)
 	timeout := 75 * time.Second
 	if outputs != nil {
 		timeout += outputs.duration + 45*time.Second
@@ -133,10 +145,6 @@ func TestInstalledStudio(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), timeout)
 	defer cancel()
-	l, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
 	ui := localui.New(controller, l.Addr().String(), func() {})
 	statuses := make(chan dockStatus, 16)
 	server := http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -151,7 +159,15 @@ func TestInstalledStudio(t *testing.T) {
 	rtmpPort := freePort(t)
 	password := rand.Text()
 	seed(t, root, ui.BrowserURL(), fixture, password, wsPort)
+	if peers != nil {
+		peers.connect(t, controller, settings, l.Addr().String())
+	}
 	cfg := settings.Settings()
+	if peers != nil {
+		for i := range cfg.Targets {
+			cfg.Targets[i].Enabled = true
+		}
+	}
 	cfg.Port = rtmpPort
 	if err = settings.Update(&cfg, nil, true); err != nil {
 		t.Fatal(err)
@@ -325,5 +341,9 @@ func TestInstalledStudio(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("app shutdown exceeded ten seconds")
 	}
-	t.Logf("OBS %s: two H.264/AAC-LC streams at %d and %d bps, 160x90 preview, authenticated Dock SSE, standby ownership, shutdown %s", info.Version, first.Input.Bitrate, second.Input.Bitrate, time.Since(stopTime).Round(time.Millisecond))
+	shutdown := time.Since(stopTime)
+	if peers != nil {
+		peers.verifyClosed(t, controller.Check.Snapshot(), true)
+	}
+	t.Logf("OBS %s: two H.264/AAC-LC streams at %d and %d bps, 160x90 preview, authenticated Dock SSE, standby ownership, shutdown %s", info.Version, first.Input.Bitrate, second.Input.Bitrate, shutdown.Round(time.Millisecond))
 }

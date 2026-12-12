@@ -180,7 +180,7 @@ func TestOpenPlatformSession(t *testing.T) {
 	}()
 	select {
 	case event := <-emitted:
-		if event.RoomID != "12" || event.AuthorName != "玩家🐈" || event.Text != "你好！" || event.EventID != "m" {
+		if event.RoomID != "12" || event.AuthorName != "玩家🐈" || event.Text != "你好！" || event.EventID != "m" || event.Kind != "text" {
 			t.Fatal("incorrect chat mapping")
 		}
 	case err := <-done:
@@ -205,7 +205,13 @@ func TestOpenPlatformSession(t *testing.T) {
 
 func TestForeignRoomAndTermination(t *testing.T) {
 	emit := func(chat.Event) { t.Fatal("foreign or unsupported event forwarded") }
-	for _, msg := range []string{`{"cmd":"LIVE_OPEN_PLATFORM_DM","data":{"room_id":99,"msg":"hello"}}`, `{"cmd":"DANMU_MSG","data":{"msg":"hello"}}`, `{"cmd":"LIVE_OPEN_PLATFORM_INTERACTION_END","data":{"game_id":"old"}}`} {
+	for _, msg := range []string{
+		`{"cmd":"LIVE_OPEN_PLATFORM_DM","data":{"room_id":99,"msg":"hello"}}`,
+		`{"cmd":"LIVE_OPEN_PLATFORM_DM","data":{"room_id":12,"game_id":"old","msg":"previous session"}}`,
+		`{"cmd":"LIVE_OPEN_PLATFORM_LIVE_END","data":{"room_id":12,"game_id":"old"}}`,
+		`{"cmd":"DANMU_MSG","data":{"msg":"hello"}}`,
+		`{"cmd":"LIVE_OPEN_PLATFORM_INTERACTION_END","data":{"game_id":"old"}}`,
+	} {
 		if err := handleEvent([]byte(msg), "g", "12", emit); err != nil {
 			t.Fatal(err)
 		}

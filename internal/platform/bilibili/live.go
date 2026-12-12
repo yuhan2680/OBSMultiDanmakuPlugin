@@ -284,7 +284,7 @@ func handleEvent(body []byte, gameID, room string, emit func(chat.Event)) error 
 	if json.Unmarshal(envelope.Data, &d) != nil {
 		return errFrame
 	}
-	if d.Room != 0 && strconv.FormatInt(d.Room, 10) != room {
+	if (d.Room != 0 && strconv.FormatInt(d.Room, 10) != room) || (d.GameID != "" && d.GameID != gameID) {
 		return nil
 	}
 	e := chat.Event{Platform: "bilibili", RoomID: room, EventID: d.ID, AuthorID: d.OpenID, AuthorName: d.User, ReceivedAt: time.Now().UTC()}
@@ -310,7 +310,7 @@ func handleEvent(body []byte, gameID, room string, emit func(chat.Event)) error 
 		e.Kind = "stream_start"
 		e.Text = "直播已开始"
 	case "LIVE_OPEN_PLATFORM_DM":
-		e.Kind = "message"
+		e.Kind = "text"
 		e.Text = d.Text
 		if d.DMType == 1 {
 			e.Emotes = d.Text

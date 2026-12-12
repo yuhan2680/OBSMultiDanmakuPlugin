@@ -168,6 +168,12 @@ func authorizedAPI(ctx context.Context, c chat.Config) (*yt.Service, *oauth.Sour
 	}
 	return api, source, nil
 }
+
+// Only the Windows obscheck build can substitute a loopback service.
+var openStreamChannel = func() (*grpc.ClientConn, error) {
+	return grpc.NewClient("dns:///youtube.googleapis.com:443", grpc.WithTransportCredentials(credentials.NewTLS(&tls.Config{MinVersion: tls.VersionTLS12})), grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(4<<20)))
+}
+
 func Run(ctx context.Context, c chat.Config, emit func(chat.Event), state func(string, string)) error {
 	if c.Mode != "" && c.Mode != "official" {
 		return fmt.Errorf("官方 YouTube 聊天适配器需要官方协议模式：%w", chat.ErrAction)
@@ -203,7 +209,7 @@ func Run(ctx context.Context, c chat.Config, emit func(chat.Event), state func(s
 			return metadata.AppendToOutgoingContext(ctx, "x-goog-api-key", key), nil
 		}
 	}
-	conn, err := grpc.NewClient("dns:///youtube.googleapis.com:443", grpc.WithTransportCredentials(credentials.NewTLS(&tls.Config{MinVersion: tls.VersionTLS12})), grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(4<<20)))
+	conn, err := openStreamChannel()
 	if err != nil {
 		return errors.New("无法初始化 YouTube 聊天连接")
 	}
