@@ -175,11 +175,11 @@ func (a *App) connectExtra(r rooms.Room, choice *ProtocolChoice, desktopConfirme
 		a.mu.Unlock()
 		return RoomConnection{Room: r, Next: "browser"}, nil
 	}
-	huyaWeb := id == "huya" && mode == "web"
-	if huyaWeb || mode == "obs17" || mode == "tikfinity" && !desktopConfirmed {
+	requiresGrant := site.WebApproval() && mode == "web"
+	if requiresGrant || mode == "obs17" || mode == "tikfinity" && !desktopConfirmed {
 		detail := "请在 TikFinity 核对频道，再点击房间旁的「核对并连接」"
-		if huyaWeb {
-			detail = "请在虎牙房间旁点击「核对并连接」，确认本场已获平台书面许可"
+		if requiresGrant {
+			detail = "请在房间旁点击「核对并连接」，确认本场已获平台书面许可"
 		}
 		if mode == "obs17" {
 			detail = "请在房间内粘贴本场 17LIVE 插件的 Chat URL，核对后连接"
@@ -235,12 +235,13 @@ func (a *App) ConfirmOBS17(profile, revision, room string, ports chat.DockPorts)
 	return a.confirmExtra(profile, revision, "live17", chat.Config{Room: room, Mode: "obs17", Dock: ports})
 }
 
-// ConfirmHuya grants one read-only session, never a saved profile preference.
-func (a *App) ConfirmHuya(profile, revision, room string, permitted bool) error {
-	if !permitted {
-		return errors.New("虎牙只读直连须先确认本场已获平台书面许可")
+// ConfirmWeb grants one read-only session, never a saved profile preference.
+func (a *App) ConfirmWeb(profile, revision, id, room string, permitted bool) error {
+	site, ok := rooms.Lookup(id)
+	if !ok || !site.WebApproval() || !permitted {
+		return errors.New("只读直连须先确认本场已获平台书面许可")
 	}
-	return a.confirmExtra(profile, revision, "huya", chat.Config{Room: room, Mode: "web", DirectReadApproved: true})
+	return a.confirmExtra(profile, revision, id, chat.Config{Room: room, Mode: "web", DirectReadApproved: true})
 }
 
 func (a *App) confirmExtra(profile, revision, id string, session chat.Config) error {

@@ -5,9 +5,9 @@ import (
 	"testing"
 )
 
-// No permission or request is ever sent to Huya. Intercept even the final
-// click to verify the browser sends only the room and the explicit grant.
-func TestHuyaPermissionDialog(t *testing.T) {
+// No permission or request is ever sent to either platform. Intercept even the final
+// click to verify the browser sends only the platform, room and the explicit grant.
+func TestWebPermissionDialog(t *testing.T) {
 	f := startBrowser(t, `
 (async()=>{
  const report=x=>fetch("/test-result",{method:"POST",body:JSON.stringify(x)});
@@ -18,7 +18,7 @@ func TestHuyaPermissionDialog(t *testing.T) {
   let grant=null,question="",allow=false;
   const send=window.fetch.bind(window);
   window.fetch=(url,init)=>{
-    if(String(url)==="/api/rooms/huya"){
+    if(String(url)==="/api/rooms/approved-web"){
      grant={body:JSON.parse(init.body),rev:new Headers(init.headers).get("X-Config-Revision")};
      return Promise.resolve(new Response("{}",{status:200,headers:{"Content-Type":"application/json"}}));
     }
@@ -26,7 +26,9 @@ func TestHuyaPermissionDialog(t *testing.T) {
   };
   window.confirm=q=>{question=q;return allow};
   const link=find("#room-link");
-  link.value="https://www.huya.com/alice";
+  for(const [id,base] of [["huya","https://www.huya.com/"],["twitcasting","https://twitcasting.tv/"]]){
+  grant=null;question="";allow=false;
+  link.value=base+"alice";
   link.dispatchEvent(new Event("input"));
   await wait(()=>find('#room-protocol-mode [value="web"]')&&find('#room-protocol-mode [value="official"]')&&find("#room-protocol-mode").value==="browser");
   const select=find("#room-protocol-mode");
@@ -34,16 +36,17 @@ func TestHuyaPermissionDialog(t *testing.T) {
   select.dispatchEvent(new Event("change"));
   if(!find("#room-protocol .help").textContent.includes("书面许可"))throw Error("missing permission notice");
   find("#room-connect").click();
-  const connect=()=>find("#extra-huya .extra-head button");
-  await wait(()=>connect()?.textContent.includes("核对并连接")&&statusData.chats.huya?.state==="ACTION_REQUIRED");
-  if(grant||question||!find('#extra-huya a[href$="/docs/huya.md"]'))throw Error("unexpected connection or missing documentation");
+  const connect=()=>find("#extra-"+id+" .extra-head button");
+  await wait(()=>connect()?.textContent.includes("核对并连接")&&statusData.chats[id]?.state==="ACTION_REQUIRED");
+  if(grant||question||!find('#extra-'+id+' a[href$="/docs/'+id+'.md"]'))throw Error("unexpected connection or missing documentation");
   connect().click();
   await wait(()=>question.includes("alice")&&question.includes("书面许可")&&!connect().disabled);
   if(grant)throw Error("cancel was ignored");
   allow=true;
   connect().click();
   await wait(()=>grant&&!connect().disabled);
-  if(grant.rev!==cfg.revision||!grant.rev||Object.keys(grant.body).length!==2||grant.body.room!=="alice"||grant.body.writtenPermission!==true)throw Error("stale or incorrect grant");
+  if(grant.rev!==cfg.revision||!grant.rev||Object.keys(grant.body).length!==3||grant.body.platform!==id||grant.body.room!=="alice"||grant.body.writtenPermission!==true)throw Error("stale or incorrect grant");
+  }
   await report("ok");
  }catch(e){await report(String(e.stack||e))}
 })()`)
@@ -54,6 +57,6 @@ func TestHuyaPermissionDialog(t *testing.T) {
 			t.Fatal(string(raw))
 		}
 	case <-f.ctx.Done():
-		t.Fatal("Huya permission dialog timeout")
+		t.Fatal("web permission dialog timeout")
 	}
 }

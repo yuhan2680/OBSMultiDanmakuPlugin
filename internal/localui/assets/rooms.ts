@@ -148,8 +148,8 @@ namespace RoomSetup {
         );
         return;
       }
-      if (site.id === "huya" && select.value === "web") {
-        note.textContent = ExtraRooms.huyaHint();
+      if (site.webApproval && select.value === "web") {
+        note.textContent = ExtraRooms.approvedWebHint();
         return;
       }
       if (select.value === "official" && site.id === "huya") {

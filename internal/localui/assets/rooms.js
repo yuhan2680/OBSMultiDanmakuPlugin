@@ -88,8 +88,8 @@ var RoomSetup;
                 note.textContent = ExtraRooms.text("仅限主播，需要本频道的访问令牌。切换频道后会清除令牌。", "Channel owners only. This access token is cleared on channel change.", "僅限實況主，需要本頻道的存取權杖。切換頻道後會清除權杖。");
                 return;
             }
-            if (site.id === "huya" && select.value === "web") {
-                note.textContent = ExtraRooms.huyaHint();
+            if (site.webApproval && select.value === "web") {
+                note.textContent = ExtraRooms.approvedWebHint();
                 return;
             }
             if (select.value === "official" && site.id === "huya") {

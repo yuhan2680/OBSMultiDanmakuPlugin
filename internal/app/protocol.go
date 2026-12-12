@@ -12,10 +12,11 @@ import (
 
 type ExtraSite struct {
 	rooms.Site
-	Protocols      []Protocol `json:"protocols"`
-	Default        string     `json:"defaultMode"`
-	AccountKind    string     `json:"accountKind,omitempty"`
-	CanFetchIngest bool       `json:"canFetchIngest,omitempty"`
+	Protocols           []Protocol `json:"protocols"`
+	Default             string     `json:"defaultMode"`
+	AccountKind         string     `json:"accountKind,omitempty"`
+	RequiresWebApproval bool       `json:"webApproval,omitempty"`
+	CanFetchIngest      bool       `json:"canFetchIngest,omitempty"`
 }
 
 func ExtraSites() []ExtraSite {
@@ -24,6 +25,7 @@ func ExtraSites() []ExtraSite {
 		available = append(available, ExtraSite{
 			Site: site, Protocols: protocolsFor(site.ID), Default: site.DefaultMode(),
 			AccountKind: site.AccountKind(), CanFetchIngest: site.ID == kickID || creatorPlatform(site.ID),
+			RequiresWebApproval: site.WebApproval(),
 		})
 	}
 	return available

@@ -10,12 +10,19 @@ const englishCatalog: Record<string, string> = {
     "Huya disconnected or the broadcast changed. Verify the room and permission again.",
   "虎牙本场只读直连，断开后需重新确认":
     "Read-only access to this Huya broadcast. Reconfirm after disconnecting.",
-  "请在虎牙房间旁点击「核对并连接」，确认本场已获平台书面许可":
-    "Choose Verify and connect next to the Huya room and confirm written permission for this broadcast.",
-  虎牙只读直连须先确认本场已获平台书面许可:
-    "Confirm Huya’s written permission for this broadcast before connecting.",
-  "已获得虎牙的书面许可，允许本工具直连房间 {0}，读取本场公开弹幕和礼物？没有许可请取消。":
-    "Do you have written permission from Huya for this tool to connect directly to room {0} and read public comments and gifts during this broadcast? Cancel if you do not.",
+  "TwitCasting · 获准的只读直连": "TwitCasting · Authorized read-only access",
+  "无法核对 TwitCasting 的公开直播、频道或访问权限":
+    "Could not verify the public TwitCasting broadcast, channel or access.",
+  "TwitCasting 直连已中断或场次改变，请重新核对许可":
+    "TwitCasting disconnected or the broadcast changed. Verify permission again.",
+  "TwitCasting 本场只读直连，断开后需重新确认":
+    "Read-only access to this TwitCasting broadcast. Reconfirm after disconnecting.",
+  "请在房间旁点击「核对并连接」，确认本场已获平台书面许可":
+    "Choose Verify and connect next to the room and confirm written permission for this broadcast.",
+  只读直连须先确认本场已获平台书面许可:
+    "Confirm the platform’s written permission for this broadcast before connecting.",
+  "已获得 {0} 的书面许可，允许本工具直连房间 {1}，读取本场公开弹幕和礼物？没有许可请取消。":
+    "Do you have written permission from {0} for this tool to connect directly to room {1} and read public comments and gifts during this broadcast? Cancel if you do not.",
   "17LIVE · 官方 OBS 插件联动": "17LIVE · Official OBS plugin",
   "请在房间内粘贴本场 17LIVE 插件的 Chat URL，核对后连接":
     "Paste this session’s 17LIVE Chat URL in the room panel, verify it and connect.",

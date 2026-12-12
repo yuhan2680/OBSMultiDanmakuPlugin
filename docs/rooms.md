@@ -43,6 +43,7 @@
 | SOOP（숲） | `play.sooplive.com/channel` 或 `play.sooplive.com/channel/123456789` | 文字、星气球、视频和广告气球、订阅、赠订及 OGQ 表情标识。带编号的链接只连指定场次。[接入条件](soop.md) |
 | 斗鱼 | `www.douyu.com/123456` | 也可用 `/room/share/123456` 或含 `rid` 的活动页。确认房间对访客开放后连接，未开播会等待重试。接收文字、徽章、礼物、酬勤、进房和开关播事件。礼物名称未查到时显示编号。数量、连击与平台原单位的单件标价分开显示，标价不能用来判断实付金额。 |
 | [虎牙](huya.md) | `www.huya.com/123456` 或 `www.huya.com/channel` | 需要逐场确认书面许可。接收公开评论、贵族等级与礼物名称和数量，发现换场时断开。 |
+| [TwitCasting](twitcasting.md) | `twitcasting.tv/channel` 或 `twitcasting.tv/c:channel` | 需要逐场确认平台书面许可。公开评论、等级、礼物、付费标记和附言。 |
 
 这些站点使用各自的公开网页协议，随站点变更可能失效。协议线索与依赖包括 [AcFun danmu](https://github.com/orzogc/acfundanmu)、[NicoNico 消息定义](https://github.com/n-air-app/nicolive-comment-protobuf)、[NDGRClient](https://github.com/tsukumijima/NDGRClient)、[SHOWROOM 评论](https://github.com/wlerin/showroom/blob/master/showroom/api/endpoints/live.py)、[实时订阅格式](https://qiita.com/TYoichiro/items/535137094d6ca413b10f)、[Kick 消息](https://github.com/malithedeveloper/streamer-bot-kick-socket/blob/main/docs/WEBSOCKET-EVENTS.md)、[Kick 的分频道事件记录](https://github.com/AnisAbdellatif/kicksdk/blob/main/docs/KICK.md)、[CHZZK 客户端](https://github.com/kimcore/chzzk)、[CHZZK 消息格式](https://github.com/hypn4/chzzk-python/blob/main/docs/unofficial-chat-websocket-protocol.md)、[斗鱼弹幕](https://github.com/Kexiii/pydouyu)、[房间礼物目录](https://gift.douyucdn.cn/api/gift/v3/web/list?rid=9999)和[全站道具目录](https://webconf.douyucdn.cn/resource/common/prop_gift_list/prop_gift_config.json)。
 
@@ -61,7 +62,6 @@
 | 抖音 | `live.douyin.com/123456` |
 | 快手 | `live.kuaishou.com/u/channel` |
 | TikTok | `www.tiktok.com/@channel/live` |
-| TwitCasting | `twitcasting.tv/channel` |
 
 SHOWROOM 与 ShowLive.tw 是两个独立网站。[ShowLive.tw 的计费说明](https://showlive.tw/app_web_uniapp/consume.php)包含付费聊天。在没有获准公开评论区的页面，只能打开原站。扩展仅适用于页面上已经可见的公开文字，无法访问画布、跨域内嵌页面或封闭组件内的消息。可见事件的类型、币种与撤回标识需另行指定选择器。页面只移除旧行时，程序不会推定消息被撤回。请勿选择付费内容、私聊、用户资料或输入框。
 

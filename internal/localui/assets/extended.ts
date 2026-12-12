@@ -5,6 +5,7 @@ namespace ExtraRooms {
     prefix: string;
     example: string;
     browser?: boolean;
+    webApproval?: boolean;
     defaultMode: string;
     canFetchIngest?: boolean;
     accountKind?: "partner" | "app" | "token";
@@ -58,11 +59,11 @@ namespace ExtraRooms {
       "先在本機 TikFinity 連接同一主播。此方式需要手動核對頻道。",
     );
   }
-  export function huyaHint() {
+  export function approvedWebHint() {
     return text(
-      "非官方只读直连。仅用于虎牙已书面许可的本场公开直播，平台规则或协议变化可能导致中断。",
-      "Unofficial read-only connection. Requires Huya’s written permission for this public broadcast. Platform rules or protocol changes may interrupt it.",
-      "非官方唯讀直連。僅用於虎牙已書面許可的本場公開直播，平台規則或協定變更可能導致中斷。",
+      "非官方只读直连。仅用于平台已书面许可的本场公开直播，平台规则或协议变化可能导致中断。",
+      "Unofficial read-only connection. Requires the platform’s written permission for this public broadcast. Platform rules or protocol changes may interrupt it.",
+      "非官方唯讀直連。僅用於平台已書面許可的本場公開直播，平台規則或協定變更可能導致中斷。",
     );
   }
   export function localHint(mode: string) {
@@ -280,7 +281,7 @@ namespace ExtraRooms {
       const tags = node("span", "site-features");
       const tag = (s: string, kind = "") => tags.append(node("span", kind, s));
       tag(
-        site.id === "huya" && direct(site)
+        site.webApproval && direct(site)
           ? text("直连需许可", "Permission required", "直連需許可")
           : direct(site)
             ? text("直连", "Direct", "直連")
@@ -931,8 +932,8 @@ namespace ExtraRooms {
       if (callback && !saved) account.placeholder = "https://example.org";
       const local =
         select.value === "tikfinity" ? tikHint() : localHint(select.value);
-      if (huya && select.value === "web") {
-        hint.textContent = huyaHint();
+      if (site.webApproval && select.value === "web") {
+        hint.textContent = approvedWebHint();
         return;
       }
       if (local) {
@@ -1236,7 +1237,7 @@ namespace ExtraRooms {
     const toggle = button("", async () => {
       if (card.active) return command("disconnect");
       if (card.dock) return card.dock.connect();
-      if (id === "huya" && mode === "web") {
+      if (site.webApproval && mode === "web") {
         const revision = latest?.configRevision || cfg.revision;
         if (cfg.revision !== revision) await refresh();
         if (cards.get(id) !== card || card.active) return;
@@ -1249,13 +1250,15 @@ namespace ExtraRooms {
         if (
           !confirm(
             I18n.f(
-              "已获得虎牙的书面许可，允许本工具直连房间 {0}，读取本场公开弹幕和礼物？没有许可请取消。",
+              "已获得 {0} 的书面许可，允许本工具直连房间 {1}，读取本场公开弹幕和礼物？没有许可请取消。",
+              name(id),
               room,
             ),
           )
         )
           return;
-        await http("/api/rooms/huya", "POST", {
+        await http("/api/rooms/approved-web", "POST", {
+          platform: id,
           room,
           writtenPermission: true,
         });
@@ -1339,18 +1342,18 @@ namespace ExtraRooms {
       card.dock = dockPanel(card);
       root.append(card.dock.root);
     } else if (localHint(mode)) root.append(localGuide(card));
-    if (mode === "tikfinity" || (id === "huya" && mode === "web")) {
+    if (mode === "tikfinity" || (site.webApproval && mode === "web")) {
       const how = node(
         "div",
         "extra-how",
-        mode === "tikfinity" ? tikHint() : huyaHint(),
+        mode === "tikfinity" ? tikHint() : approvedWebHint(),
       );
       how.append(
         " ",
         link(
           text("接入说明", "Setup", "接入說明"),
           "https://github.com/yuhan2680/OBSMultiDanmakuPlugin/blob/main/docs/" +
-            (mode === "tikfinity" ? "tikfinity" : "huya") +
+            (mode === "tikfinity" ? "tikfinity" : id) +
             ".md",
         ),
       );
@@ -1663,7 +1666,7 @@ namespace ExtraRooms {
         ? I18n.t("断开")
         : c.mode === "tikfinity" ||
             c.mode === "obs17" ||
-            (id === "huya" && c.mode === "web")
+            (c.site.webApproval && c.mode === "web")
           ? I18n.t("核对并连接")
           : c.mode === "browser"
             ? text("开启接收", "Enable", "開啟接收")

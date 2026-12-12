@@ -5,6 +5,7 @@
 | 想做什么 | 需要什么 |
 | --- | --- |
 | 只看网页里有权读取的公开评论 | 选择浏览器扩展，按[扩展说明](../extras/browser-chat/README.md)选择评论区。 |
+| 通过网页只读直连接收本场互动 | 已取得 TwitCasting 的书面许可，在每次连接前核对。 |
 | 用官方接口读取公开评论 | 自己注册的应用具备 Read 权限。使用应用凭据读取，无需主播账号授权。 |
 | 同时接收主播本人的礼物 | 在官方模式下追加浏览器授权，授权账号必须是当前频道的主播。 |
 | 取得本场推流地址和密钥 | 同一个授权应用还要有 Broadcast 权限，账号允许使用 RTMP 推流。 |
@@ -14,6 +15,18 @@
 1. 打开 [TwitCasting 开发者页面](https://twitcasting.tv/indexapi.php)。使用你自己的应用。不要把登录密码当作 Client Secret。
 2. 在工作台选择 **官方 API v2**，展开房间的 **接入协议**，填写 Client ID 和 Client Secret，点击 **应用设置**。默认只在本次运行保留。
 3. 点击频道旁的 **连接**。应用只读取正在直播的公开场次，约每两秒接收一次评论，每次最多 50 条。高速刷屏或网络中断时可能丢失消息。
+
+## 获准的只读直连
+
+[平台使用条款](https://twitcasting.tv/indexlicense.php?hl=en)要求自动读取事先获准。本工具只为已取得平台书面许可的使用者提供此实验选项。公开直播本身不代表获得了自动导入或转播评论的许可。
+
+1. 粘贴频道链接，选择 **TwitCasting · 获准的只读直连**。默认仍为浏览器扩展。
+2. 点击 **核对并连接**，确认本场许可。没有对应许可请取消。
+3. 正在直播且访客可用的频道可接收公开评论、等级、礼物名称、付费标记和附言。匿名消息隐藏身份，计分通知不展示。直连不提供 MP、付款金额、账号授权或推流码。
+
+程序核对频道、当前场次和访客页面。只连接平台为该场次返回的加密消息通道，不读取官方应用凭据，不接受口令。收到消息或空心跳时约每两分钟复核。检测到换场、拒绝访问或失去连接时停止，断线期间的消息不会补发。平台改版或登录要求变化可能导致连接失败。
+
+本机测试使用合成页面和 WebSocket 服务，尚未在获准的真实频道验收。协议依据包括[页面识别](https://github.com/wzgrx/PureLive/blob/dd13848fc75c8e8ffdb5cc60ffded30ddff1f933/packages/live_core/lib/src/sites/twitcasting/twitcasting_api.dart)、[消息通道](https://github.com/wzgrx/PureLive/blob/dd13848fc75c8e8ffdb5cc60ffded30ddff1f933/packages/live_danmaku/lib/src/sites/twitcasting.dart)和[匿名及礼物样本](https://github.com/kimito-link/tsuioku-no-kirameki.com/blob/4a1184c983f3be94fc6c9b1cb68e4ca158a7fa35/src/lib/twitcasting/tcParse.test.js)。
 
 ## 主播授权和礼物
 

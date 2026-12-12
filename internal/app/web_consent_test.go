@@ -8,23 +8,27 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 )
 
-func TestHuyaConsentIsPerConnection(t *testing.T) {
+func TestWebConsentIsPerConnection(t *testing.T) {
+	for _, test := range []struct{ id, base string }{{"huya", "https://www.huya.com/"}, {"twitcasting", "https://twitcasting.tv/"}} {
+		t.Run(test.id, func(t *testing.T) { checkWebConsent(t, test.id, test.base) })
+	}
+}
+func checkWebConsent(t *testing.T, id, base string) {
 	a := newLocalFixture(t)
-	original := sources["huya"]["web"]
-	defer func() { sources["huya"]["web"] = original }()
+	original := sources[id]["web"]
+	defer func() { sources[id]["web"] = original }()
 	opened := make(chan chat.Config, 4)
 	closed := make(chan struct{}, 4)
-	sources["huya"]["web"] = source{run: func(ctx context.Context, c chat.Config, emit func(chat.Event), report func(string, string)) error {
+	sources[id]["web"] = source{run: func(ctx context.Context, c chat.Config, emit func(chat.Event), report func(string, string)) error {
 		opened <- c
 		report("CONNECTED", "")
 		defer func() { closed <- struct{}{} }()
 		<-ctx.Done()
 		return ctx.Err()
 	}}
-	const link = "https://www.huya.com/alice"
-	const id = "huya"
+	link := base + "alice"
 	const profile = "default"
-	if err := a.store.Update(nil, map[string]string{"huya/account": "https://app.example.org", "huya/credential": "unused-fixture"}, true); err != nil {
+	if err := a.store.Update(nil, map[string]string{id + "/account": "https://app.example.org", id + "/credential": "unused-fixture"}, true); err != nil {
 		t.Fatal(err)
 	}
 	old := a.store.Revision()
@@ -34,6 +38,9 @@ func TestHuyaConsentIsPerConnection(t *testing.T) {
 		t.Fatal(r, err)
 	}
 	current := a.store.Revision()
+	if a.ConfirmWeb(profile, current, "kick", "alice", true) == nil {
+		t.Fatal("grant crossed platforms")
+	}
 	for _, tc := range []struct {
 		profile, rev, room string
 		ok                 bool
@@ -41,14 +48,14 @@ func TestHuyaConsentIsPerConnection(t *testing.T) {
 		{"stale", current, "alice", true}, {"", current, "alice", true}, {profile, "", "alice", true}, {profile, old, "alice", true},
 		{profile, current, "bob", true}, {profile, current, "alice", false},
 	} {
-		if a.ConfirmHuya(tc.profile, tc.rev, tc.room, tc.ok) == nil {
+		if a.ConfirmWeb(tc.profile, tc.rev, id, tc.room, tc.ok) == nil {
 			t.Fatal("unexpected permission", tc)
 		}
 	}
 	if err := a.ExtraAction(profile, id, "alice", "connect"); err != nil || len(opened) > 0 {
 		t.Fatal("implicit connection", err)
 	}
-	if err := a.ConfirmHuya(profile, current, "alice", true); err != nil {
+	if err := a.ConfirmWeb(profile, current, id, "alice", true); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -65,13 +72,13 @@ func TestHuyaConsentIsPerConnection(t *testing.T) {
 	if r, err = a.ConnectRoom(t.Context(), profile, link, true); err != nil || r.Next != "desktop" || len(opened) != 0 {
 		t.Fatal("reused consent on reconnect", r, err)
 	}
-	if r, err = a.ConnectRoom(t.Context(), profile, "https://www.huya.com/bob", true); err != nil || r.Next != "desktop" || a.ConfirmHuya(profile, current, "alice", true) == nil || len(opened) != 0 {
+	if r, err = a.ConnectRoom(t.Context(), profile, base+"bob", true); err != nil || r.Next != "desktop" || a.ConfirmWeb(profile, current, id, "alice", true) == nil || len(opened) != 0 {
 		t.Fatal("reused consent after room change", r, err)
 	}
 	if err = a.SetProtocol(profile, ProtocolEdit{Revision: a.store.Revision(), Platform: id, Room: "bob", Expected: "web", Mode: "browser"}); err != nil {
 		t.Fatal(err)
 	}
-	if a.ConfirmHuya(profile, a.store.Revision(), "bob", true) == nil {
+	if a.ConfirmWeb(profile, a.store.Revision(), id, "bob", true) == nil {
 		t.Fatal("wrong protocol accepted")
 	}
 }
