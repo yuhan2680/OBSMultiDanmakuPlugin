@@ -11,7 +11,8 @@ func TestWebPermissionDialog(t *testing.T) {
 	f := startBrowser(t, `
 (async()=>{
  const report=x=>fetch("/test-result",{method:"POST",body:JSON.stringify(x)});
- const wait=async fn=>{for(let i=0;i<150;i++){if(fn())return;await new Promise(r=>setTimeout(r,20));}throw Error(String(fn))};
+ let platform="initial",overlap=false;
+ const wait=async fn=>{for(let i=0;i<150;i++){if(fn())return;await new Promise(r=>setTimeout(r,20));}throw Error([platform,"submit-disabled="+find("#room-connect")?.disabled,"overlap="+overlap,String(fn)].join(" "))};
  const find=s=>document.querySelector(s);
  try{
   await wait(()=>find("#ui-connection.online"));
@@ -22,11 +23,23 @@ func TestWebPermissionDialog(t *testing.T) {
      grant={body:JSON.parse(init.body),rev:new Headers(init.headers).get("X-Config-Revision")};
      return Promise.resolve(new Response("{}",{status:200,headers:{"Content-Type":"application/json"}}));
     }
+    // Let the event stream expose a new room before the HTTP action has
+    // finished. The entry form is still locked during that interval.
+    if(String(url)==="/api/rooms/connect"&&platform==="owncast")return send(url,init).then(async res=>{
+      if(!res.ok)throw Error("fixture request rejected");
+      await wait(()=>find("#extra-owncast .extra-head button")&&statusData.chats.owncast?.state==="ACTION_REQUIRED");
+      const more=find("#more-platforms");
+      more.click();
+      overlap=link.readOnly&&find("#room-connect").disabled&&find("#room-connect-form").getAttribute("aria-busy")==="true"&&more.disabled&&!find("dialog.extra-picker[open]");
+      if(!overlap)throw Error("room controls unexpectedly unlocked");
+      return res;
+    });
     return send(url,init)
   };
   window.confirm=q=>{question=q;return allow};
   const link=find("#room-link");
   for(const [id,base] of [["owncast","https://"],["huya","https://www.huya.com/"],["kuaishou","https://live.kuaishou.com/u/"],["live17","https://17.live/en/live/"],["twitcasting","https://twitcasting.tv/"],["picarto","https://picarto.tv/"],["rumble","https://rumble.com/chat/popup/"]]){
+  platform=id;
   grant=null;question="";allow=false;
   const room=id==="owncast"?"stream.example.org":id==="rumble"?"36":id==="live17"?"123":"alice";
   link.value=base+room+(id==="owncast"?"/embed/chat/readonly":"");
@@ -36,9 +49,11 @@ func TestWebPermissionDialog(t *testing.T) {
   select.value="web";
   select.dispatchEvent(new Event("change"));
   if(!find("#room-protocol .help").textContent.includes("书面许可"))throw Error("missing permission notice");
+  if(link.readOnly||select.disabled||find("#room-connect").disabled)throw Error("room not ready for "+id);
   find("#room-connect").click();
   const connect=()=>find("#extra-"+id+" .extra-head button");
-  await wait(()=>connect()?.textContent.includes("核对并连接")&&statusData.chats[id]?.state==="ACTION_REQUIRED");
+  await wait(()=>!link.readOnly&&!find("#room-connect").disabled&&!find("#more-platforms").disabled&&connect()?.textContent.includes("核对并连接")&&statusData.chats[id]?.state==="ACTION_REQUIRED");
+  if(id==="owncast"&&!overlap)throw Error("response overlap missing");
   if(grant||question||!find('#extra-'+id+' a[href$="/docs/'+(id==="live17"?"17live":id)+'.md"]'))throw Error("unexpected connection or missing documentation");
   connect().click();
   await wait(()=>question.includes(room)&&question.includes("书面许可")&&(id!=="owncast"||question.includes("匿名访客"))&&!connect().disabled);

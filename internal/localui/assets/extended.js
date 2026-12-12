@@ -178,6 +178,8 @@ var ExtraRooms;
             picker.close();
             showWorkspace("chat");
             const field = el("room-link");
+            if (field.readOnly)
+                return;
             field.value = url(site, site.example);
             field.dispatchEvent(new Event("input"));
             field.focus();
@@ -275,6 +277,7 @@ var ExtraRooms;
                 search.value = "";
         });
         more.id = "more-platforms";
+        more.disabled = el("room-link").readOnly;
         more.firstElementChild?.replaceWith(icon("grid"));
         if (latest)
             update(latest);

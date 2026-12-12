@@ -301,6 +301,7 @@ namespace ExtraRooms {
       picker.close();
       showWorkspace("chat");
       const field = el<HTMLInputElement>("room-link");
+      if (field.readOnly) return;
       field.value = url(site, site.example);
       field.dispatchEvent(new Event("input"));
       field.focus();
@@ -400,6 +401,7 @@ namespace ExtraRooms {
       if (!picker.open) search.value = "";
     });
     more.id = "more-platforms";
+    more.disabled = el<HTMLInputElement>("room-link").readOnly;
     more.firstElementChild?.replaceWith(icon("grid"));
     if (latest) update(latest);
     window.addEventListener("message", receive);

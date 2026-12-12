@@ -158,6 +158,10 @@ var RoomSetup;
     function setBusy(working) {
         busy = working;
         linkField().readOnly = working;
+        el("room-connect-form").setAttribute("aria-busy", String(working));
+        const picker = document.querySelector("#more-platforms");
+        if (picker)
+            picker.disabled = working;
         const mode = el("room-protocol").querySelector("select");
         if (mode)
             mode.disabled = working;

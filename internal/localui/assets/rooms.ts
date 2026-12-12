@@ -256,6 +256,9 @@ namespace RoomSetup {
   function setBusy(working: boolean) {
     busy = working;
     linkField().readOnly = working;
+    el("room-connect-form").setAttribute("aria-busy", String(working));
+    const picker = document.querySelector<HTMLButtonElement>("#more-platforms");
+    if (picker) picker.disabled = working;
     const mode = el("room-protocol").querySelector("select");
     if (mode) mode.disabled = working;
     submit().disabled = working || !linkField().value.trim();
