@@ -55,7 +55,7 @@ var setupProviders = map[string]setupProvider{
 	}, sourceFor},
 }
 
-func (a *App) authorizeJob(ctx context.Context, id string, j *job, c chat.Config, authorize browserAuth) error {
+func (a *App) authorizeJob(ctx context.Context, id string, j *job, c chat.Config, authorize browserAuth, temporary bool) error {
 	open := a.launch
 	if open == nil {
 		return fmt.Errorf("无法打开系统浏览器，请检查默认浏览器：%w", chat.ErrAction)
@@ -64,31 +64,69 @@ func (a *App) authorizeJob(ctx context.Context, id string, j *job, c chat.Config
 		open = j.callback.Browser(open)
 	}
 	redirect := fmt.Sprintf("http://localhost:%d/oauth/%s", a.uiPort, id)
-	return authorize(ctx, c, redirect, open, j.callback.Replies())
+	// The provider calls Save under the per-platform token mutex. Stage the
+	// grant until it returns, so we can take op before the token mutex in
+	// the same order as every other account edit. Failed or cancelled flows
+	// cannot replace a working grant or its associated ingest information.
+	var grant string
+	c.Save = func(name, value string) error {
+		if name != "token" || value == "" || grant != "" {
+			return errors.New("无效的凭据字段")
+		}
+		grant = value
+		return ctx.Err()
+	}
+	if err := authorize(ctx, c, redirect, open, j.callback.Replies()); err != nil {
+		return err
+	}
+	if grant == "" {
+		return fmt.Errorf("请在设置中先完成平台授权：%w", chat.ErrAction)
+	}
+	if !a.op.lockContext(ctx) {
+		return ctx.Err()
+	}
+	defer a.op.Unlock()
+	c.TokenMutex.Lock()
+	defer c.TokenMutex.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return a.replaceOAuthAccess(id, grant, temporary)
 }
 
 // BeginSetup starts an operator-requested setup for the current profile. All
 // subsequent progress is public status metadata; credentials stay in the vault.
 func (a *App) BeginSetup(profileID, platform string, ingest, connect, sessionOnly bool) error {
-	return a.setupForRoom(profileID, platform, nil, ingest, connect, sessionOnly)
+	return a.setupForRoom(profileID, "", platform, nil, ingest, connect, sessionOnly)
 }
 
 // BeginRoomSetup binds a browser continuation to the room shown in its tab.
 func (a *App) BeginRoomSetup(profileID, platform, expectedRoom string, ingest, connect, sessionOnly bool) error {
-	return a.setupForRoom(profileID, platform, &expectedRoom, ingest, connect, sessionOnly)
+	return a.BeginRoomSetupAt(profileID, "", platform, expectedRoom, ingest, connect, sessionOnly)
 }
 
-func (a *App) setupForRoom(profileID, platform string, expectedRoom *string, ingest, connect, sessionOnly bool) error {
+func (a *App) BeginRoomSetupAt(profileID, revision, platform, expectedRoom string, ingest, connect, sessionOnly bool) error {
+	return a.setupForRoom(profileID, revision, platform, &expectedRoom, ingest, connect, sessionOnly)
+}
+
+func (a *App) setupForRoom(profileID, revision, platform string, expectedRoom *string, ingest, connect, sessionOnly bool) error {
 	provider, ok := setupProviders[platform]
 	if !ok {
 		return errors.New("此平台未提供浏览器授权设置")
 	}
-	return a.beginSetup(profileID, platform, expectedRoom, ingest, connect, sessionOnly, provider)
+	return a.beginSetupAt(profileID, revision, platform, expectedRoom, ingest, connect, sessionOnly, provider)
 }
 
 func (a *App) beginSetup(profileID, id string, expectedRoom *string, ingest, connect, sessionOnly bool, provider setupProvider) error {
+	return a.beginSetupAt(profileID, "", id, expectedRoom, ingest, connect, sessionOnly, provider)
+}
+
+func (a *App) beginSetupAt(profileID, revision, id string, expectedRoom *string, ingest, connect, sessionOnly bool, provider setupProvider) error {
 	a.op.Lock()
 	defer a.op.Unlock()
+	if err := a.checkRevision(revision); err != nil {
+		return err
+	}
 	if err := a.checkProfile(profileID); err != nil {
 		return err
 	}
@@ -176,7 +214,7 @@ func (a *App) beginSetup(profileID, id string, expectedRoom *string, ingest, con
 			progress("authorizing", false, "")
 			report("AUTHORIZING", "")
 			c = a.credentials(phaseCtx, t, sessionOnly)
-			err := a.authorizeJob(phaseCtx, id, j, c, provider.authorize)
+			err := a.authorizeJob(phaseCtx, id, j, c, provider.authorize, sessionOnly)
 			if err != nil {
 				fail(err, "授权失败，请检查应用设置并重新授权")
 				return false
@@ -277,7 +315,7 @@ func (a *App) saveSetupIngest(ctx context.Context, profileID, id, base, key, roo
 	}
 	// An armed session keeps its current destination. Target() and armRelay()
 	// load these records on the next explicit enable/start.
-	if err := a.store.Update(&settings, map[string]string{id + "/ingestURL": base, id + "/streamKey": key}, sessionOnly); err != nil {
+	if err := a.store.SaveOAuthIngest(&settings, id, base, key, sessionOnly); err != nil {
 		return err
 	}
 	if roomChanged {

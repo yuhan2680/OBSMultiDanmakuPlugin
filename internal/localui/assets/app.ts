@@ -7,6 +7,7 @@ const names = {
 };
 const marks = { youtube: "YT", bilibili: "BL", twitch: "TW" };
 type Target = {
+  secretRevision?: string;
   recipient: string;
   id: Platform;
   label: string;
@@ -24,9 +25,12 @@ type Target = {
   ingestAccess?: boolean;
   publicAPIKey?: boolean;
   has?: Record<string, boolean>;
+  oauthIngest?: Record<string, boolean>;
   secrets?: Record<string, string>;
 };
 type Config = {
+  obsRevision?: string;
+  revision?: string;
   expectedRooms?: Record<string, string>;
   profileID: string;
   version: number;
@@ -44,6 +48,7 @@ type Output = {
 };
 type ChatStatus = { state: string; detail?: string };
 type Status = {
+  configRevision?: string;
   extraRooms?: Record<string, string>;
   setups?: Partial<Record<Platform, RoomSetup.Progress>>;
   biliLive?: BiliLive.Status;
@@ -140,6 +145,16 @@ let editing: Platform | "obs" = "obs",
   sessionOnly = false;
 let settingsGeneration = 0;
 let openedRoom = "";
+let openedRevision: string | undefined;
+let dirtyForm = false;
+let savingForm = false;
+let syncingConfig = false;
+form.addEventListener("input", () => {
+  dirtyForm = true;
+});
+form.addEventListener("change", () => {
+  dirtyForm = true;
+});
 let noticeTimer: number | undefined;
 function notify(message: string, ok = false) {
   const n = el("notice");
@@ -174,6 +189,22 @@ async function http<T>(
       payload instanceof Blob ? payload.type : "application/json";
     if (csrf) headers["X-CSRF-Token"] = csrf;
     if (cfg) headers["X-Profile-ID"] = cfg.profileID;
+    const inSettings =
+      dialog.open &&
+      (path.startsWith("/api/auth/") ||
+        path.startsWith("/api/secrets/") ||
+        path === "/api/platform/setup" ||
+        path === "/api/platform/ingest" ||
+        path === "/api/ingest/rotate");
+    const revision = inSettings ? openedRevision : cfg?.revision;
+    if (
+      revision &&
+      (inSettings ||
+        path.startsWith("/api/targets/") ||
+        path === "/api/platform/setup" ||
+        path === "/api/session/start")
+    )
+      headers["X-Config-Revision"] = revision;
   }
   let resp: Response;
   try {
@@ -199,6 +230,12 @@ async function http<T>(
   } catch {
     throw new Error(I18n.t("本地服务返回了无效响应。"));
   }
+  if (
+    !resp.ok &&
+    dialog.open &&
+    result.error === "设置已更新，请载入最新设置后再操作。"
+  )
+    throw settingsStale();
   if (!resp.ok)
     throw new Error(
       I18n.t(result.error || "") ||
@@ -538,7 +575,69 @@ function listen() {
     if (platforms.includes(item.platform)) ChatViews.append(item);
     ExtraRooms.push(item);
   });
-  source.addEventListener("status", (e) => render(JSON.parse(e.data)));
+  source.addEventListener("status", (e) => {
+    const status: Status = JSON.parse(e.data);
+    render(status);
+    if (status.configRevision && cfg?.revision !== status.configRevision)
+      void syncConfig();
+  });
+}
+
+function settingsStale() {
+  el("reload-settings").hidden = false;
+  // A key produced here may have been replaced from another window.
+  const key = form.querySelector<HTMLInputElement>("#generated-obs-key");
+  if (key) {
+    key.value = "";
+    const copy = key.parentElement?.querySelector("button");
+    if (copy) copy.disabled = true;
+  }
+  return new Error(I18n.t("设置已更新，请载入最新设置后再操作。"));
+}
+
+async function syncConfig() {
+  if (syncingConfig || savingForm || !cfg) return;
+  const previous = cfg;
+  syncingConfig = true;
+  try {
+    const next = await http<Config>("/api/config");
+    if (
+      savingForm ||
+      cfg !== previous ||
+      !next.revision ||
+      previous.revision === next.revision
+    )
+      return;
+    if (previous.profileID !== next.profileID) {
+      location.reload();
+      return;
+    }
+    cfg = next;
+    if (dialog.open && openedRevision !== next.revision) {
+      const edited = (c: Config) =>
+        editing === "obs"
+          ? [c.port, c.obsRevision]
+          : c.targets.find((t) => t.id === editing);
+      // An edit to an unrelated platform should not disturb this form.
+      if (
+        openedRevision === previous.revision &&
+        JSON.stringify(edited(previous)) === JSON.stringify(edited(next))
+      ) {
+        openedRevision = next.revision;
+      } else if (!dirtyForm) {
+        const scroll = dialog.scrollTop;
+        openSettings(editing);
+        dialog.scrollTop = scroll;
+      } else {
+        problem(settingsStale());
+      }
+    }
+    render(statusData);
+  } catch (err) {
+    problem(err);
+  } finally {
+    syncingConfig = false;
+  }
 }
 
 function youtubeChatPopout(raw: string): string {
@@ -654,13 +753,25 @@ function buildOBS(root: HTMLElement) {
   );
   copyRow(root, I18n.t("服务器"), statusData.obsURL);
   const { field: key, b } = copyRow(root, I18n.t("本地推流密钥"), "", true);
+  key.id = "generated-obs-key";
   key.placeholder = I18n.t("已隐藏，重新生成后可复制");
   const generate = button(I18n.t("生成并替换密钥"), async () => {
     if (!confirm(I18n.t("生成新密钥后，OBS 需更新推流密钥。继续生成？")))
       return;
-    const r = await http<{ key: string }>("/api/ingest/rotate", "POST", {
-      sessionOnly: input("sessionOnly").checked,
-    });
+    if (savingForm) throw new Error(I18n.t("请等待设置保存完成。"));
+    const generation = settingsGeneration;
+    savingForm = true;
+    let r: { key: string; revision: string };
+    try {
+      r = await http<typeof r>("/api/ingest/rotate", "POST", {
+        sessionOnly: input("sessionOnly").checked,
+      });
+    } finally {
+      savingForm = false;
+    }
+    if (!dialog.open || generation !== settingsGeneration) return;
+    cfg = { ...cfg, revision: r.revision, obsRevision: r.revision };
+    openedRevision = r.revision;
     key.value = r.key;
     b.disabled = false;
     b.textContent = I18n.t("复制");
@@ -708,11 +819,33 @@ function secretField(
 ) {
   const f = field(block, key, title, "", hint, "password");
   f.placeholder = t.has?.[key]
-    ? I18n.t("已保存 · 留空保留原值")
+    ? t.oauthIngest?.[key]
+      ? I18n.t("授权取得 · 留空保留原值")
+      : I18n.t("已保存 · 留空保留原值")
     : I18n.t("尚未设置");
   return f;
 }
-async function saveSettings() {
+function confirmAccountChange(t?: Target) {
+  return (
+    !t?.oauthIngest ||
+    !Object.values(t.oauthIngest).some(Boolean) ||
+    confirm(
+      I18n.t(
+        "更改应用 ID 或成功重新授权会清除旧授权取得的推流信息，并停用该路转推。请重新核对频道后再启用。继续吗？",
+      ),
+    )
+  );
+}
+async function saveSettings(newGrant = false) {
+  if (savingForm) throw new Error(I18n.t("请等待设置保存完成。"));
+  savingForm = true;
+  try {
+    await commitSettings(newGrant);
+  } finally {
+    savingForm = false;
+  }
+}
+async function commitSettings(newGrant: boolean) {
   const generation = settingsGeneration;
   const checkDialog = () => {
     if (settingsGeneration !== generation || !dialog.open)
@@ -724,6 +857,8 @@ async function saveSettings() {
     location.reload();
     throw new Error(I18n.t("当前直播方案已更改，请重新打开设置"));
   }
+  if (openedRevision && latest.revision !== openedRevision)
+    throw settingsStale();
   sessionOnly = input("sessionOnly").checked;
   latest.expectedRooms = Object.fromEntries(
     latest.targets.map((t) => [t.id, t.room]),
@@ -753,7 +888,12 @@ async function saveSettings() {
     if (editing === "bilibili") {
       t.appID = input("appID").value.trim();
       t.approved = input("approved").checked;
-    } else t.clientID = input("clientID").value.trim();
+    } else {
+      const clientID = input("clientID").value.trim();
+      if ((newGrant || t.clientID !== clientID) && !confirmAccountChange(t))
+        throw new Error(I18n.t("已取消保存，授权与推流信息保持不变。"));
+      t.clientID = clientID;
+    }
     t.secrets = {};
     for (const name of secrets[editing]) {
       const box = input(name);
@@ -761,7 +901,7 @@ async function saveSettings() {
         t.secrets[name] = box.value;
     }
   }
-  await http("/api/config", "PUT", latest);
+  const saved = await http<{ revision: string }>("/api/config", "PUT", latest);
   checkDialog();
   if (editing !== "obs") {
     openedRoom = latest.targets.find((t) => t.id === editing)!.room;
@@ -775,6 +915,9 @@ async function saveSettings() {
   }
   await refresh();
   checkDialog();
+  if (saved.revision && saved.revision !== cfg.revision) throw settingsStale();
+  openedRevision = cfg.revision;
+  dirtyForm = false;
   // Use the normalized ID after saving a pasted URL in the settings dialog.
   if (editing !== "obs") {
     const canonical = cfg.targets.find((t) => t.id === editing)!.room;
@@ -784,7 +927,7 @@ async function saveSettings() {
   }
 }
 async function authorizeDevice(p: Platform) {
-  await saveSettings();
+  await saveSettings(true);
   await http(`/api/auth/${p}/device`, "POST", { sessionOnly });
   el("auth-info").textContent = I18n.t("请在系统浏览器中完成平台授权。");
 }
@@ -1046,7 +1189,9 @@ function buildTarget(root: HTMLElement, p: Platform) {
           throw new Error(I18n.t("请先勾选允许读取推流信息"));
         if (
           !confirm(
-            I18n.t("使用该平台为本频道返回的推流地址和密钥替换已保存的凭据？"),
+            I18n.t(
+              "确认替换已保存的推流地址和密钥？正在运行的转推不会自动换台，请停用后再启用以使用新设置。",
+            ),
           )
         )
           return;
@@ -1087,7 +1232,14 @@ function buildTarget(root: HTMLElement, p: Platform) {
       );
     actions.append(
       button(I18n.t("撤销授权"), async () => {
-        if (!confirm(I18n.t("撤销此平台的聊天授权？"))) return;
+        if (
+          !confirm(
+            I18n.t(
+              "撤销此平台授权？将断开聊天并清除本机消息。如有自动取得的推流信息，会立即停用该路转推并清除自动取得的字段，即使平台暂时无法确认。手填值与旧版未标记的值会保留。",
+            ),
+          )
+        )
+          return;
         await http(`/api/auth/${p}/revoke`, "POST");
         await refresh();
         openSettings(p);
@@ -1150,6 +1302,9 @@ function buildTarget(root: HTMLElement, p: Platform) {
 function openSettings(which: Platform | "obs") {
   ++settingsGeneration;
   editing = which;
+  dirtyForm = false;
+  openedRevision = cfg.revision;
+  el("reload-settings").hidden = true;
   openedRoom = cfg.targets.find((t) => t.id === which)?.room || "";
   const body = el("settings-body");
   body.replaceChildren();
@@ -1170,6 +1325,20 @@ dialog.addEventListener("close", () => {
   el("settings-body").replaceChildren();
 });
 el("close-settings").addEventListener("click", () => dialog.close());
+el("reload-settings").addEventListener("click", async () => {
+  if (
+    dirtyForm &&
+    !confirm(I18n.t("载入最新设置将放弃当前未保存的修改。继续吗？"))
+  )
+    return;
+  const generation = settingsGeneration;
+  try {
+    await refresh();
+    if (dialog.open && generation === settingsGeneration) openSettings(editing);
+  } catch (err) {
+    problem(err);
+  }
+});
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const b = el<HTMLButtonElement>("save-settings");

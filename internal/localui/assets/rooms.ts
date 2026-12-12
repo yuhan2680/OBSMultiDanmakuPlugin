@@ -279,6 +279,14 @@ namespace RoomSetup {
     }
     waiting = undefined;
     if (room.next === "authorize") {
+      // Resolving a new room may have committed a new configuration.
+      await refresh();
+      if (cfg.targets.find((t) => t.id === platform)?.room !== room.room)
+        throw new Error(I18n.t("直播间已更改，请重新打开平台设置。"));
+      if (!confirmAccountChange(cfg.targets.find((t) => t.id === platform))) {
+        show(I18n.t("已取消授权。"));
+        return false;
+      }
       await begin(platform, room.room, false, true);
     }
     tracked = { room, setup: room.next === "authorize" };
@@ -325,13 +333,15 @@ namespace RoomSetup {
           target?.has?.streamKey ||
           statusData.setups?.[platform]?.ingestSaved) &&
         !confirm(
-          I18n.t("使用该平台为本频道返回的推流地址和密钥替换已保存的凭据？"),
+          I18n.t(
+            "确认替换已保存的推流地址和密钥？正在运行的转推不会自动换台。如果需要重新授权，成功后会停用使用旧授权推流信息的目标，请核对后再启用。",
+          ),
         )
       )
         return;
       input("ingestAccess").checked = true;
     }
-    await saveSettings();
+    await saveSettings(!ingest);
     if (!pending) expectedRoom = openedRoom;
     if (!ingest && !pending) {
       await http(`/api/auth/${platform}/begin`, "POST", { sessionOnly });
@@ -395,7 +405,9 @@ namespace RoomSetup {
       if (step?.ingestSaved) {
         for (const key of ["ingestURL", "streamKey"]) {
           const box = input(key);
-          if (box) box.placeholder = I18n.t("已保存 · 留空保留原值");
+          const t = cfg.targets.find((t) => t.id === editing);
+          if (box && !t?.oauthIngest?.[key])
+            box.placeholder = I18n.t("已保存 · 留空保留原值");
         }
       }
     }

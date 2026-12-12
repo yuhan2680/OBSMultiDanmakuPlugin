@@ -138,6 +138,8 @@ func (s *Store) Select(id string) error {
 	}
 	s.path = path
 	s.data = newStore.data
+	s.revision = newStore.revision
+	s.secretRevision = newStore.secretRevision
 	s.profiles = next
 	return nil
 }

@@ -139,9 +139,16 @@ func (s *Source) Refresh(rejected string) (*oauth2.Token, error) {
 }
 
 func Revoke(ctx context.Context, c chat.Config, endpoint string, refresh bool) error {
+	if c.TokenMutex != nil {
+		c.TokenMutex.Lock()
+		defer c.TokenMutex.Unlock()
+	}
 	t, err := load(c)
 	if err != nil {
-		return c.Save("token", "")
+		// An unreadable vault, expired temporary reference or broken record
+		// gives us nothing to send to the provider. Keep the reference so
+		// the user can unlock the vault and retry.
+		return fmt.Errorf("无法读取授权令牌，未向平台申请撤销。请检查凭据库或前往平台账号设置：%w", chat.ErrAction)
 	}
 	value := t.AccessToken
 	form := url.Values{}
@@ -159,21 +166,29 @@ func Revoke(ctx context.Context, c chat.Config, endpoint string, refresh bool) e
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	resp, err := HTTP.Do(req)
 	if err != nil {
-		return errors.New("暂时无法连接平台以撤销授权")
+		return fmt.Errorf("未收到平台的撤销确认，请检查网络后重试：%w", chat.ErrAction)
 	}
 	defer resp.Body.Close()
-	// Google reports an expired or already revoked token as invalid_token.
-	// In this case its local record can also be cleared.
-	if refresh && resp.StatusCode == http.StatusBadRequest {
+	// Never display a provider's response text. An invalid token does not
+	// establish whether the user's entire grant has already been revoked.
+	invalid := false
+	if resp.StatusCode == http.StatusBadRequest {
 		var status struct {
-			Error string `json:"error"`
+			Error   string `json:"error"`
+			Message string `json:"message"`
 		}
-		if json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&status) == nil && status.Error == "invalid_token" {
-			return c.Save("token", "")
+		if json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&status) == nil {
+			invalid = refresh && status.Error == "invalid_token" || !refresh && status.Message == "Invalid token"
 		}
 	}
-	if resp.StatusCode != http.StatusOK {
-		return errors.New("平台未确认撤销，请在平台账户的应用权限中检查")
+	if resp.StatusCode != http.StatusOK && !invalid {
+		return fmt.Errorf("平台未确认撤销，请在平台账户的应用权限中检查：%w", chat.ErrAction)
 	}
-	return c.Save("token", "")
+	if c.Save("token", "") != nil {
+		return fmt.Errorf("平台已回复，但本机令牌清理失败。请检查凭据库并手动清除：%w", chat.ErrAction)
+	}
+	if invalid {
+		return fmt.Errorf("平台提示令牌已失效，本机令牌已清除。请在平台账号中核对授权：%w", chat.ErrAction)
+	}
+	return nil
 }

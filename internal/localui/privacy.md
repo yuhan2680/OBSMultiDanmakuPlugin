@@ -8,6 +8,10 @@ OBS 多平台直播台由主播在自己的设备上运行。设置、凭据引�
 
 停止使用某个平台时，可断开连接、撤销 OAuth，并在平台设置中清除该方案的本机凭据。可在 Google 或 Twitch 账户中检查和撤销第三方访问。使用 YouTube 的功能须遵守其服务条款和隐私政策。
 
+确认撤销 Google 或 Twitch 授权时，本机会断开该路聊天、清空消息、关闭推流信息读取。成功重新授权、换应用 ID 或撤销时，旧授权取得的字段会被移除并停用使用它们的转推。手填值及旧版无来源记录的值会保留。网络失败时会保留令牌供重试，请在账号后台核对平台授权状态。要让原推流码失效，请在平台重置。
+
+选用 N Air 或本机接收时，只有掌握本次配对信息的程序才能提交事件。选用 TikFinity 时会连接本机运行的第三方应用。请核对账号和来源，并在使用前了解该应用与平台共享的数据。停止本机接收后，请按需另行关闭外部工具。
+
 可选的哔哩哔哩 Web 登录凭据与推流凭据采用相同的存储方式。AcFun 的访客连接使用独立子进程。扩展房间标识和协议选择随直播方案保存和导出，官方接口凭据默认只在本次运行中保留。可选浏览器扩展只在手动开启后转发选定公开区域的新增作者、评论文字和主动选择的互动类型、消息编号、徽章、表情文字、金额、单位及撤回标记，不读取 Cookie。请勿选择私聊、付费区或个人资料。关闭接收或切换方案会使该接收会话失效。
 
 选择合作应用开播后，哔哩哔哩的授权、昵称、账号标识和本场凭据经过你指定的合作服务器。请仅使用可信服务。配对密钥只用于创建会话，临时推流地址、授权令牌不写入方案。直播台会在你确认开播后调用开播接口，启用输出才转发音视频。下播或解除授权后清除对应服务器会话。
@@ -15,6 +19,10 @@ OBS 多平台直播台由主播在自己的设备上运行。设置、凭据引�
 使用官方事件接收服务时，已授权平台会把所选直播间的聊天、互动和公开身份信息发送给你指定的服务器。服务器只向配对的本机提供这一房间的事件，临时队列保存在内存中。断开会清除队列，主动创建的订阅会尝试取消。请仅使用可信服务。
 
 ## 繁體中文
+
+確認撤銷 Google 或 Twitch 授權時，本機會中斷該路聊天、清除訊息、關閉串流資訊讀取。成功重新授權、更換應用程式 ID 或撤銷時，會移除舊授權取得的欄位並停用使用這些欄位的轉推。手填值及舊版無來源紀錄的值會保留。網路失敗時會保留權杖供重試，請在帳戶後台核對授權狀態。如要讓原串流金鑰失效，請在平台重設。
+
+使用 N Air 或本機接收時，只有持有本次配對資訊的程式才能提交事件。選用 TikFinity 時會連線至本機執行的第三方應用程式。請核對帳戶和來源，並在使用前瞭解該程式與平台共用的資料。停止本機接收後，請視需要另行關閉外部工具。
 
 使用官方事件接收服務時，已授權平台會將所選直播間的聊天、互動和公開身分資訊傳送給指定的伺服器。伺服器僅將該房間的事件提供給配對的本機，暫存佇列保存在記憶體中。中斷連線會清除佇列並嘗試取消新建的訂閱。請僅使用可信服務。
 
@@ -37,6 +45,10 @@ The console runs on the broadcaster’s computer. It sends OBS audio and video d
 The system keyring holds credentials unless the operator chooses session-only storage. The OBS pairing password stays in memory for the connection. Up to 5,000 chat events are retained in memory, with YouTube events removed after approximately 29 days. Exiting the app clears the session. Clearing local history leaves the original platform messages intact. The operator can explicitly export one channel’s messages and is responsible for deleting the downloaded file. Redacted diagnostics contain environment information, states and counters. Syncing emotes contacts the selected providers. Enabling release notices contacts this repository’s GitHub Releases endpoint.
 
 Disconnect a source, revoke its OAuth access, and clear its stored credentials in the platform settings. You can also review and revoke access directly with the provider. YouTube features are subject to YouTube’s Terms of Service and Google’s Privacy Policy.
+
+Confirming Google or Twitch revocation disconnects that chat, clears its local history and turns off ingest lookup. Revocation, a successful new grant or a change of client ID removes ingest fields fetched under the old grant and disables any output using them. Hand-entered fields and older values with no recorded origin are preserved. A network failure leaves the token available for retry. Check your account for provider confirmation. Reset the key with the provider to invalidate it.
+
+N Air and local event input require the current pairing details to submit events. The optional TikFinity connection reads events from a third-party desktop app. Verify the account and the source, and review what the app shares with the provider. Disconnecting in this console leaves external tools running.
 
 - Google 账号第三方访问 / Google account permissions: https://security.google.com/settings/security/permissions
 - Twitch 账号连接 / Twitch connections: https://www.twitch.tv/settings/connections

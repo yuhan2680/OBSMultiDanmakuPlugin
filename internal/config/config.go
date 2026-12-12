@@ -73,6 +73,9 @@ type file struct {
 	Settings
 	Refs    map[string]string `json:"credentialRefs,omitempty"`
 	Retired []string          `json:"retiredCredentialRefs,omitempty"`
+	// Per-field origin stays with the private profile. Settings imports and
+	// edits cannot claim a manual field was obtained through OAuth.
+	OAuthIngest map[string]bool `json:"oauthIngest,omitempty"`
 }
 
 func (s Settings) ExtraMode(id string) string {
@@ -188,16 +191,34 @@ func (systemVault) Get(s, k string) (string, error) { return keyring.Get(s, k) }
 func (systemVault) Delete(s, k string) error        { return keyring.Delete(s, k) }
 
 type Store struct {
-	mu       sync.Mutex
-	root     string
-	profiles Profiles
-	data     file
-	path     string
-	vault    vault
-	memory   map[string]string
+	mu             sync.Mutex
+	revision       string
+	secretRevision map[string]string
+	root           string
+	profiles       Profiles
+	data           file
+	path           string
+	vault          vault
+	memory         map[string]string
 }
 
 func (s *Store) Directory() string { return s.root }
+
+// Revision is an opaque, process-local configuration generation. Nothing
+// about a credential value, the file name or a user's identity is encoded.
+func (s *Store) Revision() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.revision
+}
+
+// SecretRevision changes even if two successive secrets have the same
+// presence and origin flags. It is independent of the credential value.
+func (s *Store) SecretRevision(id string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.secretRevision[id]
+}
 
 func Open(dir string, recoverFile bool) (*Store, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
@@ -227,7 +248,7 @@ func Open(dir string, recoverFile bool) (*Store, error) {
 	return s, err
 }
 func openFile(path string, recoverFile bool, v vault) (*Store, error) {
-	s := &Store{path: path, vault: v, memory: map[string]string{}}
+	s := &Store{path: path, vault: v, memory: map[string]string{}, revision: Random()}
 	b, err := os.ReadFile(s.path)
 	newFile := errors.Is(err, os.ErrNotExist)
 	if err != nil && !newFile {
@@ -251,6 +272,12 @@ func openFile(path string, recoverFile bool, v vault) (*Store, error) {
 	for k, v := range s.data.Refs {
 		if !validKey(k) || !validRef(v) {
 			return nil, errors.New("凭据引用无效。可运行 -recover-settings 恢复配置")
+		}
+	}
+	for key, enabled := range s.data.OAuthIngest {
+		id, field, _ := strings.Cut(key, "/")
+		if !enabled || (id != "twitch" && id != "youtube") || (field != "ingestURL" && field != "streamKey") || s.data.Refs[key] == "" {
+			return nil, errors.New("推流凭据来源记录无效。可运行 -recover-settings 恢复配置")
 		}
 	}
 	current := map[string]bool{}
@@ -403,6 +430,31 @@ func (s *Store) cleanup() {
 // Update writes fresh immutable vault records before atomically replacing the
 // file that references them. Failed writes leave the prior configuration usable.
 func (s *Store) Update(settings *Settings, changes map[string]string, temporary bool) error {
+	return s.update(settings, changes, temporary, false)
+}
+
+// SaveOAuthIngest commits both fields with their provenance. A later manual
+// edit only replaces the origin of the field actually supplied.
+func (s *Store) SaveOAuthIngest(settings *Settings, id, base, key string, temporary bool) error {
+	if (id != "youtube" && id != "twitch") || base == "" || key == "" {
+		return errors.New("平台返回了无效的推流地址或密钥")
+	}
+	return s.update(settings, map[string]string{id + "/ingestURL": base, id + "/streamKey": key}, temporary, true)
+}
+
+func (s *Store) OAuthIngestFields(id string) map[string]bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	fields := map[string]bool{}
+	for _, name := range []string{"ingestURL", "streamKey"} {
+		if s.data.OAuthIngest[id+"/"+name] {
+			fields[name] = true
+		}
+	}
+	return fields
+}
+
+func (s *Store) update(settings *Settings, changes map[string]string, temporary, fromOAuth bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	next := s.data
@@ -413,6 +465,10 @@ func (s *Store) Update(settings *Settings, changes map[string]string, temporary 
 		}
 	}
 	next.Refs = make(map[string]string, len(s.data.Refs))
+	next.OAuthIngest = maps.Clone(s.data.OAuthIngest)
+	if fromOAuth && next.OAuthIngest == nil {
+		next.OAuthIngest = make(map[string]bool)
+	}
 	for k, v := range s.data.Refs {
 		next.Refs[k] = v
 	}
@@ -430,6 +486,11 @@ func (s *Store) Update(settings *Settings, changes map[string]string, temporary 
 	for k, v := range changes {
 		if r := next.Refs[k]; r != "" {
 			old = append(old, r)
+		}
+		if fromOAuth {
+			next.OAuthIngest[k] = true
+		} else {
+			delete(next.OAuthIngest, k)
 		}
 		if v == "" {
 			delete(next.Refs, k)
@@ -452,6 +513,28 @@ func (s *Store) Update(settings *Settings, changes map[string]string, temporary 
 		return errors.New("无法保存本机设置，请检查目录权限")
 	}
 	s.data = next
+	// A token refresh does not change what the operator can edit. Grants
+	// pass settings, unlike routine rotation of an existing access token.
+	generation := ""
+	if settings != nil {
+		generation = Random()
+	}
+	for field, value := range changes {
+		if settings == nil && strings.HasSuffix(field, "/token") && value != "" {
+			continue
+		}
+		if generation == "" {
+			generation = Random()
+		}
+		if s.secretRevision == nil {
+			s.secretRevision = make(map[string]string)
+		}
+		id, _, _ := strings.Cut(field, "/")
+		s.secretRevision[id] = generation
+	}
+	if generation != "" {
+		s.revision = generation
+	}
 	s.cleanup()
 	return nil
 }

@@ -101,10 +101,22 @@ func sourceFor(t config.Target) (source, bool) {
 }
 
 func (a *App) FetchIngest(ctx context.Context, profileID, id, video string, temporary bool) error {
+	return a.FetchIngestAt(ctx, profileID, "", id, video, temporary)
+}
+func (a *App) FetchIngestAt(ctx context.Context, profileID, revision, id, video string, temporary bool) error {
 	a.op.Lock()
 	defer a.op.Unlock()
+	if err := a.checkRevision(revision); err != nil {
+		return err
+	}
 	if err := a.checkProfile(profileID); err != nil {
 		return err
+	}
+	a.mu.Lock()
+	authorizing := a.states[id].State == "AUTHORIZING"
+	a.mu.Unlock()
+	if authorizing {
+		return errors.New("请等待当前授权操作结束后再获取推流信息")
 	}
 	t := a.store.Settings().Get(id)
 	c := a.credentials(ctx, t, a.store.Temporary(id+"/token"))

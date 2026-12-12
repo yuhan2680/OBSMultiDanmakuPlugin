@@ -119,7 +119,7 @@ func (a *App) status(profileID string) map[string]any {
 	bili := a.biliStatus
 	a.mu.Unlock()
 	mix, until := a.Events.MixStatus()
-	return map[string]any{"biliLive": bili, "emoteSession": a.EmoteCache().Session, "youtubeMixCandidate": a.Events.MixCandidate(), "youtubeMixSession": mix, "youtubeMixUntil": until, "profileID": profileID, "extraRooms": settings.Extra, "extraModes": settings.ExtraModes, "extraReady": a.extraReady(settings), "rooms": rooms, "armed": m.Input != "IDLE", "obsURL": fmt.Sprintf("rtmp://127.0.0.1:%d/live", settings.Port),
+	return map[string]any{"biliLive": bili, "configRevision": a.store.Revision(), "emoteSession": a.EmoteCache().Session, "youtubeMixCandidate": a.Events.MixCandidate(), "youtubeMixSession": mix, "youtubeMixUntil": until, "profileID": profileID, "extraRooms": settings.Extra, "extraModes": settings.ExtraModes, "extraReady": a.extraReady(settings), "rooms": rooms, "armed": m.Input != "IDLE", "obsURL": fmt.Sprintf("rtmp://127.0.0.1:%d/live", settings.Port),
 		"input": map[string]any{"state": m.Input, "error": m.Error, "bitrate": m.InputBitrate, "codec": m.Codec, "uptime": m.Uptime}, "outputs": m.Targets, "chats": states, "setups": setups, "studio": studio}
 }
 
@@ -139,12 +139,16 @@ func (a *App) Diagnostics() diagnostics.Report {
 
 type TargetForm struct {
 	config.Target
-	Recipient string            `json:"recipient,omitempty"`
-	Protocols []Protocol        `json:"protocols,omitempty"`
-	Has       map[string]bool   `json:"has,omitempty"`
-	Secrets   map[string]string `json:"secrets,omitempty"`
+	SecretRevision string            `json:"secretRevision,omitempty"`
+	OAuthIngest    map[string]bool   `json:"oauthIngest,omitempty"`
+	Recipient      string            `json:"recipient,omitempty"`
+	Protocols      []Protocol        `json:"protocols,omitempty"`
+	Has            map[string]bool   `json:"has,omitempty"`
+	Secrets        map[string]string `json:"secrets,omitempty"`
 }
 type Form struct {
+	OBSRevision   string             `json:"obsRevision,omitempty"`
+	Revision      string             `json:"revision,omitempty"`
 	ExpectedRooms map[string]string  `json:"expectedRooms,omitempty"`
 	ProfileID     string             `json:"profileID,omitempty"`
 	Version       int                `json:"version"`
@@ -159,6 +163,8 @@ func (a *App) Form() Form {
 	defer a.op.Unlock()
 	s := a.store.Settings()
 	f := Form{ProfileID: a.store.Profiles().Active, ExpectedRooms: make(map[string]string, len(s.Targets)), Version: s.Version, Port: s.Port, Automation: &s.Automation}
+	f.Revision = a.store.Revision()
+	f.OBSRevision = a.store.SecretRevision("obs")
 	for _, t := range s.Targets {
 		f.ExpectedRooms[t.ID] = t.Room
 		has := map[string]bool{}
@@ -168,12 +174,19 @@ func (a *App) Form() Form {
 		a.mu.Lock()
 		recipient := a.recipients[t.ID]
 		a.mu.Unlock()
-		f.Targets = append(f.Targets, TargetForm{Target: t, Has: has, Recipient: recipient, Protocols: protocolsFor(t.ID)})
+		f.Targets = append(f.Targets, TargetForm{Target: t, Has: has, SecretRevision: a.store.SecretRevision(t.ID), OAuthIngest: a.store.OAuthIngestFields(t.ID), Recipient: recipient, Protocols: protocolsFor(t.ID)})
 	}
 	return f
 }
 
 type endpoint struct{ url, key string }
+
+func (a *App) checkRevision(expected string) error {
+	if expected != "" && expected != a.store.Revision() {
+		return errors.New("设置已更新，请载入最新设置后再操作。")
+	}
+	return nil
+}
 
 func (a *App) applyTarget(id string, ep endpoint, enabled bool) error {
 	err := a.engine.SetTarget(id, ep.url, ep.key, enabled)
@@ -203,11 +216,26 @@ func (a *App) endpoint(id string, edits map[string]string) (endpoint, error) {
 	return endpoint{u, key}, err
 }
 func (a *App) Configure(f Form) error {
+	_, err := a.SaveForm(f)
+	return err
+}
+
+func (a *App) SaveForm(f Form) (string, error) {
 	a.op.Lock()
 	defer a.op.Unlock()
+	if err := a.configure(f); err != nil {
+		return "", err
+	}
+	return a.store.Revision(), nil
+}
+
+func (a *App) configure(f Form) error {
 	old := a.store.Settings()
 	if f.ProfileID != "" && f.ProfileID != a.store.Profiles().Active {
 		return errors.New("当前直播方案已更改，请重新打开设置")
+	}
+	if err := a.checkRevision(f.Revision); err != nil {
+		return err
 	}
 	if f.ExpectedRooms != nil {
 		if len(f.ExpectedRooms) != len(config.IDs) {
@@ -274,6 +302,10 @@ func (a *App) Configure(f Form) error {
 				edits[t.ID+"/streamKey"] = key
 			}
 		}
+		if t.ClientID != prev.ClientID && a.discardFetchedFields(t.ID, edits) {
+			next.Targets[len(next.Targets)-1].Enabled = false
+			mediaChanged[t.ID] = true
+		}
 	}
 	if a.bili != nil && mediaChanged["bilibili"] {
 		return errLiveBusy
@@ -332,17 +364,35 @@ func (a *App) Configure(f Form) error {
 	return nil
 }
 func (a *App) Rotate(temporary bool) (string, error) {
+	key, _, err := a.RotateAt("", "", temporary)
+	return key, err
+}
+func (a *App) RotateAt(profileID, revision string, temporary bool) (string, string, error) {
 	a.op.Lock()
 	defer a.op.Unlock()
+	if err := a.checkSettings(profileID, revision); err != nil {
+		return "", "", err
+	}
 	if a.engine.Status().Input != "IDLE" {
-		return "", errors.New("请先停止转推，再生成新的 OBS 密钥")
+		return "", "", errors.New("请先停止转推，再生成新的 OBS 密钥")
 	}
 	key := config.Random()
-	return key, a.store.Update(nil, map[string]string{"obs/key": key}, temporary)
+	if err := a.store.Update(nil, map[string]string{"obs/key": key}, temporary); err != nil {
+		return "", "", err
+	}
+	return key, a.store.Revision(), nil
 }
 func (a *App) Session(start bool) error {
+	return a.SessionAt("", "", start)
+}
+func (a *App) SessionAt(profileID, revision string, start bool) error {
 	a.op.Lock()
 	defer a.op.Unlock()
+	if start {
+		if err := a.checkSettings(profileID, revision); err != nil {
+			return err
+		}
+	}
 	if !start {
 		// An explicit stop must win over OBS notifications already in flight.
 		a.mu.Lock()
@@ -403,8 +453,27 @@ func (a *App) armRelay() error {
 	return nil
 }
 func (a *App) Target(id string, start bool) error {
+	return a.TargetAt("", "", id, start)
+}
+
+func (a *App) checkSettings(profileID, revision string) error {
+	if profileID != "" {
+		if err := a.checkProfile(profileID); err != nil {
+			return err
+		}
+	}
+	return a.checkRevision(revision)
+}
+func (a *App) TargetAt(profileID, revision, id string, start bool) error {
 	a.op.Lock()
 	defer a.op.Unlock()
+	// Always allow a stop on the same profile, even from a stale tab.
+	if !start {
+		revision = ""
+	}
+	if err := a.checkSettings(profileID, revision); err != nil {
+		return err
+	}
 	if a.bili != nil && id == "bilibili" {
 		return errLiveBusy
 	}
@@ -431,8 +500,14 @@ func (a *App) Target(id string, start bool) error {
 	return a.applyTarget(id, ep, start)
 }
 func (a *App) ClearSecrets(profileID, id string) error {
+	return a.ClearSecretsAt(profileID, "", id)
+}
+func (a *App) ClearSecretsAt(profileID, revision, id string) error {
 	a.op.Lock()
 	defer a.op.Unlock()
+	if err := a.checkRevision(revision); err != nil {
+		return err
+	}
 	if err := a.checkProfile(profileID); err != nil {
 		return err
 	}
@@ -474,8 +549,14 @@ func (a *App) stopJob(id string) {
 	a.mu.Unlock()
 }
 func (a *App) Chat(profileID, id, action string, temporary bool) error {
+	return a.ChatAt(profileID, "", id, action, temporary)
+}
+func (a *App) ChatAt(profileID, revision, id, action string, temporary bool) error {
 	a.op.Lock()
 	defer a.op.Unlock()
+	if err := a.checkRevision(revision); err != nil {
+		return err
+	}
 	if err := a.checkProfile(profileID); err != nil {
 		return err
 	}
@@ -520,8 +601,15 @@ func (a *App) chatAction(id, action string, temporary bool) error {
 		a.changeRecipient(id)
 		a.Events.ForgetSource(id)
 	}
+	if action == "revoke" {
+		if err := a.replaceOAuthAccess(id, "", false); err != nil {
+			return err
+		}
+	}
 	ctx, j, report := a.newJob(id, action == "connect")
-	if action == "connect" {
+	// Twitch can renew the access token before revocation. Never promote
+	// a session-only token to the OS keyring during that renewal.
+	if action == "connect" || action == "revoke" {
 		temporary = temporary || a.store.Temporary(id+"/token")
 	}
 	c := a.credentials(ctx, t, temporary)
@@ -544,7 +632,7 @@ func (a *App) chatAction(id, action string, temporary bool) error {
 				if action == "device" {
 					auth = twitch.AuthorizeDevice
 				}
-				err = a.authorizeJob(authCtx, id, j, c, auth)
+				err = a.authorizeJob(authCtx, id, j, c, auth, temporary)
 			} else {
 				revoke := youtube.Revoke
 				if id == "twitch" {

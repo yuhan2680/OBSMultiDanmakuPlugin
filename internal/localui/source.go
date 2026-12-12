@@ -91,7 +91,7 @@ func (s *Server) sourceCommand(w http.ResponseWriter, r *http.Request, p string)
 				fail(w, 400, "请重新打开平台设置并确认直播间")
 				return true
 			}
-			reply(w, s.app.BeginRoomSetup(r.Header.Get("X-Profile-ID"), in.Platform, *in.Room, in.Ingest, in.Connect, in.SessionOnly))
+			reply(w, s.app.BeginRoomSetupAt(r.Header.Get("X-Profile-ID"), r.Header.Get("X-Config-Revision"), in.Platform, *in.Room, in.Ingest, in.Connect, in.SessionOnly))
 		}
 	case "/api/youtube/private-mix":
 		var in struct {
@@ -147,7 +147,7 @@ func (s *Server) sourceCommand(w http.ResponseWriter, r *http.Request, p string)
 			SessionOnly bool   `json:"sessionOnly"`
 		}
 		if body(w, r, &in, false) {
-			reply(w, s.app.FetchIngest(ctx, r.Header.Get("X-Profile-ID"), in.Platform, in.Video, in.SessionOnly))
+			reply(w, s.app.FetchIngestAt(ctx, r.Header.Get("X-Profile-ID"), r.Header.Get("X-Config-Revision"), in.Platform, in.Video, in.SessionOnly))
 		}
 	case "/api/platform/send":
 		var in struct {

@@ -52,8 +52,53 @@ func (a *App) adoptIngest(t config.Target, base, key string, sessionOnly bool) e
 	if err := media.ValidateTarget(t.ID, base, key); err != nil {
 		return err
 	}
-	if err := a.store.Update(nil, map[string]string{t.ID + "/ingestURL": base, t.ID + "/streamKey": key}, sessionOnly); err != nil {
+	// Match the setup wizard. Never redirect an active output to a new
+	// broadcast while the operator is only fetching settings.
+	return a.store.SaveOAuthIngest(nil, t.ID, base, key, sessionOnly)
+}
+
+// Discard only fetched fields. Explicit manual edits in this same transaction
+// win. Older values without origin information are left alone.
+func (a *App) discardFetchedFields(id string, changes map[string]string) bool {
+	dropped := false
+	for field := range a.store.OAuthIngestFields(id) {
+		key := id + "/" + field
+		if _, manual := changes[key]; !manual {
+			changes[key] = ""
+			dropped = true
+		}
+	}
+	return dropped
+}
+
+// Called with op held on explicit revocation or a new OAuth grant, never a
+// refresh. Commit the new account and removal of the old account's stream
+// settings together. On revoke, retain the token for the provider request.
+func (a *App) replaceOAuthAccess(id, grant string, temporary bool) error {
+	s := a.store.Settings()
+	changes := map[string]string{}
+	dropped := a.discardFetchedFields(id, changes)
+	if grant != "" {
+		changes[id+"/token"] = grant
+	} else if !dropped && !s.Get(id).IngestAccess {
+		return nil
+	}
+	for i := range s.Targets {
+		t := &s.Targets[i]
+		if t.ID == id {
+			if grant == "" {
+				t.IngestAccess = false
+			}
+			if dropped {
+				t.Enabled = false
+			}
+		}
+	}
+	if err := a.store.Update(&s, changes, temporary); err != nil {
 		return err
 	}
-	return a.applyTarget(t.ID, endpoint{base, key}, t.Enabled)
+	if dropped {
+		return a.applyTarget(id, endpoint{}, false)
+	}
+	return nil
 }

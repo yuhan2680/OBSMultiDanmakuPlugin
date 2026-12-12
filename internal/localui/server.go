@@ -238,7 +238,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if !body(w, r, &f, false) {
 			return
 		}
-		reply(w, s.app.Configure(f))
+		revision, err := s.app.SaveForm(f)
+		if err != nil {
+			reply(w, err)
+		} else {
+			jsonOut(w, 200, map[string]string{"revision": revision})
+		}
 		return
 	}
 	if r.Method != "POST" {
@@ -251,17 +256,18 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !body(w, r, &opts, true) {
 		return
 	}
+	profile, revision := r.Header.Get("X-Profile-ID"), r.Header.Get("X-Config-Revision")
 	switch p {
 	case "/api/ingest/rotate":
-		key, err := s.app.Rotate(opts.SessionOnly)
+		key, saved, err := s.app.RotateAt(profile, revision, opts.SessionOnly)
 		if err != nil {
 			reply(w, err)
 		} else {
-			jsonOut(w, 200, map[string]string{"key": key})
+			jsonOut(w, 200, map[string]string{"key": key, "revision": saved})
 		}
 		return
 	case "/api/session/start", "/api/session/stop":
-		reply(w, s.app.Session(strings.HasSuffix(p, "/start")))
+		reply(w, s.app.SessionAt(profile, revision, strings.HasSuffix(p, "/start")))
 		return
 	case "/api/exit":
 		jsonOut(w, 200, struct{}{})
@@ -276,13 +282,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	layer, id, action := parts[0], parts[1], parts[2]
 	switch {
 	case layer == "targets" && (action == "start" || action == "stop"):
-		err = s.app.Target(id, action == "start")
+		err = s.app.TargetAt(profile, revision, id, action == "start")
 	case layer == "chat" && slices.Contains([]string{"connect", "disconnect", "clear"}, action):
 		err = s.app.Chat(r.Header.Get("X-Profile-ID"), id, action, opts.SessionOnly)
 	case layer == "auth" && slices.Contains([]string{"begin", "device", "revoke"}, action):
-		err = s.app.Chat(r.Header.Get("X-Profile-ID"), id, action, opts.SessionOnly)
+		err = s.app.ChatAt(profile, revision, id, action, opts.SessionOnly)
 	case layer == "secrets" && action == "clear":
-		err = s.app.ClearSecrets(r.Header.Get("X-Profile-ID"), id)
+		err = s.app.ClearSecretsAt(profile, revision, id)
 	default:
 		http.NotFound(w, r)
 		return
