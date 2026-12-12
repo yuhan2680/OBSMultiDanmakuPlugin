@@ -51,8 +51,8 @@ func (e BrowserEntry) externalEvent(mode, platform, room, session string) (chat.
 	switch e.Kind {
 	case "":
 		base.Kind = "text"
-	case "text", "membership", "subscription", "gift", "super_chat", "super_sticker", "cheer":
-	case "like", "share", "follow", "raid", "promotion":
+	case "text", "membership", "subscription", "gift", "super_chat", "super_sticker", "cheer", "like", "share", "follow":
+	case "raid", "promotion":
 		if mode == "browser" {
 			return chat.Event{}, errEntry
 		}

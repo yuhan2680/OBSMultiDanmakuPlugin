@@ -549,8 +549,6 @@ function render(s: Status) {
   RoomSetup.update(s);
   BiliLive.update(s.biliLive);
   ExtraRooms.update(s);
-  CreatorTools.update(s);
-  KickOutput.update(s);
 }
 async function refresh() {
   const [c, s] = await Promise.all([

@@ -61,6 +61,12 @@ try{
  check(panel().querySelector(".tc-redirect").textContent===(id==="chzzk"?"http://localhost:"+location.port:location.origin)+"/oauth/"+id,"wrong redirect");
  check(!document.body.innerText.includes("private-client-secret"),"app secret exposed");
  check(ctl("fetch").hidden&&ctl("start").hidden&&ctl("forget").hidden,"premature controls");
+ const late=CreatorTools.panel(id,room);
+ check([...late.querySelectorAll("[data-creator]")].every(b=>b.hidden),"controls shown before state");
+ document.body.append(late);
+ ExtraRooms.update(statusData);
+ check(!late.querySelector("[data-creator=authorize]").hidden&&late.querySelector("[data-creator=start]").hidden,"late room metadata did not initialize actions");
+ late.remove();
  let asks=0;
  window.confirm=()=>{asks++;return false};
  ctl("authorize").click();

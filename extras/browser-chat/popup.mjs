@@ -1,12 +1,15 @@
 import {consoleOrigin, sourceRoom} from "./rooms.mjs";
 
 const byId = id => document.getElementById(id);
-const fields = ["container","row","author","body","gift","super_chat","membership","subscription","deletion","eventID","badges","emotes","decimal","currency","sourceUnits"];
+const fields = [...document.querySelectorAll("#selectors input")].map(input=>input.id);
 let sourceTab;
 let source;
 const consoles = new Map();
+const siteNames = {showlive:"ShowLive.tw",showroom:"SHOWROOM",twitcasting:"TwitCasting",kick:"Kick",huya:"虎牙",douyin:"抖音",kuaishou:"快手",douyu:"斗鱼",acfun:"AcFun",tiktok:"TikTok",niconico:"NicoNico",chzzk:"CHZZK"};
 
 function show(active, status) {
+  document.body.dataset.active=String(!!active);
+  byId("connection").textContent=active?"导入中":"未导入";
   byId("status").textContent = status;
   byId("start").disabled = active || !source || consoles.size === 0;
   byId("target").disabled = active;
@@ -23,8 +26,12 @@ async function command(message) {
 async function initialize() {
   [sourceTab] = await chrome.tabs.query({active: true, currentWindow: true});
   source = sourceRoom(sourceTab?.url);
-  byId("room").textContent = source ? source.platform + " / " + source.room : "请在支持的直播间标签页打开此扩展。";
-  if (!source) return;
+  byId("room").textContent = source ? (siteNames[source.platform]||source.platform) + " / " + source.room : "未识别直播间";
+  byId("room").title = byId("room").textContent;
+  if (!source) {
+    show(false, "请先打开支持的直播间，再点浏览器工具栏里的扩展图标。");
+    return;
+  }
   const candidates = await chrome.tabs.query({url: "http://127.0.0.1/*"});
   for (const tab of candidates) {
     const origin = consoleOrigin(tab.url);
@@ -32,8 +39,10 @@ async function initialize() {
     const reply = await chrome.tabs.sendMessage(tab.id, {kind: "probe"}, {frameId: 0}).catch(() => null);
     if (!reply?.ok) continue;
     consoles.set(tab.id, origin);
-    byId("target").add(new Option(origin + " · 标签页 " + tab.id, String(tab.id)));
+    const position = Number.isSafeInteger(tab.index) ? " · 第 " + (tab.index + 1) + " 个标签页" : "";
+    byId("target").add(new Option(origin + position, String(tab.id)));
   }
+  if (!consoles.size) byId("target").add(new Option("未找到本机控制台", ""));
   const current = await command({kind: "capture-status"}).catch(() => null);
   const chosen = current?.active ? null : (await command({kind:"picker-status"}).catch(() => null))?.draft;
   const settings = chosen || current?.settings;
@@ -41,8 +50,9 @@ async function initialize() {
     fields.forEach(key => { byId(key).value = settings.fields[key] || ""; });
     if (consoles.has(settings.target)) byId("target").value = String(settings.target);
     byId("authorized").checked = !!(current?.active || chosen?.authorized);
+    byId("manual").open = !!chosen;
   }
-  const ready = chosen ? "已载入点选结果，请核对选择器再开始导入。" : current?.status || "就绪";
+  const ready = chosen ? "已载入点选结果，请核对选择器再开始导入。" : current?.status || "点选评论或手填选择器，再开始导入。";
   show(!!current?.active, current?.active || consoles.size ? ready : "请用同一浏览器打开本机控制台，再重新打开此面板。");
 }
 
@@ -67,6 +77,10 @@ byId("pick").addEventListener("click", async () => {
   }
 });
 
+byId("selectors").addEventListener("invalid", event => {
+  const section=event.target.closest("details");
+  if(section) section.open=true;
+},true);
 byId("form").addEventListener("submit", async event => {
   event.preventDefault();
   const target = Number(byId("target").value);
@@ -77,13 +91,24 @@ byId("form").addEventListener("submit", async event => {
       show(false, "直播间已更换，请重新打开扩展面板。");
       return;
     }
+    const origin = consoles.get(target);
+    const pair = await chrome.tabs.sendMessage(target, {kind:"pair",origin,...source}, {frameId:0}).catch(()=>null);
+    if (!pair?.ok || !/^[a-f0-9-]{36}$/.test(pair.binding)) {
+      show(false,"请在新版控制台为这个直播间开启接收，再开始导入。");
+      return;
+    }
+    if (!await sameRoom()) {
+      show(false, "直播间已更换，请重新打开扩展面板。");
+      return;
+    }
     await chrome.scripting.executeScript({target: {tabId: sourceTab.id}, files: ["capture.js"]});
     const result = await command({
       kind: "capture-start",
       authorized: true,
       ...source,
       target,
-      origin: consoles.get(target),
+      origin,
+      binding:pair.binding,
       fields: Object.fromEntries(fields.map(key => [key, byId(key).value.trim()]))
     });
     if (result?.active) await command({kind:"picker-clear"}).catch(() => null);

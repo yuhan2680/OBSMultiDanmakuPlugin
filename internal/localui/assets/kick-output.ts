@@ -118,6 +118,7 @@ namespace KickOutput {
     }
     const add = (title: string, action: Action) => {
       const b = button(title, () => run(action));
+      b.hidden = true;
       b.dataset.kick = action;
       buttons.append(b);
       return b;
@@ -185,7 +186,10 @@ namespace KickOutput {
     const room = s.extraRooms?.kick;
     if (
       destination &&
-      (!room || !s.kickOutput?.ready || destination.dataset.kickRoom !== room)
+      (!room ||
+        !s.kickOutput?.ready ||
+        s.kickOutput.room !== room ||
+        destination.dataset.kickRoom !== room)
     ) {
       destination.remove();
       destination = undefined;

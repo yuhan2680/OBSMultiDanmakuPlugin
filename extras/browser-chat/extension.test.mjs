@@ -57,12 +57,14 @@ test("relay verifies the sender, live room, chosen console and bounded plain tex
     await import(module.href);
     const sender = {url: "https://www.huya.com/MyRoom", tab: {id: 2}, frameId: 0, id: "ext"};
     const batch = {kind: "batch", target: 3, origin: "http://127.0.0.1:18443", platform: "huya", room: "MyRoom",
+      binding:"10101010-1010-1010-1010-010101010101",
       entries: [{author: "A", text: "你好", ignored: 123}]};
     function send(message = batch, from = sender) {
       return new Promise(resolve => { if (!listener(message, from, resolve)) resolve(undefined); });
     }
     assert.deepEqual(await send(), {ok: true});
-    assert.deepEqual(messages[0], [3, {kind: "relay", platform: "huya", room: "MyRoom", origin: batch.origin,
+    assert.deepEqual(await send({...batch, binding:undefined}), {ok:false});
+    assert.deepEqual(messages[0], [3, {kind: "relay", platform: "huya", room: "MyRoom", origin: batch.origin,binding:batch.binding,
       entries: [{author: "A", text: "你好"}]}, {frameId: 0}]);
     const rich={author:"A",text:"hello",kind:"super_chat",badges:"MOD",sourceUnits:"2 gifts",emotes:"[wave]",eventID:"id",amount:{decimal:"10.00",currency:"JPY"}};
     assert.equal(validEntries([{...rich,kind:"unauthorized"}]),false);
@@ -83,25 +85,48 @@ test("relay verifies the sender, live room, chosen console and bounded plain tex
   }
 });
 
-test("loopback bridge posts the exact envelope only into the marked console", async () => {
-  let listener;
+test("only the marked console can pair and acknowledge delivery of the pending batch", async () => {
+  let listener,receive,expire;
   let marked = true;
-  const posted = [];
+  const posted = [], replies = [];
   const location = new URL("http://127.0.0.1:18443/");
+  const window={postMessage(data, target) { posted.push([JSON.parse(JSON.stringify(data)), target]); },
+    addEventListener(name,callback){if(name==="message")receive=callback;}};
   vm.runInNewContext(await file("console.js"), {
-    location,
+    location,window,crypto,
+    setTimeout(fn){expire=fn;return 1;},clearTimeout(){},
     chrome: {runtime: {id: "ext", onMessage: {addListener(fn) { listener = fn; }}}},
-    window: {postMessage(data, target) { posted.push([JSON.parse(JSON.stringify(data)), target]); }},
     document: {querySelector() { return marked; }}
   });
-  const msg = {kind: "relay", origin: location.origin, platform: "tiktok", room: "MyRoom", entries: [{author: "", text: "a"}]};
-  const reply = () => {};
-  listener(msg, {id: "ext"}, reply);
+  const reply = value => replies.push(JSON.parse(JSON.stringify(value)));
+  const binding=crypto.randomUUID();
+  const ack = (ticket,ok) => ({origin:location.origin,source:window,data:{type:"multistream-public-chat-ack",ticket,ok,binding}});
+  const base={origin:location.origin,platform:"tiktok",room:"MyRoom"};
+  assert.equal(listener({...base,kind:"pair"},{id:"ext"},reply),true);
+  assert.equal(posted[0][0].type,"multistream-public-chat-pair");
+  receive(ack(posted[0][0].ticket,true));
+  assert.deepEqual(replies,[{ok:true,binding}]);
+  const msg = {...base,kind: "relay",binding, entries: [{author: "", text: "a"}]};
+  assert.equal(listener(msg, {id: "ext"}, reply),true);
+  const ticket=posted[1][0].ticket;
+  assert.notEqual(ticket,posted[0][0].ticket);
+  receive({...ack(ticket,true),origin:"https://other.test"});
+  receive({...ack(ticket,true),source:{}});
+  receive(ack("other",true));
+  assert.equal(replies.length,1);
+  receive(ack(ticket,true));
+  receive(ack(ticket,false));
+  assert.deepEqual(replies[1],{ok:true});
+  listener(msg,{id:"ext"},reply);
+  expire();
+  receive(ack(posted[2][0].ticket,true));
+  assert.deepEqual(replies.slice(2),[{ok:false}]);
   listener(msg, {id: "ext", tab: {id: 8}}, reply);
   listener({...msg, origin: "http://127.0.0.1:123"}, {id: "ext"}, reply);
   marked = false;
   listener(msg, {id: "ext"}, reply);
-  assert.deepEqual(posted, [[{type: "multistream-public-chat", platform: msg.platform, room: msg.room, entries: msg.entries}, location.origin]]);
+  assert.equal(posted.length,3);
+  assert.deepEqual(posted[1], [{type: "multistream-public-chat", ticket,binding,platform: msg.platform, room: msg.room, entries: msg.entries}, location.origin]);
 });
 
 test("capture ignores initial rows, batches new visible rows once and stops after navigation", async () => {
@@ -162,6 +187,7 @@ test("capture ignores initial rows, batches new visible rows once and stops afte
   assert.deepEqual(sent[0].entries, [{author: "A", text: "新增"}]);
   location.pathname = "/other";
   observer([{addedNodes: [row("C", "其他房间")]}]);
+  location.pathname = "/Room";
   await tick();
   assert.equal(retired, true);
   assert.equal(sent.length, 1);

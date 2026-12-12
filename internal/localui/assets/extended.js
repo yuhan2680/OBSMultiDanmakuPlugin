@@ -120,18 +120,31 @@ var ExtraRooms;
         }, 30000);
     }
     ExtraRooms.mount = mount;
-    function receive(e) {
+    async function receive(e) {
         if (e.source !== window ||
             e.origin !== location.origin ||
-            e.data?.type !== "multistream-public-chat")
+            !["multistream-public-chat", "multistream-public-chat-pair"].includes(e.data?.type))
             return;
-        const { platform, room, entries } = e.data, card = cards.get(platform);
+        const { platform, room, entries, ticket, binding } = e.data, card = cards.get(platform);
+        const respond = (ok, paired) => {
+            if (typeof ticket === "string" && /^[a-f0-9-]{36}$/.test(ticket))
+                window.postMessage({ type: "multistream-public-chat-ack", ticket, ok, binding: paired }, location.origin);
+        };
         if (card?.mode !== "browser" ||
             !card.session ||
             room !== card.room ||
+            !card.binding)
+            return respond(false);
+        if (e.data.type === "multistream-public-chat-pair")
+            return respond(true, card.binding);
+        // Older extensions sent no delivery ticket. All acknowledged batches
+        // must match the exact receiver instance established at startup.
+        if (((ticket !== undefined || binding !== undefined) &&
+            binding !== card.binding) ||
             !Array.isArray(entries) ||
+            !entries.length ||
             entries.length > 24)
-            return;
+            return respond(false);
         if (entries.some((v) => typeof v?.text !== "string" ||
             typeof v?.author !== "string" ||
             v.text.length > 2048 ||
@@ -145,6 +158,9 @@ var ExtraRooms;
                     "membership",
                     "subscription",
                     "cheer",
+                    "follow",
+                    "like",
+                    "share",
                     "deletion",
                 ].includes(v.kind)) ||
             (v.kind === "deletion" ? !v.relatedID : !!v.relatedID) ||
@@ -162,8 +178,8 @@ var ExtraRooms;
                     typeof v.amount.currency !== "string" ||
                     !v.amount.currency.trim() ||
                     new TextEncoder().encode(v.amount.currency).length > 16))))
-            return;
-        void forward(card, entries.map(({ author, text, kind, eventID, relatedID, badges, emotes, sourceUnits, amount, }) => ({
+            return respond(false);
+        const accepted = await forward(card, entries.map(({ author, text, kind, eventID, relatedID, badges, emotes, sourceUnits, amount, }) => ({
             author,
             text,
             kind,
@@ -177,6 +193,7 @@ var ExtraRooms;
                 currency: amount.currency,
             },
         })));
+        respond(accepted);
     }
     async function forward(card, entries) {
         const session = card.session;
@@ -186,7 +203,7 @@ var ExtraRooms;
                 if (!session ||
                     card.session !== session ||
                     cards.get(card.site.id) !== card)
-                    return;
+                    return false;
                 await http("/api/rooms/browser", "POST", {
                     platform: card.site.id,
                     room: card.room,
@@ -194,12 +211,14 @@ var ExtraRooms;
                     entries: entries.slice(i, i + 4),
                 });
             }
+            return session === card.session && cards.get(card.site.id) === card;
         }
         catch (err) {
             if (session === card.session && cards.get(card.site.id) === card) {
                 card.session = "";
                 problem(err);
             }
+            return false;
         }
     }
     let query = "", selected = "";
@@ -464,6 +483,7 @@ var ExtraRooms;
                 room,
             });
             card.session = r.session;
+            card.binding = crypto.randomUUID();
             await refresh();
         });
         const card = {
@@ -729,6 +749,10 @@ var ExtraRooms;
             if (c.toggle.textContent !== label)
                 c.toggle.textContent = label;
         }
+        // Site metadata can arrive after the first status. Initialize controls
+        // during both this replay and subsequent live status updates.
+        CreatorTools.update(s);
+        KickOutput.update(s);
     }
     ExtraRooms.update = update;
 })(ExtraRooms || (ExtraRooms = {}));

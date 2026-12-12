@@ -1,0 +1,54 @@
+package browserload_test
+
+import (
+	"context"
+	"net"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/app"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/localui"
+)
+
+// Use the production localhost server and an actual unpacked MV3 profile.
+// The synthetic provider page is fulfilled inside an isolated browser.
+// No control-plane test handlers, account credentials or upstream network.
+func TestInstalledBrowserExtension(t *testing.T) {
+	if os.Getenv("CHAT_TEST_CFT") == "" {
+		t.Skip("set CHAT_TEST_CFT to Chrome for Testing")
+	}
+	store, err := config.Open(t.TempDir(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := store.Settings()
+	s.Extra = map[string]string{"showlive": "264381"}
+	if err := store.Update(&s, nil, true); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewUnstartedServer(nil)
+	controller := app.NewAtPort(store, func(string) error { t.Error("external launch"); return nil }, srv.Listener.Addr().(*net.TCPAddr).Port)
+	defer controller.Close()
+	ui := localui.New(controller, srv.Listener.Addr().String(), func() {})
+	srv.Config.Handler = ui
+	srv.Start()
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 110*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "node", "extension.mjs")
+	cmd.Stdin = strings.NewReader(ui.BrowserURL())
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("extension test: %v, events in history %d\n%s", err, len(controller.Events.Snapshot("showlive")), out)
+	}
+	t.Log(strings.TrimSpace(string(out)))
+	got := controller.Events.Snapshot("showlive")
+	if len(got) != 2 || got[1].Kind != "deletion" || got[1].RelatedID == "" || got[0].RoomID != "264381" || got[0].Protocol != "browser" || got[0].Kind != "gift" || got[0].Amount == nil || got[0].Amount.Decimal != "12.50" || got[0].Amount.Currency != "TWD" || got[0].Text != "fixture-gift" {
+		t.Fatal("unexpected final history after deletion and stop")
+	}
+}

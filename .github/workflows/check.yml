@@ -101,6 +101,12 @@ jobs:
           test -x "$MULTISTREAM_TEST_CHROME"
           CHAT_TEST_CHROMIUM="$MULTISTREAM_TEST_CHROME" node --test extras/browser-chat/chromium.test.mjs
           go test -count=1 -v ./scripts/browserload
+      - name: Verify the installed extension with a local room and the production console
+        if: runner.os == 'Linux'
+        run: |
+          export CHAT_TEST_CFT="$(command -v chromium || command -v chromium-browser)"
+          test -x "$CHAT_TEST_CFT"
+          go test -count=1 -v -run '^TestInstalledBrowserExtension$' ./scripts/browserload
       - name: Test the console and browser extension in Edge
         if: runner.os == 'Windows'
         shell: pwsh

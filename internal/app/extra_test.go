@@ -67,6 +67,20 @@ func TestExtraRoomLifecycle(t *testing.T) {
 	}
 }
 
+func TestVisibleBrowserInteractions(t *testing.T) {
+	for _, kind := range []string{"like", "follow", "share", "super_sticker", "cheer"} {
+		got, err := (BrowserEntry{Kind: kind, Author: "A", Text: "event", EventID: "1"}).event("showlive", "123", "session")
+		if err != nil || got.Kind != kind || got.Protocol != "browser" || got.EventID == "" || got.EventID == "1" {
+			t.Fatalf("missing %s", kind)
+		}
+	}
+	for _, kind := range []string{"raid", "promotion", "arbitrary"} {
+		if _, err := (BrowserEntry{Kind: kind, Text: "event"}).event("showlive", "123", "session"); err == nil {
+			t.Fatal("accepted extra kind", kind)
+		}
+	}
+}
+
 func TestExtensionIsBoundToRoomProfileAndSession(t *testing.T) {
 	store, err := config.Open(t.TempDir(), false)
 	if err != nil {

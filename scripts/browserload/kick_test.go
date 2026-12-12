@@ -65,6 +65,7 @@ func TestBrowserKickCreator(t *testing.T) {
   await wait(()=>document.querySelector("#ui-connection.online")&&panel(),"load");
   document.querySelector("#extra-kick").scrollIntoView();
   check(!panel().open&&!dest(),"unexpected output or expanded form");
+  check(!control("authorize").hidden&&control("start").hidden&&control("forget").hidden,"uninitialized Kick controls");
   panel().querySelector("summary").click();
   const [id,secret]=panel().querySelectorAll("input");
   check(secret.type==="password"&&secret.autocomplete==="off","secret field");

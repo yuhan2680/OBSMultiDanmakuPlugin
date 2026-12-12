@@ -31,19 +31,52 @@
       (!node.checkVisibility || node.checkVisibility({checkOpacity:true, checkVisibilityCSS:true}));
   }
 
+  function publicReference(row, selector) {
+    if (!selector) return "";
+    const id = visibleText(selector === ":scope" ? row : row.querySelector(selector), 65);
+    // Never truncate a reference and risk retracting a different message.
+    return id.length <= 64 ? id : "";
+  }
+
+  function remember(s, id, state) {
+    if (!id) return;
+    s.history.set(id, state);
+    if (s.history.size > 4096) s.history.delete(s.history.keys().next().value);
+  }
+
   function entryFor(s,row) {
     const fields=s.fields;
     const read=(key,limit) => fields[key] ? visibleText(fields[key] === ":scope" ? row : row.querySelector(fields[key]), limit) : "";
-    const publicID=read("eventID",64);
+    const publicID=publicReference(row, fields.eventID);
+    const previous=s.ids.get(row);
+    if (publicID && previous && publicID !== previous && s.publicRows.has(row)) {
+      // Some lists update a row in place. A visible ID change, not an edit
+      // to the body, binds that element to a different public message.
+      s.seen.delete(row);
+      s.withdrawn.delete(row);
+      s.ids.delete(row);
+      s.publicRows.delete(row);
+    }
     if (marker(row,fields.deletion)) {
-      const relatedID=s.ids.get(row) || publicID;
-      if (!relatedID || s.withdrawn.has(row)) return null;
+      const relatedID=publicID || s.ids.get(row);
+      if (!relatedID || s.withdrawn.has(row) || ["initial","removed"].includes(s.history.get(relatedID))) return null;
+      remember(s,relatedID,"removed");
+      if (publicID) {
+        s.ids.set(row,publicID);
+        s.publicRows.add(row);
+      }
       s.withdrawn.add(row);
       return {author:"",text:"",kind:"deletion",relatedID};
     }
     if (s.seen.has(row)) return null;
+    if (publicID && s.history.has(publicID)) {
+      s.ids.set(row,publicID);
+      s.publicRows.add(row);
+      s.seen.add(row);
+      return null;
+    }
     const entry={author:read("author",160), text:read("body",2048)};
-    for (const kind of ["super_chat","subscription","membership","gift"]) {
+    for (const kind of ["super_chat","super_sticker","cheer","subscription","membership","gift","follow","like","share"]) {
       if (marker(row,fields[kind])) {entry.kind=kind; break;}
     }
     for (const [k,max] of [["badges",128],["sourceUnits",64],["emotes",128]]) {
@@ -60,12 +93,18 @@
     if (publicID || fields.deletion) {
       entry.eventID=publicID || crypto.randomUUID();
       s.ids.set(row,entry.eventID);
+      if (publicID) {
+        s.publicRows.add(row);
+        remember(s,publicID,"sent");
+      }
     }
     return entry;
   }
 
   function consider(s, row) {
-    if (!row || row === s.root || !s.root.contains(row) || (s.seen.has(row) && (!s.ids.has(row) || !s.fields.deletion || s.withdrawn.has(row)))) return;
+    if (!row || row === s.root || !s.root.contains(row)) return;
+    if (s.seen.has(row) && !s.publicRows.has(row) &&
+        (!s.ids.has(row) || !s.fields.deletion || s.withdrawn.has(row))) return;
     if (s.pending.size >= 256 && !s.pending.has(row)) {
       stop("评论增长过快，已停止。请缩小选择范围后重新启用。");
       return;
@@ -73,10 +112,18 @@
     s.pending.add(row);
   }
 
+  function current(s) {
+    if (s !== session) return false;
+    if (s.root.isConnected && location.pathname + location.search === s.page) return true;
+    settings = null;
+    stop("页面或评论区已更换，请重新选择。");
+    return false;
+  }
+
   function changes(s, records) {
-    if (s !== session) return;
+    if (!current(s)) return;
     for (const record of records) {
-      if (s.fields.deletion && record.target) {
+      if ((s.fields.deletion || s.fields.eventID) && record.target) {
         let changed=record.target.nodeType===Node.ELEMENT_NODE ? record.target : record.target.parentElement;
         while (changed && changed!==s.root) {
           if (s.ids.has(changed)) {consider(s,changed); break;}
@@ -106,11 +153,7 @@
   }
 
   async function flush(s) {
-    if (session !== s) return;
-    if (!s.root.isConnected || location.pathname + location.search !== s.page) {
-      stop("页面或评论区已更换，请重新选择。");
-      return;
-    }
+    if (!current(s)) return;
     if (s.sending) return;
     const entries = [];
     for (const row of s.pending) {
@@ -124,10 +167,15 @@
     }
     if (!entries.length) return;
     s.sending = true;
-    const message = {kind: "batch", platform: s.platform, room: s.room, target: s.target, origin: s.origin, entries};
+    const message = {kind: "batch", platform: s.platform, room: s.room, target: s.target, origin: s.origin, binding:s.binding, entries};
     try {
       const response = await chrome.runtime.sendMessage(message);
-      if (s === session && !response?.ok) stop("连接已断开，请检查接收控制台后重新启用。");
+      if (s !== session) return;
+      if (!response?.ok) stop("连接已断开，请检查接收控制台后重新启用。");
+      else {
+        s.delivered += entries.length;
+        status = "工作台已接收 " + s.delivered + " 条互动。";
+      }
     } catch {
       if (s === session) stop("连接已断开，请检查接收控制台后重新启用。");
     } finally {
@@ -162,19 +210,32 @@
       root,
       target: config.target,
       origin: config.origin,
+      binding: config.binding,
       platform: config.platform,
       room: config.room,
       page: location.pathname + location.search,
       pending: new Set(),
       seen: new WeakSet(baseline),
       ids: new WeakMap(),
+      publicRows: new WeakSet(),
+      history: new Map(),
+      delivered: 0,
       withdrawn: new WeakSet(),
       directRow: /^:scope\s*>\s*([-\w.\p{L}\p{M}\p{N}#]+)$/u.exec(fields.row)?.[1],
       sending: false
     };
+    if (fields.eventID) {
+      for (const row of baseline) {
+        const id=publicReference(row,fields.eventID);
+        if (!id) continue;
+        s.publicRows.add(row);
+        s.ids.set(row,id);
+        remember(s,id,"initial");
+      }
+    }
     s.observer = new MutationObserver(records => changes(s, records));
     s.observer.observe(root, {subtree: true, childList: true,
-      ...(fields.deletion ? {attributes:true, attributeFilter:["class","hidden","aria-hidden"], characterData:true} : {})});
+      ...(fields.deletion || fields.eventID ? {attributes:true, attributeFilter:["class","hidden","aria-hidden"], characterData:true} : {})});
     s.timer = setInterval(() => flush(s), 600);
     session = s;
     settings = {target: s.target, fields};
@@ -195,6 +256,7 @@
     } else if (message.kind !== "capture-status") {
       return;
     }
+    if (session) current(session);
     respond({ok: true, active: !!session, status, settings});
   });
   window.addEventListener("pagehide", () => stop("页面已关闭，导入已停止。"));

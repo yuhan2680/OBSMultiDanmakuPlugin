@@ -77,6 +77,7 @@ var KickOutput;
         }
         const add = (title, action) => {
             const b = button(title, () => run(action));
+            b.hidden = true;
             b.dataset.kick = action;
             buttons.append(b);
             return b;
@@ -131,7 +132,10 @@ var KickOutput;
     function update(s) {
         const room = s.extraRooms?.kick;
         if (destination &&
-            (!room || !s.kickOutput?.ready || destination.dataset.kickRoom !== room)) {
+            (!room ||
+                !s.kickOutput?.ready ||
+                s.kickOutput.room !== room ||
+                destination.dataset.kickRoom !== room)) {
             destination.remove();
             destination = undefined;
         }

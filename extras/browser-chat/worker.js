@@ -2,7 +2,7 @@ import {consoleOrigin, sourceRoom, validEntries, publicEntry} from "./rooms.mjs"
 
 async function relay(message, sender) {
   const source = sourceRoom(sender.url);
-  if (!source || source.platform !== message.platform || source.room !== message.room ||
+  if (!source || source.platform !== message.platform || source.room !== message.room || !/^[a-f0-9-]{36}$/.test(message.binding) ||
       !Number.isSafeInteger(message.target) || message.target === sender.tab.id || !validEntries(message.entries)) {
     return false;
   }
@@ -13,6 +13,7 @@ async function relay(message, sender) {
     platform: source.platform,
     room: source.room,
     origin: message.origin,
+    binding: message.binding,
     entries: message.entries.map(publicEntry)
   }, {frameId: 0});
   return reply?.ok === true;

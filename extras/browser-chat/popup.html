@@ -7,36 +7,64 @@
     <script type="module" src="popup.mjs"></script>
   </head>
   <body>
-    <header><h1>公开评论导入</h1><p id="room"></p></header>
+    <header>
+      <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h3l2.8-7 4.1 14 3.4-12 2.1 5H21" stroke-width="2.7"/></svg>
+      <div><h1>公开评论导入</h1><p id="room"></p></div>
+      <span id="connection">连接中</span>
+    </header>
     <form id="form">
-      <label>接收控制台<select id="target" required></select></label>
-      <label class="check"><input type="checkbox" id="authorized" required>我已取得平台许可，所选区域仅包含公开评论。</label>
-      <button type="button" id="pick" disabled>在页面上点选两条评论</button>
-      <fieldset id="selectors">
-        <legend>选择器预览与手动填写</legend>
-        <label>评论区容器<input id="container" placeholder="#public-chat" required maxlength="512"></label>
-        <label>评论行<input id="row" placeholder=".comment" required maxlength="512"></label>
-        <label>作者（可留空）<input id="author" placeholder=".author" maxlength="512"></label>
-        <label>正文<input id="body" placeholder=".message" required maxlength="512"></label>
-      </fieldset>
-      <details>
-        <summary>可选 · 礼物、会员与撤回</summary>
-        <p>只选公开信息。用下方 CSS 选择器匹配整行或行内标识。留空即不收集。</p>
-        <label>礼物标识<input id="gift" placeholder=".gift" maxlength="512"></label>
-        <label>醒目留言标识<input id="super_chat" placeholder=".paid" maxlength="512"></label>
-        <label>会员标识<input id="membership" placeholder=".joined" maxlength="512"></label>
-        <label>订阅标识<input id="subscription" placeholder=".subscribed" maxlength="512"></label>
-        <label>撤回标识<input id="deletion" placeholder=".retracted" maxlength="512"></label>
-        <p>以下只读取可见标签。金额请选纯数字，币种和数量保留原单位。</p>
-        <label>消息编号<input id="eventID" placeholder=".public-message-id" maxlength="512"></label>
-        <label>徽章<input id="badges" placeholder=".badge" maxlength="512"></label>
-        <label>表情文字<input id="emotes" placeholder=".emote" maxlength="512"></label>
-        <label>金额<input id="decimal" placeholder=".amount" maxlength="512"></label>
-        <label>币种<input id="currency" placeholder=".currency" maxlength="512"></label>
-        <label>数量及单位<input id="sourceUnits" placeholder=".quantity" maxlength="512"></label>
-      </details>
-      <div class="buttons"><button type="submit" id="start" disabled>开始导入</button><button type="button" id="stop" disabled>停止</button></div>
+      <div class="content">
+        <label>接收控制台<select id="target" required></select></label>
+        <label class="check"><input type="checkbox" id="authorized" required>我已获平台许可，只选择公开评论。</label>
+        <button type="button" id="pick" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H5a1 1 0 0 0-1 1v3m16 0V5a1 1 0 0 0-1-1h-3M4 16v3a1 1 0 0 0 1 1h3M10 10l10 4-4 2-2 4z"/></svg>
+          在直播页点选两条评论
+        </button>
+        <fieldset id="selectors">
+          <legend>要导入的公开内容</legend>
+          <details id="manual">
+            <summary>核对或手填选择器</summary>
+            <div class="pair">
+              <label>评论区容器<input id="container" placeholder="#public-chat" required maxlength="512"></label>
+              <label>评论行<input id="row" placeholder=".comment" required maxlength="512"></label>
+              <label>正文<input id="body" placeholder=".message" required maxlength="512"></label>
+              <label>作者（可选）<input id="author" placeholder=".author" maxlength="512"></label>
+            </div>
+          </details>
+          <details>
+            <summary>互动类型与撤回</summary>
+            <p>填写 CSS 选择器来匹配公开标识。留空的类型不会单独识别。</p>
+            <div class="pair">
+              <label>礼物<input id="gift" placeholder=".gift" maxlength="512"></label>
+              <label>醒目留言<input id="super_chat" placeholder=".paid" maxlength="512"></label>
+              <label>打赏<input id="cheer" placeholder=".cheer" maxlength="512"></label>
+              <label>付费贴图<input id="super_sticker" placeholder=".sticker" maxlength="512"></label>
+              <label>会员<input id="membership" placeholder=".joined" maxlength="512"></label>
+              <label>订阅<input id="subscription" placeholder=".subscribed" maxlength="512"></label>
+              <label>关注<input id="follow" placeholder=".follow" maxlength="512"></label>
+              <label>分享<input id="share" placeholder=".share" maxlength="512"></label>
+              <label>点赞<input id="like" placeholder=".like" maxlength="512"></label>
+              <label>撤回<input id="deletion" placeholder=".retracted" maxlength="512"></label>
+            </div>
+          </details>
+          <details>
+            <summary>消息编号、徽章与金额</summary>
+            <p>只读可见标签。页面重复使用同一行时，请指定每条消息独有的编号。</p>
+            <div class="pair">
+              <label>消息编号<input id="eventID" placeholder=".public-id" maxlength="512"></label>
+              <label>徽章<input id="badges" placeholder=".badge" maxlength="512"></label>
+              <label>表情文字<input id="emotes" placeholder=".emote" maxlength="512"></label>
+              <label>数量及单位<input id="sourceUnits" placeholder=".quantity" maxlength="512"></label>
+              <label>金额（纯数字）<input id="decimal" placeholder=".amount" maxlength="512"></label>
+              <label>币种<input id="currency" placeholder=".currency" maxlength="512"></label>
+            </div>
+          </details>
+        </fieldset>
+      </div>
+      <footer>
+        <p id="status" role="status">正在查找本机控制台…</p>
+        <div class="buttons"><button type="submit" id="start" disabled>开始导入</button><button type="button" id="stop" disabled>停止</button></div>
+      </footer>
     </form>
-    <p id="status" role="status"></p>
   </body>
 </html>

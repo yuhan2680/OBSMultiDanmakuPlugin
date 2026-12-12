@@ -175,6 +175,7 @@ namespace CreatorTools {
     }
     function add(title: string, action: Operation) {
       const control = button(title, () => run(action));
+      control.hidden = true;
       control.dataset.creator = action;
       actions.append(control);
       return control;

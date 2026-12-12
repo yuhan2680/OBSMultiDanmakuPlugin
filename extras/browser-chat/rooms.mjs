@@ -62,7 +62,7 @@ export function validEntries(items) {
     typeof item?.author === "string" && item.author.length <= 160 &&
     typeof item.text === "string" && item.text.length <= 2048 &&
     !!(item.text.trim() || item.emotes || item.amount || item.sourceUnits || item.kind === "deletion") &&
-    (item.kind === undefined || ["text","gift","super_chat","super_sticker","membership","subscription","cheer","deletion"].includes(item.kind)) &&
+    (item.kind === undefined || ["text","gift","super_chat","super_sticker","membership","subscription","cheer","follow","like","share","deletion"].includes(item.kind)) &&
     (item.kind === "deletion" ? !!item.relatedID : !item.relatedID) &&
     Object.entries(limits).every(([key,max]) => item[key] === undefined || (typeof item[key] === "string" && item[key].length <= max)) &&
     (item.amount === undefined || (typeof item.amount?.decimal === "string" && /^[0-9]{1,32}([.][0-9]{1,16})?$/.test(item.amount.decimal)

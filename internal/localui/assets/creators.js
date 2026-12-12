@@ -86,6 +86,7 @@ var CreatorTools;
         }
         function add(title, action) {
             const control = button(title, () => run(action));
+            control.hidden = true;
             control.dataset.creator = action;
             actions.append(control);
             return control;

@@ -19,6 +19,8 @@ namespace ExtraRooms {
     toggle: HTMLButtonElement;
     nav: HTMLElement;
     session: string;
+    // Public binding for the extension. Never pass the HTTP session to a content script.
+    binding?: string;
     active: boolean;
     paused: boolean;
     pending: number;
@@ -195,23 +197,43 @@ namespace ExtraRooms {
     sourceUnits?: string;
     amount?: { decimal: string; currency: string };
   };
-  function receive(e: MessageEvent) {
+  async function receive(e: MessageEvent) {
     if (
       e.source !== window ||
       e.origin !== location.origin ||
-      e.data?.type !== "multistream-public-chat"
+      !["multistream-public-chat", "multistream-public-chat-pair"].includes(
+        e.data?.type,
+      )
     )
       return;
-    const { platform, room, entries } = e.data,
+    const { platform, room, entries, ticket, binding } = e.data,
       card = cards.get(platform);
+    const respond = (ok: boolean, paired?: string) => {
+      if (typeof ticket === "string" && /^[a-f0-9-]{36}$/.test(ticket))
+        window.postMessage(
+          { type: "multistream-public-chat-ack", ticket, ok, binding: paired },
+          location.origin,
+        );
+    };
     if (
       card?.mode !== "browser" ||
       !card.session ||
       room !== card.room ||
+      !card.binding
+    )
+      return respond(false);
+    if (e.data.type === "multistream-public-chat-pair")
+      return respond(true, card.binding);
+    // Older extensions sent no delivery ticket. All acknowledged batches
+    // must match the exact receiver instance established at startup.
+    if (
+      ((ticket !== undefined || binding !== undefined) &&
+        binding !== card.binding) ||
       !Array.isArray(entries) ||
+      !entries.length ||
       entries.length > 24
     )
-      return;
+      return respond(false);
     if (
       entries.some(
         (v) =>
@@ -228,6 +250,9 @@ namespace ExtraRooms {
               "membership",
               "subscription",
               "cheer",
+              "follow",
+              "like",
+              "share",
               "deletion",
             ].includes(v.kind)) ||
           (v.kind === "deletion" ? !v.relatedID : !!v.relatedID) ||
@@ -250,8 +275,8 @@ namespace ExtraRooms {
               new TextEncoder().encode(v.amount.currency).length > 16)),
       )
     )
-      return;
-    void forward(
+      return respond(false);
+    const accepted = await forward(
       card,
       entries.map(
         ({
@@ -280,6 +305,7 @@ namespace ExtraRooms {
         }),
       ),
     );
+    respond(accepted);
   }
   async function forward(card: Card, entries: PublicEntry[]) {
     const session = card.session;
@@ -291,7 +317,7 @@ namespace ExtraRooms {
           card.session !== session ||
           cards.get(card.site.id) !== card
         )
-          return;
+          return false;
         await http("/api/rooms/browser", "POST", {
           platform: card.site.id,
           room: card.room,
@@ -299,11 +325,13 @@ namespace ExtraRooms {
           entries: entries.slice(i, i + 4),
         });
       }
+      return session === card.session && cards.get(card.site.id) === card;
     } catch (err) {
       if (session === card.session && cards.get(card.site.id) === card) {
         card.session = "";
         problem(err);
       }
+      return false;
     }
   }
   let query = "",
@@ -713,6 +741,7 @@ namespace ExtraRooms {
         room,
       });
       card.session = r.session;
+      card.binding = crypto.randomUUID();
       await refresh();
     });
     const card: Card = {
@@ -1019,5 +1048,9 @@ namespace ExtraRooms {
               : I18n.t("连接");
       if (c.toggle.textContent !== label) c.toggle.textContent = label;
     }
+    // Site metadata can arrive after the first status. Initialize controls
+    // during both this replay and subsequent live status updates.
+    CreatorTools.update(s);
+    KickOutput.update(s);
   }
 }

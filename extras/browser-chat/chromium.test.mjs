@@ -141,6 +141,44 @@ test("Chromium picks two rows, previews selectors and relays only after an expli
     </script>`);
 });
 
+test("Chromium follows visible IDs when a list reuses a row without importing edits or earlier history", {
+  skip: !process.env.CHAT_TEST_CHROMIUM
+}, async () => {
+  const capture = await readFile(new URL("./capture.js",import.meta.url),"utf8");
+  await inChromium(`<!doctype html><meta charset="utf-8">
+    <section id="chat"><article class="row"><i>initial</i><b>old</b></article></section>
+    <output id="result">pending</output>
+    <script>
+      const batches=[];
+      let receive;
+      globalThis.chrome={runtime:{id:"ext",onMessage:{addListener(fn){receive=fn}},
+        async sendMessage(msg){batches.push(...msg.entries);return {ok:true}}}};
+    </script><script>${capture}</script><script>
+    (async()=>{
+      const row=document.querySelector(".row"), result=document.getElementById("result");
+      receive({kind:"capture-start",authorized:true,room:"42",platform:"huya",target:2,
+        fields:{container:"#chat",row:".row",body:"b",eventID:"i",deletion:".deleted",like:".like",super_sticker:".paid"}},
+        {id:"ext"}, r=>{if(!r.active)throw Error("setup")});
+      async function change(id,text,kind=""){
+        row.className="row "+kind;
+        row.querySelector("i").firstChild.data=id;
+        row.querySelector("b").firstChild.data=text;
+        await new Promise(r=>setTimeout(r,720));
+      }
+      await change("initial","edit");
+      await change("m1","A","like");
+      await change("m1","edit");
+      await change("m1","","deleted");
+      await change("m2","B","paid");
+      await change("m1","removed");
+      await change("initial","previous");
+      result.textContent=batches.length===3 && batches[0].kind==="like" && batches[0].eventID==="m1" &&
+        batches[0].text==="A" && batches[1].kind==="deletion" && batches[1].relatedID==="m1" &&
+        batches[2].kind==="super_sticker" && batches[2].eventID==="m2" && batches[2].text==="B" ? "passed":"wrong reuse";
+    })();
+    </script>`);
+});
+
 test("reopened popup restores the reviewed selectors and starts with the user's final edits", {
   skip: !process.env.CHAT_TEST_CHROMIUM
 }, async () => {
@@ -158,6 +196,7 @@ test("reopened popup restores the reviewed selectors and starts with the user's 
         async get() {return {id:17,url:sourceURL};},
         async sendMessage(tab, message) {
           if (message.kind === 'probe') return {ok:true};
+          if (message.kind === 'pair') return {ok:tab===22 && message.platform==="huya" && message.room==="Room",binding:"10101010-1010-1010-1010-010101010101"};
           if (message.kind === 'picker-status') return {draft};
           if (message.kind === 'capture-status') return {active:false,settings:{target:21,fields:{container:'.old'}}};
           if (message.kind === 'capture-start') { calls.push(message); return {active:true, status:'正在导入新增评论'}; }
@@ -180,6 +219,7 @@ test("reopened popup restores the reviewed selectors and starts with the user's 
         el('start').click();
         await new Promise(done => setTimeout(done, 40));
         check(calls[0] === 'capture.js' && calls[1].target === 22 && calls[1].platform === 'huya' &&
+          calls[1].binding==="10101010-1010-1010-1010-010101010101" &&
           calls[1].fields.body === 'span.text' && calls[2] === 'picker-clear' && el('start').disabled &&
           !el('stop').disabled, 'reviewed settings not used for explicit start');
         el('result').textContent = 'passed';
