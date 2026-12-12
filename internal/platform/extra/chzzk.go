@@ -13,9 +13,11 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"github.com/coder/websocket"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/czicon"
 )
 
 const chzzkOrigin = "https://chzzk.naver.com"
@@ -173,8 +175,7 @@ func firstNonempty(items ...string) string {
 	return ""
 }
 
-// Emotes retain their platform identifiers. Never fetch a URL supplied
-// inside an incoming message.
+// Preserve the names for text display even when no image is eligible.
 func czEmotes(raw json.RawMessage) string {
 	var emotes map[string]json.RawMessage
 	if json.Unmarshal(raw, &emotes) != nil || len(emotes) > 128 {
@@ -188,6 +189,45 @@ func czEmotes(raw json.RawMessage) string {
 	}
 	sort.Strings(names)
 	return strings.Join(names, ", ")
+}
+
+var czToken = regexp.MustCompile(`\{:[a-zA-Z0-9_가-힣]{1,64}:\}`)
+
+// Only a literal {:name:} and its own entry in the message's emoji map
+// can create a candidate. Image loading is a separate operator action.
+func czBindIcons(e *chat.Event, raw json.RawMessage) {
+	if e.Emotes == "" || !strings.Contains(e.Text, "{:") || len(e.Text) > 4096 || len(raw) > 64<<10 {
+		return
+	}
+	var values map[string]json.RawMessage
+	if json.Unmarshal(raw, &values) != nil || len(values) > 128 {
+		return
+	}
+	offset, prev := 0, 0
+	for _, at := range czToken.FindAllStringIndex(e.Text, -1) {
+		code := e.Text[at[0]:at[1]]
+		var rawURL string
+		if json.Unmarshal(values[code[2:len(code)-2]], &rawURL) != nil {
+			continue
+		}
+		file := czicon.File(e.RoomID, code, rawURL)
+		if file == "" {
+			continue
+		}
+		prefix := e.Text[:at[0]]
+		if strings.Contains(prefix[strings.LastIndexAny(prefix, " \n\t\r")+1:], "://") {
+			continue
+		}
+		for _, r := range e.Text[prev:at[0]] {
+			offset += utf16.RuneLen(r)
+		}
+		prev = at[0]
+		e.Platform = "chzzk"
+		e.AddIconAt(code, file, offset)
+		if e.Icons != nil && len(*e.Icons) >= 8 {
+			return
+		}
+	}
 }
 func czUnpack(raw json.RawMessage, v any) bool {
 	raw = bytes.TrimSpace(raw)
@@ -323,12 +363,14 @@ func czWebMessage(room, cid string, raw []byte) (chat.Event, bool) {
 	}
 	switch kind {
 	case 1, 2, 3, 4, 5:
+		czBindIcons(&e, x.Emojis)
 		return e, e.Text != "" || e.Emotes != ""
 	case 10:
 		if !czDonation(&e, x.PayAmount) {
 			return chat.Event{}, false
 		}
 		e.SourceUnits = x.PayType
+		czBindIcons(&e, x.Emojis)
 	case 11:
 		czSubscription(&e, x.TierName, x.TierNo, x.Month)
 	default:

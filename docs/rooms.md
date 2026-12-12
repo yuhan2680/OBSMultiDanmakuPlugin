@@ -47,7 +47,7 @@ Kick 聊天约 23 小时后从内存清除。仅在有权保存时下载聊天�
 | NicoNico 生放送 | `live.nicovideo.jp/watch/lv123456789` 或 `nico.ms/lv123456789` | 限允许访客进入的公开直播。可读实时评论、徽章、礼物、应援、表情文字、会员和关注通知。应援的「合計」指整场累计，只有旧版消息可单列当次点数。收到带本场标识的新增用户屏蔽时，只清理能精确匹配该用户的既有评论。 |
 | SHOWROOM | `www.showroom-live.com/r/room_name` 或 `www.showroom-live.com/room/profile?room_id=123` | 限无需付费或年龄验证的公开场次。先显示本场近期评论，再接收实时评论和礼物。点数是目录里每件礼物的标称值，未知礼物保留编号。另可选择每 5 秒轮询评论，高峰时可能遗漏。两种方式均显示等级，换场后停止。 |
 | Kick | `kick.com/channel` 或 `kick.com/popout/channel/chat` | 公开聊天、徽章、原生表情、回复、撤回、清屏、订阅、赠订、频道奖励及 KICKs 礼物。礼物依赖平台提供对应的附加频道。 |
-| CHZZK（치지직） | `chzzk.naver.com/live/0123456789abcdef0123456789abcdef` | 使用完整频道标识。支持公开聊天、徽章、表情标识、赞助、订阅和可匹配的撤回。 |
+| CHZZK（치지직） | `chzzk.naver.com/live/0123456789abcdef0123456789abcdef` | 使用完整频道标识。支持公开聊天、徽章、[原生表情](chzzk.md#显示原生表情)、赞助、订阅和可匹配的撤回。 |
 | CiMe（씨미） | `ci.me/@channel/live` 或 `ci.me/@channel` | 公开直播中的昵称、文字、徽章、打赏、订阅、赠订和撤回。[主播事件和自动取码](cime.md) |
 | SOOP（숲） | `play.sooplive.com/channel` 或 `play.sooplive.com/channel/123456789` | 文字、星气球、视频和广告气球、订阅、赠订及 OGQ 表情标识。带编号的链接只连指定场次。[接入条件](soop.md) |
 | 斗鱼 | `www.douyu.com/123456` | 也可用 `/room/share/123456` 或含 `rid` 的活动页。确认房间对访客开放后连接，未开播会等待重试。接收文字、徽章、礼物、酬勤、进房和开关播事件。礼物名称未查到时显示编号。数量、连击与平台原单位的单件标价分开显示，标价不能用来判断实付金额。 |

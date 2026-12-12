@@ -74,6 +74,19 @@ func (a *App) AcFunEmotes(ctx context.Context, cache *emotes.Cache, room string)
 	return cache.SyncAcFun(ctx, room, icons)
 }
 
+func (a *App) ChzzkEmotes(ctx context.Context, cache *emotes.Cache, room string) (emotes.Result, error) {
+	a.op.Lock()
+	cfg := a.store.Settings()
+	mode := cfg.ExtraMode("chzzk")
+	if room == "" || cfg.Extra["chzzk"] != room || (mode != "official" && mode != "web") || a.emoteCache.Load() != cache {
+		a.op.Unlock()
+		return emotes.Result{}, emotes.ErrChzzkIcons
+	}
+	icons := a.Events.RecentIcons("chzzk", room, mode, emotes.ChzzkIconLimit)
+	a.op.Unlock()
+	return cache.SyncChzzk(ctx, room, icons)
+}
+
 func (a *App) TwitchEmotes(ctx context.Context, cache *emotes.Cache, channel bool) ([]emotes.Item, error) {
 	a.op.Lock()
 	defer a.op.Unlock()

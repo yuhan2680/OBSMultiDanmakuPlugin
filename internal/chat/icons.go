@@ -12,7 +12,7 @@ import (
 // query, message, author and credentials are never part of an image request.
 type NativeIcon struct {
 	ID string `json:"id"`
-	// AcFun can repeat a label for several different pictures in a
+	// Rich chat can repeat a label for several different pictures in a
 	// single message. Offset is the UTF-16 index in the displayed text.
 	Offset int    `json:"offset,omitempty"`
 	Code   string `json:"-"`
@@ -21,6 +21,18 @@ type NativeIcon struct {
 
 // Shared read-only after publication, like the event's Amount.
 type NativeIcons []NativeIcon
+
+func (e Event) acceptsNativeIcons() bool {
+	switch e.Platform {
+	case "chzzk":
+		return (e.Protocol == "web" || e.Protocol == "official") && (e.Kind == "text" || e.Kind == "gift")
+	case "bilibili":
+		return (e.Protocol == "web" || e.Protocol == "official") && e.Kind == "text"
+	case "acfun":
+		return e.Protocol == "web" && e.Kind == "text"
+	}
+	return false
+}
 
 func (e *Event) AddIcon(code, file string) {
 	e.AddIconAt(code, file, 0)
@@ -62,7 +74,7 @@ func (b *Buffer) RecentIcons(platform, room, mode string, limit int) []NativeIco
 		if e.RoomID != room || e.Protocol != mode {
 			break
 		}
-		if e.Kind != "text" || e.Icons == nil {
+		if e.Icons == nil || !e.acceptsNativeIcons() {
 			continue
 		}
 		for _, v := range *e.Icons {

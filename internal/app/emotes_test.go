@@ -9,6 +9,32 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/emotes"
 )
 
+func TestChzzkImagesRequireSameProtocolAndRoom(t *testing.T) {
+	a := newLocalFixture(t)
+	cache := a.EmoteCache()
+	const room = "0123456789abcdef0123456789abcdef"
+	cfg := a.store.Settings()
+	cfg.Extra = map[string]string{"chzzk": room}
+	e := chat.Event{Platform: "chzzk", RoomID: room, Protocol: "web", Kind: "gift", Text: "{:hey:}"}
+	e.AddIcon(e.Text, "d_45.gif")
+	a.Events.Publish(e)
+	check := func(mode, expected string) {
+		t.Helper()
+		cfg.ExtraModes = map[string]string{"chzzk": mode}
+		if err := a.store.Update(&cfg, nil, true); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.ChzzkEmotes(t.Context(), cache, expected); !errors.Is(err, emotes.ErrChzzkIcons) {
+			t.Fatal("unbound images", mode, err)
+		}
+	}
+	check("browser", room)
+	check("official", room)
+	check("web", strings.Repeat("a", 32))
+	a.resetEmotes()
+	check("web", room)
+}
+
 func TestAcFunIconsRequireCurrentRoomAndDirectMode(t *testing.T) {
 	a := newLocalFixture(t)
 	cache := a.EmoteCache()

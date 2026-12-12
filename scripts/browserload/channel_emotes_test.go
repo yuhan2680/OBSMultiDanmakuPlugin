@@ -110,6 +110,21 @@ func TestBrowserChannelEmotes(t *testing.T) {
   statusData.extraModes={...statusData.extraModes,acfun:"browser"};
   question="";await sync();
   check(!question&&requests.length===8,"read an AcFun image from browser mode");
+  change(source,"chzzk");
+  question="";await sync();
+  check(!question&&requests.length===8&&input.readOnly&&scope.disabled&&platform.disabled&&platform.value==="chzzk","missing CHZZK channel");
+  const channel="0123456789abcdef0123456789abcdef";
+  statusData.extraRooms={...statusData.extraRooms,chzzk:channel};
+  statusData.extraModes={...statusData.extraModes,chzzk:"official"};
+  change(source,"chzzk");
+  allow=false;await sync();
+  check(question.includes("24")&&question.includes("Naver")&&question.includes(channel)&&requests.length===8,"no CHZZK channel disclosure");
+  allow=true;await sync();
+  const request=requests[8][0];
+  check(requests.length===9&&request.provider==="chzzk"&&request.platform==="chzzk"&&request.shareReference&&request.channel&&request.reference===channel&&input.value===channel,"CHZZK channel not bound");
+  statusData.extraModes.chzzk="local";
+  question="";await sync();
+  check(!question&&requests.length===9,"loaded CHZZK images from local mode");
   change(source,"7tv");
   check(!scope.disabled&&!input.value&&!input.readOnly,"locked following provider");
   EmotePacks.setItems([
@@ -121,6 +136,7 @@ func TestBrowserChannelEmotes(t *testing.T) {
     {provider:"bilibili",id:"bi3",name:"[笑]",platform:"bilibili",roomID:"314",channel:true},
     {provider:"acfun",id:"a1",name:"acmini",platform:"acfun",roomID:"789",channel:true},
     {provider:"acfun",id:"a2",name:"acmini",platform:"acfun",roomID:"789",channel:true},
+    {provider:"chzzk",id:"a1",name:"{:ok:}",platform:"chzzk",roomID:channel,channel:true},
     {provider:"7tv",channel:true,id:"custom",name:"Cat",platform:"kick"},
     {provider:"7tv",id:"default",name:"Cat",platform:"kick"},
     {provider:"twitch",channel:true,id:"emotesv2_12",name:"Same",platform:"twitch"},
@@ -138,6 +154,12 @@ func TestBrowserChannelEmotes(t *testing.T) {
   const aa=ac(),imgs=aa.querySelectorAll("img");
   check(imgs.length===2&&imgs[0].src.endsWith("/acfun-channel-acfun/a1")&&imgs[1].src.endsWith("/acfun-channel-acfun/a2")&&aa.textContent==="🎵你好呀！acmini","wrong rich-text offset or file");
   check(!ac("other").querySelector("img")&&!ac("789","browser").querySelector("img")&&!ac("789","web","acmini",[]).querySelector("img")&&!ac("789","web","https://example.org/acmini",[{id:"a1",offset:20}]).querySelector("img"),"AcFun image crossed source, room or text boundary");
+  const cz=(protocol,roomID=channel,icons=[{id:"a1",offset:3},{id:"a1",offset:9}])=>EmotePacks.render({platform:"chzzk",roomID,protocol,text:"😃안{:ok:}{:ok:}{:ok:}",icons});
+  for(const mode of ["official","web"]){
+    const f=cz(mode),images=f.querySelectorAll("img");
+    check(images.length===2&&images[0].src.endsWith("/chzzk-channel-chzzk/a1")&&f.textContent==="😃안{:ok:}","CHZZK emote did not match message");
+  }
+  check(!cz("local").querySelector("img")&&!cz("browser").querySelector("img")&&!cz("official","other").querySelector("img")&&!cz("web",channel,[{id:"a1",offset:2}]).querySelector("img")&&!render("chzzk","{:ok:}"),"CHZZK label crossed a source or offset");
   check(render("twitch","Same","Same(emotesv2_12)").endsWith("/twitch-channel-twitch/emotesv2_12")&&!render("twitch","Same"),"native emote id mismatch");
   check(render("youtube","Third").endsWith("/ffz-channel-youtube/125"),"missing FFZ");
   check(render("altstream","你好:Wave:!").endsWith("/altstream-channel-altstream/alt123")&&!render("kick",":Wave:")&&!render("altstream","https://example.invalid/:Wave:"),"wrong inline sticker scope");

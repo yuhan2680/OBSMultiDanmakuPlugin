@@ -155,6 +155,11 @@ const englishCatalog: Record<string, string> = {
   "当前 Owncast 房间": "Current Owncast site",
   "当前 Kick 频道": "Current Kick channel",
   "当前 AcFun 直播间": "Current AcFun room",
+  "当前 CHZZK 频道": "Current CHZZK channel",
+  "请先接收当前 CHZZK 频道的原生表情":
+    "Receive a native emote in the current CHZZK channel first.",
+  "加载 CHZZK 频道「{0}」最近出现的表情？仅在获准时继续。最多向 Naver 图片服务请求 24 张图片，订阅表情的路径包含频道编号。不会发送聊天或登录凭据。":
+    "Load recent emotes for CHZZK channel “{0}”? Proceed only if permitted. Requests up to 24 images from Naver. Subscription image paths include the channel ID. No chat content or login credentials are sent.",
   "请先接收当前 AcFun 直播间的富文本表情":
     "Receive a rich-text emote in the current AcFun room first.",
   "加载 AcFun 直播间「{0}」最近出现的富文本表情？最多向公共图片服务发送 24 个图片编号，不会发送房间号、弹幕或凭据。":

@@ -10,10 +10,12 @@ var EmotePacks;
         owncast: "Owncast",
         kick: "Kick",
         acfun: "AcFun",
+        chzzk: "CHZZK",
         bilibili: I18n.t("哔哩哔哩"),
     };
     const packs = new Map();
-    const acImages = new Map();
+    const positioned = (id) => id === "acfun" || id === "chzzk";
+    const positionedImages = new Map();
     const destinations = {
         twitch: ["twitch"],
         "7tv": ["twitch", "kick", "youtube"],
@@ -23,12 +25,13 @@ var EmotePacks;
         owncast: ["owncast"],
         kick: ["kick"],
         acfun: ["acfun"],
+        chzzk: ["chzzk"],
         bilibili: ["bilibili"],
     };
     const channelOnlySource = (id) => id === "altstream" ||
         id === "owncast" ||
         id === "kick" ||
-        id === "acfun" ||
+        positioned(id) ||
         id === "bilibili";
     function applicable(provider, channel) {
         if (channelOnlySource(provider) && !channel)
@@ -50,7 +53,7 @@ var EmotePacks;
     EmotePacks.reset = reset;
     function setItems(items) {
         packs.clear();
-        acImages.clear();
+        positionedImages.clear();
         count = 0;
         for (const item of items) {
             if (!(Object.prototype.hasOwnProperty.call(providers, item.provider)
@@ -63,8 +66,8 @@ var EmotePacks;
             const entries = packs.get(item.name) || [];
             entries.push(item);
             packs.set(item.name, entries);
-            if (item.provider === "acfun")
-                acImages.set(item.id, item);
+            if (positioned(item.provider))
+                positionedImages.set(item.provider + "/" + item.id, item);
             count++;
         }
         ExtraRooms.refreshEmotes();
@@ -108,14 +111,14 @@ var EmotePacks;
             return match?.[1];
         }));
         let last = 0, placed = 0;
-        const place = (code, index, inline, acID) => {
+        const place = (code, index, inline, imageID) => {
             const item = packs
                 .get(code)
                 ?.find((v) => v.provider.endsWith("-local")
                 ? v.provider === e.platform + "-local"
                 : (!inline || channelOnlySource(v.provider)) &&
                     e.platform === (v.platform || "twitch") &&
-                    (v.provider !== "acfun" || v.id === acID) &&
+                    (!positioned(v.provider) || v.id === imageID) &&
                     (v.provider !== "twitch" || native.has(v.id)) &&
                     ((v.provider !== "kick" && v.provider !== "bilibili") ||
                         (!!v.roomID &&
@@ -173,11 +176,15 @@ var EmotePacks;
             }
         };
         // Rich text may have two different images with an identical label
-        // glued to a word. Match the exact UTF-16 offset from the SDK segments.
+        // glued to a word. Match the exact UTF-16 offset in this message.
         let start = 0;
-        if (e.platform === "acfun" && e.protocol === "web" && e.roomID && e.icons) {
+        if (positioned(e.platform) &&
+            (e.protocol === "web" ||
+                (e.platform === "chzzk" && e.protocol === "official")) &&
+            e.roomID &&
+            e.icons) {
             for (const icon of e.icons) {
-                const image = acImages.get(icon.id), at = icon.offset ?? 0;
+                const image = positionedImages.get(e.platform + "/" + icon.id), at = icon.offset ?? 0;
                 if (!image ||
                     image.roomID !== e.roomID ||
                     !Number.isInteger(at) ||
@@ -232,7 +239,7 @@ var EmotePacks;
             reference.readOnly =
                 source.value === "owncast" ||
                     source.value === "kick" ||
-                    source.value === "acfun" ||
+                    positioned(source.value) ||
                     source.value === "bilibili";
             if (source.value === "bilibili") {
                 refLabel.textContent = I18n.t("当前哔哩哔哩房间");
@@ -243,6 +250,11 @@ var EmotePacks;
                 refLabel.textContent = I18n.t("当前 AcFun 直播间");
                 reference.value = statusData?.extraRooms?.acfun || "";
                 reference.placeholder = I18n.t("请先接收当前 AcFun 直播间的富文本表情");
+            }
+            else if (source.value === "chzzk") {
+                refLabel.textContent = I18n.t("当前 CHZZK 频道");
+                reference.value = statusData?.extraRooms?.chzzk || "";
+                reference.placeholder = I18n.t("请先接收当前 CHZZK 频道的原生表情");
             }
             else if (source.value === "kick") {
                 refLabel.textContent = I18n.t("当前 Kick 频道");
@@ -353,19 +365,28 @@ var EmotePacks;
                     statusData?.extraRooms?.acfun !== value ||
                     (statusData?.extraModes?.acfun || "web") !== "web"))
                 throw new Error(I18n.t("请先接收当前 AcFun 直播间的富文本表情"));
+            if (provider === "chzzk" &&
+                (!value ||
+                    statusData?.extraRooms?.chzzk !== value ||
+                    !["official", "web"].includes(statusData?.extraModes?.chzzk || "web")))
+                throw new Error(I18n.t("请先接收当前 CHZZK 频道的原生表情"));
             if (shareReference && (!value || /[?#%\\\s]/.test(value)))
                 throw Error(I18n.t("表情集链接或公开编号不正确"));
-            const notice = provider === "bilibili"
-                ? I18n.f("加载哔哩哔哩房间「{0}」最近出现的原生表情？最多向哔哩哔哩图片服务发送 24 个图片编号，不会发送房间号、弹幕或凭据。", value)
-                : provider === "acfun"
-                    ? I18n.f("加载 AcFun 直播间「{0}」最近出现的富文本表情？最多向公共图片服务发送 24 个图片编号，不会发送房间号、弹幕或凭据。", value)
-                    : provider === "kick"
-                        ? I18n.f("从 Kick 加载频道「{0}」最近出现的原生表情？最多向 Kick 图片服务发送 24 个表情编号，不会发送频道名、评论或凭据。", value)
-                        : shareReference
-                            ? I18n.f("允许向 {0} 查询「{1}」，仅用于 {2} 的本机显示？只填写你有权提供的公开资料。不会发送聊天或登录凭据。", providers[provider], value, ExtraRooms.name(platform))
-                            : channel
-                                ? I18n.t("使用当前 Twitch 授权核对本人频道并加载频道表情？")
-                                : I18n.f("为 {1} 加载 {0} 公共表情包？有缓存时会复用本机图片。", providers[provider], ExtraRooms.name(platform));
+            let notice;
+            if (provider === "bilibili")
+                notice = I18n.f("加载哔哩哔哩房间「{0}」最近出现的原生表情？最多向哔哩哔哩图片服务发送 24 个图片编号，不会发送房间号、弹幕或凭据。", value);
+            else if (provider === "chzzk")
+                notice = I18n.f("加载 CHZZK 频道「{0}」最近出现的表情？仅在获准时继续。最多向 Naver 图片服务请求 24 张图片，订阅表情的路径包含频道编号。不会发送聊天或登录凭据。", value);
+            else if (provider === "acfun")
+                notice = I18n.f("加载 AcFun 直播间「{0}」最近出现的富文本表情？最多向公共图片服务发送 24 个图片编号，不会发送房间号、弹幕或凭据。", value);
+            else if (provider === "kick")
+                notice = I18n.f("从 Kick 加载频道「{0}」最近出现的原生表情？最多向 Kick 图片服务发送 24 个表情编号，不会发送频道名、评论或凭据。", value);
+            else if (shareReference)
+                notice = I18n.f("允许向 {0} 查询「{1}」，仅用于 {2} 的本机显示？只填写你有权提供的公开资料。不会发送聊天或登录凭据。", providers[provider], value, ExtraRooms.name(platform));
+            else
+                notice = channel
+                    ? I18n.t("使用当前 Twitch 授权核对本人频道并加载频道表情？")
+                    : I18n.f("为 {1} 加载 {0} 公共表情包？有缓存时会复用本机图片。", providers[provider], ExtraRooms.name(platform));
             if (!confirm(notice) || expected !== EmotePacks.session)
                 return;
             status.textContent = I18n.t("正在加载表情，请稍候…");

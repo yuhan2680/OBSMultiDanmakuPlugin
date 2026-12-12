@@ -108,6 +108,12 @@ func (s *Server) emoteCommand(w http.ResponseWriter, r *http.Request, path strin
 					return true
 				}
 				pack, err = s.app.AcFunEmotes(r.Context(), cache, data.Reference)
+			} else if data.Provider == "chzzk" {
+				if !data.Channel || data.Platform != "chzzk" || data.Reference == "" {
+					fail(w, 400, emotes.ErrChzzkIcons.Error())
+					return true
+				}
+				pack, err = s.app.ChzzkEmotes(r.Context(), cache, data.Reference)
 			} else if data.Provider == "kick" {
 				if !data.Channel || data.Platform != "kick" || data.Reference == "" {
 					fail(w, 400, "请先添加对应的 Kick 频道")

@@ -261,6 +261,7 @@ func czOfficialEvent(room, kind string, raw json.RawMessage) (chat.Event, bool) 
 			d.Profile.UserRoleCode = d.UserRoleCode
 		}
 		e.Kind, e.Text = "text", d.Content
+		czBindIcons(&e, d.Emojis)
 		e.AuthorID, e.AuthorName = d.SenderChannelID, d.Profile.Nickname
 		e.Badges = d.Profile.tags()
 		if d.MessageTime > 0 && d.MessageTime < 253402300800000 {
@@ -275,6 +276,7 @@ func czOfficialEvent(room, kind string, raw json.RawMessage) (chat.Event, bool) 
 			e.AuthorID, e.AuthorName = d.DonatorChannelID, d.DonatorNickname
 		}
 		e.Text = d.DonationText
+		czBindIcons(&e, d.Emojis)
 		e.SourceUnits = d.DonationType
 	case "SUBSCRIPTION":
 		e.AuthorID, e.AuthorName = d.SubscriberChannelID, d.SubscriberNickname

@@ -2,6 +2,8 @@
 
 ## 工作台和扩展平台（2026-12-12）
 
+本文中的浏览器尺寸是创建测试窗口时的参数。复查发现普通无头窗口的标签栏会把 390 像素宽度撑到 500 像素以上。改用无标签栏窗口后，在 Windows x64 重新完成 Chrome、Edge 全套控制台测试，两者联调页实测内容区均宽 368 个 CSS 像素。测试会在窄屏页面超过 390 像素时失败。
+
 | 项目 | 观测结果 |
 | --- | --- |
 | 控制台 | 使用真实 Chrome 检查 1440 × 900 和 390 × 844 的导航、浅色和深色布局、授权续接与搜索。每秒 100 条的 1,000 条模拟消息测试中，从收到事件到下一次绘制机会的 P95 为 32 ms。 |
@@ -150,6 +152,13 @@ Chrome 和 Edge 各两轮检查本机表情在连续中文、未知代码、图�
 - [公开表情目录](https://github.com/zhuweitung/acfun-api-collect/blob/3afaec3fb9169c1ffd26359c44d58900a1228858/AcFunApi.md#获取表情包)本次返回 19 组、784 项。同一组里多张图可能同名。工作台不下载整份目录，也不会根据名称猜图。只有 [AcFun SDK 图片段](https://github.com/orzogc/acfundanmu/blob/61914a0a30994eb301e2cf7644a0ba5696351431/acfundanmu.go)给出符合格式的图片时，才能手动加载。
 - Windows x64 使用生产缓存和图片解码路径检查了两张公开样例，PNG 为 3,495 字节，GIF 为 73,093 字节。设 `MULTISTREAM_TEST_ACFUN_ICONS=1` 后可用 `go test -count=1 -run TestAcFunImagesPublicExamples ./internal/emotes` 复测。没有读取真实聊天或账号信息。
 - 本机消息样本覆盖工作进程传递、重复名称、汉字和 Emoji 前缀、无文字的图片、错误编号、外部链接、换房、过期及导出。Chrome、Edge 在 1280 × 840、390 × 780 下分别核对三种语言的确认、取消和渲染。实际直播间是否发送对应图片段需以平台为准。
+
+### CHZZK 原生表情
+
+- 对照 [CHZZK 事件字段](https://chzzk.gitbook.io/chzzk/chzzk-api/session)和[网页协议样本](https://github.com/wzgrx/PureLive/blob/dd13848fc75c8e8ffdb5cc60ffded30ddff1f933/fixtures/chzzk/danmaku/S14-live/frames.jsonl)，本机测试覆盖聊天、匿名赞助、韩文和 Emoji 前缀、重复标记、链接中的同名文字、撤回、失效文件及频道切换。
+- Windows x64 通过生产图片服务路径检查两个公开静态文件，PNG 为 931 字节，GIF 为 9,252 字节。设置 `MULTISTREAM_TEST_CHZZK_ICONS=1` 后运行 `go test -count=1 -v ./internal/emotes -run TestChzzkImagesPublicExamples` 可复测。没有登录账号或进入直播间。订阅图片用本机服务测试，未经真实频道验收。
+- Chrome 和 Edge 用三种语言验证加载前确认、取消和原文回退。由官方事件与网页只读协议产生的图片只能在对应消息中显示，导出的聊天不含图片路径或缓存编号。
+
 
 ### 频道表情和公共目录
 
