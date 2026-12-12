@@ -501,34 +501,46 @@ namespace ExtraRooms {
     );
     inputs.append(clear);
     const huya = site.id === "huya";
+    const creator = site.id === "chzzk" || site.id === "twitcasting";
     const scope = node(
       "p",
       "help",
-      huya
+      creator
         ? text(
-            "需要已获准的虎牙主播小程序。仅接收发言人同意分享的弹幕。",
-            "Requires an approved Huya broadcaster mini app. Only consenting viewers’ messages are received.",
-            "需要已核准的虎牙主播小程式。僅接收發言人同意分享的彈幕。",
+            "请先登记本机回调地址。",
+            "Register the local callback URL first.",
+            "請先登記本機回呼網址。",
           )
-        : text(
-            "仅接收已获准玩法的互动和匹配的指令评论。请核对本场绑定。",
-            "Only approved in-game events and matching commands are available. Check this broadcast’s binding.",
-            "僅接收已核准玩法的互動及符合條件的指令留言。請核對本場綁定。",
-          ),
+        : huya
+          ? text(
+              "需要已获准的虎牙主播小程序。仅接收发言人同意分享的弹幕。",
+              "Requires an approved Huya broadcaster mini app. Only consenting viewers’ messages are received.",
+              "需要已核准的虎牙主播小程式。僅接收發言人同意分享的彈幕。",
+            )
+          : text(
+              "仅接收已获准玩法的互动和匹配的指令评论。请核对本场绑定。",
+              "Only approved in-game events and matching commands are available. Check this broadcast’s binding.",
+              "僅接收已核准玩法的互動及符合條件的指令留言。請核對本場綁定。",
+            ),
     );
     scope.append(
       " ",
       link(
         text("接入说明", "Setup", "接入說明"),
-        huya
-          ? "https://github.com/yuhan2680/OBSMultiDanmakuPlugin/blob/main/extras/huya/README.md"
-          : "https://github.com/yuhan2680/OBSMultiDanmakuPlugin/blob/main/docs/interactive.md",
+        creator
+          ? "https://github.com/yuhan2680/OBSMultiDanmakuPlugin/blob/main/docs/" +
+              site.id +
+              ".md"
+          : huya
+            ? "https://github.com/yuhan2680/OBSMultiDanmakuPlugin/blob/main/extras/huya/README.md"
+            : "https://github.com/yuhan2680/OBSMultiDanmakuPlugin/blob/main/docs/interactive.md",
       ),
     );
     const sync = () => {
       const official = select.value === "official";
       scope.hidden =
-        !official || !["douyin", "kuaishou", "huya"].includes(site.id);
+        !official ||
+        (!creator && !["douyin", "kuaishou", "huya"].includes(site.id));
       inputs.hidden = !official;
       const saved = !!statusData?.extraReady?.[site.id];
       clear.hidden = !saved;
@@ -549,23 +561,29 @@ namespace ExtraRooms {
               "Use a trusted HTTPS server registered for platform events. Never enter an app secret or login password.",
               "僅使用已登記平台回呼的可信 HTTPS 伺服器。請勿填寫應用金鑰或登入密碼。",
             )
-          : official
+          : official && site.id === "chzzk"
             ? text(
-                "填写自己注册的应用，读取评论需要 Read 权限。切勿填写账号密码。",
-                "Enter your registered application's details. Comments need Read access. Never use your login password.",
-                "填寫自己註冊的應用程式，讀取留言需要 Read 權限。切勿填寫帳戶密碼。",
+                "需要自己的 CHZZK 应用、用户信息和聊天读取权限。请用对应频道的主播账号授权。",
+                "Use your own CHZZK app with user info and chat read access. Authorize as the channel owner.",
+                "需要自己的 CHZZK 應用程式、使用者資訊及聊天讀取權限。請用對應頻道的實況主帳戶授權。",
               )
-            : select.value === "browser"
+            : official
               ? text(
-                  "需要浏览器扩展。接收范围由你在直播页选择。",
-                  "Requires the browser extension. Select a public area on the live page.",
-                  "需要瀏覽器擴充功能。請在直播頁選取公開區域。",
+                  "填写自己注册的应用，读取评论需要 Read 权限。切勿填写账号密码。",
+                  "Enter your registered application's details. Comments need Read access. Never use your login password.",
+                  "填寫自己註冊的應用程式，讀取留言需要 Read 權限。切勿填寫帳戶密碼。",
                 )
-              : text(
-                  "非官方只读连接，可能受平台规则、风控或协议变化影响。请先确认读取权限。",
-                  "Unofficial read-only access. Check platform rules and permission. Site changes or limits may interrupt it.",
-                  "非官方唯讀連線，可能受平台規則、風控或協定變更影響。請先確認讀取權限。",
-                );
+              : select.value === "browser"
+                ? text(
+                    "需要浏览器扩展。接收范围由你在直播页选择。",
+                    "Requires the browser extension. Select a public area on the live page.",
+                    "需要瀏覽器擴充功能。請在直播頁選取公開區域。",
+                  )
+                : text(
+                    "非官方只读连接，可能受平台规则、风控或协议变化影响。请先确认读取权限。",
+                    "Unofficial read-only access. Check platform rules and permission. Site changes or limits may interrupt it.",
+                    "非官方唯讀連線，可能受平台規則、風控或協定變更影響。請先確認讀取權限。",
+                  );
     };
     sync();
     select.addEventListener("change", sync);
@@ -715,8 +733,8 @@ namespace ExtraRooms {
     head.append(node("h3", "", name(id)), link(room, url(site, room)), toggle);
     root.append(head, state);
     if (site.protocols.length > 1) root.append(protocolPanel(card));
-    if (id === "twitcasting" && mode === "official")
-      root.append(TwitCasting.panel(room));
+    if ((id === "chzzk" || id === "twitcasting") && mode === "official")
+      root.append(CreatorTools.panel(id, room));
     if (id === "kick") root.append(KickOutput.panel(room));
     if (localHint(mode)) root.append(localGuide(card));
     if (mode === "tikfinity") {

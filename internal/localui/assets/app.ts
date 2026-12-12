@@ -48,7 +48,8 @@ type Output = {
 };
 type ChatStatus = { state: string; detail?: string };
 type Status = {
-  twitcasting?: TwitCasting.State;
+  twitcasting?: CreatorTools.State;
+  chzzk?: CreatorTools.State;
   kickOutput?: KickOutput.State;
   liveCheck?: LiveCheck.Report;
   configRevision?: string;
@@ -207,6 +208,7 @@ async function http<T>(
         path === "/api/platform/setup" ||
         path === "/api/session/start" ||
         path === "/api/rooms/twitcasting" ||
+        path === "/api/rooms/chzzk" ||
         path === "/api/rooms/kick")
     )
       headers["X-Config-Revision"] = revision;
@@ -449,6 +451,7 @@ function render(s: Status) {
   let enabled =
     Destinations.enabledCount() +
     Number(!!s.twitcasting?.enabled) +
+    Number(!!s.chzzk?.enabled) +
     Number(!!s.kickOutput?.enabled);
   for (const t of cfg.targets) {
     const p = t.id;
@@ -546,7 +549,7 @@ function render(s: Status) {
   RoomSetup.update(s);
   BiliLive.update(s.biliLive);
   ExtraRooms.update(s);
-  TwitCasting.update(s);
+  CreatorTools.update(s);
   KickOutput.update(s);
 }
 async function refresh() {

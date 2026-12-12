@@ -1,0 +1,172 @@
+"use strict";
+var CreatorTools;
+(function (CreatorTools) {
+    const t = ExtraRooms.text;
+    const names = { twitcasting: "TwitCasting", chzzk: "CHZZK" };
+    const destinations = new Map();
+    const panels = new Map();
+    function room(s, id) {
+        return s.extraModes?.[id] === "official" ? s.extraRooms?.[id] : undefined;
+    }
+    function creatorControls(id, channel, compact) {
+        const cz = id === "chzzk";
+        const name = names[id];
+        const box = node("div", "tc-control" + (compact ? " tc-output" : ""));
+        box.dataset.creatorPlatform = id;
+        const title = node("strong", "", name + t(" 主播工具", " creator", " 主播工具"));
+        const help = node("p", "help", cz
+            ? t("仅频道主播可授权官方聊天、赞助和订阅。取码需要额外的直播权限。OBS 默认地址使用明文 RTMP。", "Only the channel owner can authorize chat, donations and subscriptions. Stream key access requires a separate permission. The OBS default uses unencrypted RTMP.", "只有頻道實況主可授權官方聊天、贊助和訂閱。取碼需要額外直播權限。OBS 預設網址使用明文 RTMP。")
+            : t("评论可直接连接。仅主播本人的礼物需要浏览器授权。取流还需 Broadcast 权限。授权与推流信息只在本次运行有效。", "Connect directly for comments. Only the channel owner can authorize gifts. Fetching a stream key also requires Broadcast access. The grant and ingest details last for this session.", "留言可直接連線。只有主播本人的禮物需要瀏覽器授權。取流另需 Broadcast 權限。授權與推流資訊僅在本次執行有效。"));
+        const redirect = node("code", "tc-redirect", (cz ? "http://localhost:" : "http://127.0.0.1:") +
+            (location.port || "80") +
+            "/oauth/" +
+            id);
+        const status = node("p", "tc-result");
+        const actions = node("div", "tc-buttons");
+        const target = node("span", "tc-room", channel);
+        const header = node("div", "tc-head");
+        header.append(title, target);
+        box.append(header);
+        if (!compact)
+            box.append(help, node("span", "help", t("登记应用回调地址", "Register this callback URL", "登記應用程式回呼網址")), redirect);
+        box.append(status, actions);
+        let state;
+        let busy = false;
+        async function run(action) {
+            if (busy || !box.isConnected || room(statusData, id) !== channel)
+                return;
+            const current = state;
+            if (action === "authorize") {
+                const panel = box.closest(".extra-card");
+                if (panel &&
+                    [
+                        ...panel.querySelectorAll('.source-inputs input:not([type="checkbox"])'),
+                    ].some((i) => i.value)) {
+                    throw Error(t("请先应用上方的接口设置。", "Apply the API settings above first.", "請先套用上方的介面設定。"));
+                }
+                if (!confirm(cz
+                    ? t("打开浏览器授权当前频道并接收聊天互动？请核对账号和应用。", "Open your browser to authorize this channel and receive chat activity? Check the account and app.", "開啟瀏覽器授權目前頻道並接收聊天互動？請核對帳戶和應用程式。")
+                    : t("打开浏览器授权当前频道并重连评论和礼物？只在本机临时保留令牌。", "Authorize this channel in your browser and reconnect for comments and gifts? The token stays in memory.", "開啟瀏覽器授權目前頻道，並重新連線接收留言和禮物？權杖只在本機暫存。")))
+                    return;
+            }
+            if (action === "fetch" &&
+                !confirm(t("用当前主播授权读取本场推流信息？获取后仍需单独启用。", "Fetch this creator's ingest details? The output will stay off until enabled.", "以目前主播授權讀取本場推流資訊？取得後仍需單獨啟用。")))
+                return;
+            if (action === "forget" &&
+                !confirm(t("清除本机临时授权、聊天记录和推流信息，并停用此路转推？平台授权请在平台账号后台解除。", "Stop this output and clear the local grant, chat history and ingest details? Revoke provider access in your provider account.", "清除本機暫時授權、聊天記錄和推流資訊，並停用本路轉推？平台授權請在平台帳戶後台解除。")))
+                return;
+            if (action === "start") {
+                const notice = current?.plain
+                    ? t("将通过明文 RTMP 发送推流码和音视频。", "The key and media will be sent over unencrypted RTMP. ", "將透過未加密的 RTMP 傳送串流金鑰和影音。")
+                    : "";
+                if (!confirm(name +
+                    " · " +
+                    channel +
+                    "\n" +
+                    (current?.publicServer ? current.publicServer + "\n" : "") +
+                    notice +
+                    t("启用该路转推？OBS 已在推流时可能立即开播。请核对账号、码率和可见范围。", "Enable this output? An active OBS feed may go live immediately. Verify the channel, bitrate and visibility.", "啟用這一路轉推？OBS 已在推流時可能立即開播。請核對帳號、位元速率及可見範圍。")))
+                    return;
+            }
+            busy = true;
+            actions.setAttribute("aria-busy", "true");
+            try {
+                await http("/api/rooms/" + id, "POST", {
+                    action,
+                    room: channel,
+                    revision: current?.revision || "",
+                    allowPlain: action === "start" && !!current?.plain,
+                });
+                await refresh();
+            }
+            finally {
+                busy = false;
+                actions.removeAttribute("aria-busy");
+            }
+        }
+        function add(title, action) {
+            const control = button(title, () => run(action));
+            control.dataset.creator = action;
+            actions.append(control);
+            return control;
+        }
+        const auth = add(cz
+            ? t("授权连接", "Sign in and connect", "授權連線")
+            : t("授权接收礼物", "Authorize gifts", "授權接收禮物"), "authorize");
+        const fetchKey = add(t("获取推流码", "Fetch stream key", "取得串流金鑰"), "fetch");
+        const start = add(t("启用转推", "Enable output", "啟用轉推"), "start");
+        const stop = add(t("停用转推", "Disable output", "停用轉推"), "stop");
+        const forget = add(t("清除本机授权", "Forget local grant", "清除本機授權"), "forget");
+        panels.set(box, (s) => {
+            const next = s[id]?.room === channel && room(s, id) === channel ? s[id] : undefined;
+            state = next;
+            const granted = !!next?.revision;
+            const pending = s.chats[id]?.state === "AUTHORIZING";
+            const output = s.outputs[id];
+            const ready = !!next?.ready;
+            const active = !!next?.enabled;
+            const saved = !!s.extraReady?.[id];
+            auth.hidden = granted || pending || !saved || compact;
+            fetchKey.hidden = !granted || active;
+            start.hidden = !ready || active;
+            stop.hidden = !active;
+            forget.hidden = !granted || compact;
+            const description = !saved
+                ? t("请先在接入协议里保存应用凭据。", "Save your app credentials in the connection settings.", "請先在接入協定中儲存應用程式憑證。")
+                : pending
+                    ? I18n.t("正在授权")
+                    : !granted
+                        ? cz
+                            ? t("请用主播账号完成浏览器授权。", "Authorize with your creator account.", "請使用實況主帳號完成瀏覽器授權。")
+                            : t("已设置应用，可读取公开评论。", "App configured for public comments.", "已設定應用程式，可讀取公開留言。")
+                        : active
+                            ? labelState(output?.state || "WAITING_FOR_INPUT")
+                            : ready
+                                ? t("已取得推流信息 · 尚未启用", "Stream key ready · Output off", "已取得推流資訊 · 尚未啟用")
+                                : t("已核对主播频道", "Creator channel verified", "已核對主播頻道");
+            const info = [
+                description,
+                ready ? next?.publicServer : "",
+                ready ? (next?.plain ? I18n.t("明文 RTMP") : "RTMPS") : "",
+                active ? bitrate(output?.bitrate) : "",
+                active ? I18n.t(output?.error || "") : "",
+            ]
+                .filter(Boolean)
+                .join(" · ");
+            if (status.textContent !== info)
+                status.textContent = info;
+        });
+        return box;
+    }
+    function panel(id, channel) {
+        return creatorControls(id, channel, false);
+    }
+    CreatorTools.panel = panel;
+    function update(s) {
+        for (const id of Object.keys(names)) {
+            const channel = room(s, id);
+            const granted = !!channel && !!s[id]?.revision && s[id]?.room === channel;
+            const prior = destinations.get(id);
+            if (prior && (!granted || prior.dataset.room !== channel)) {
+                prior.remove();
+                destinations.delete(id);
+            }
+            if (channel && granted && !destinations.has(id)) {
+                const list = document.querySelector(".custom-destinations");
+                if (list) {
+                    const destination = creatorControls(id, channel, true);
+                    destination.dataset.room = channel;
+                    list.before(destination);
+                    destinations.set(id, destination);
+                }
+            }
+        }
+        for (const [element, sync] of panels) {
+            if (element.isConnected)
+                sync(s);
+            else
+                panels.delete(element);
+        }
+    }
+    CreatorTools.update = update;
+})(CreatorTools || (CreatorTools = {}));

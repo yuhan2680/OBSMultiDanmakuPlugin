@@ -1,12 +1,15 @@
 package browserload_test
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/media"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 )
@@ -15,19 +18,36 @@ import (
 // deliver a denied callback to the actual local HTTP server. No provider
 // requests or login are needed to test cancellation, CSRF and replay guards.
 func TestBrowserTwitCastingConsentAndCallback(t *testing.T) {
+	testBrowserCreator(t, "twitcasting", "c:chan", "390,844", "TwitCasting 未完成授权")
+}
+
+func TestBrowserChzzkConsentAndCallback(t *testing.T) {
+	for _, size := range []string{"390,844", "1366,900"} {
+		t.Run(size, func(t *testing.T) {
+			testBrowserCreator(t, "chzzk", "0123456789abcdef0123456789abcdef", size, "CHZZK 未授权所需权限")
+		})
+	}
+}
+
+func testBrowserCreator(t *testing.T, id, room, size, denied string) {
 	store, err := config.Open(t.TempDir(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := store.Settings()
-	s.Extra = map[string]string{"twitcasting": "c:chan"}
-	s.ExtraModes = map[string]string{"twitcasting": "official"}
-	if err := store.Update(&s, map[string]string{"twitcasting/account": "fixture-app", "twitcasting/credential": "private-client-secret"}, true); err != nil {
+	s.Extra = map[string]string{id: room}
+	s.ExtraModes = map[string]string{id: "official"}
+	if err := store.Update(&s, map[string]string{id + "/account": "fixture-app", id + "/credential": "private-client-secret"}, true); err != nil {
 		t.Fatal(err)
 	}
 	launched := make(chan string, 2)
-	f := startWithLaunch(t, `
+	server := ""
+	if id == "chzzk" {
+		server = media.ChzzkServer
+	}
+	f := startWithLaunch(t, fmt.Sprintf(`
 (async()=>{
+const id=%q,room=%q,denied=%q,server=%q;
 const send=msg=>fetch("/test-result",{method:"POST",body:JSON.stringify(msg)});
 const check=(ok,msg)=>{if(!ok)throw Error(msg)};
 const wait=async(fn,msg)=>{
@@ -35,45 +55,59 @@ const wait=async(fn,msg)=>{
   throw Error(msg);
 };
 try{
- const panel=()=>document.querySelector("#extra-twitcasting .tc-control");
- const ctl=id=>panel().querySelector('[data-twit="'+id+'"]');
+ const panel=()=>document.querySelector("#extra-"+id+" .tc-control");
+ const ctl=id=>panel().querySelector('[data-creator="'+id+'"]');
  await wait(()=>panel()&&!ctl("authorize").hidden,"creator controls missing");
- check(panel().querySelector(".tc-redirect").textContent===location.origin+"/oauth/twitcasting","wrong redirect");
+ check(panel().querySelector(".tc-redirect").textContent===(id==="chzzk"?"http://localhost:"+location.port:location.origin)+"/oauth/"+id,"wrong redirect");
  check(!document.body.innerText.includes("private-client-secret"),"app secret exposed");
  check(ctl("fetch").hidden&&ctl("start").hidden&&ctl("forget").hidden,"premature controls");
  let asks=0;
  window.confirm=()=>{asks++;return false};
  ctl("authorize").click();
  await wait(()=>!ctl("authorize").disabled,"consent busy");
- check(asks===1&&(await http("/api/status")).chats.twitcasting?.state!=="AUTHORIZING","cancel ignored");
+ check(asks===1&&(await http("/api/status")).chats[id]?.state!=="AUTHORIZING","cancel ignored");
  window.confirm=()=>true;
  ctl("authorize").click();
- await wait(()=>document.querySelector("#extra-twitcasting [data-state='ACTION_REQUIRED']")?.textContent.includes("TwitCasting 未完成授权"),"denial missing");
+ await wait(()=>document.querySelector("#extra-"+id+" [data-state='ACTION_REQUIRED']")?.textContent.includes(denied),"denial missing");
  check(ctl("start").hidden&&ctl("fetch").hidden&&!ctl("authorize").hidden,"denied grant was retained");
  check(panel().scrollWidth<=panel().clientWidth+1,"creator controls clipped");
- const preview={...statusData,twitcasting:{ready:true,plain:true,enabled:false,revision:"fixture-only"}};
- TwitCasting.update(preview);
- check(!ctl("start").hidden && !!document.querySelector(".tc-output [data-twit='start']"),"authorized output not available");
+ const preview={...statusData,[id]:{room,publicServer:server,ready:true,plain:true,enabled:false,revision:"fixture-only"}};
+ CreatorTools.update(preview);
+ check(!ctl("start").hidden && !!document.querySelector(".tc-output [data-creator='start']"),"authorized output not available");
  let prompt="";
  window.confirm=msg=>{prompt=msg;return false};
  ctl("start").click();
- check(prompt.includes("明文 RTMP")&&prompt.includes("立即开播"),"missing publish warning");
- TwitCasting.update(statusData);
+ check(prompt.includes("明文 RTMP")&&prompt.includes("立即开播")&&prompt.includes(room)&&prompt.includes(server),"missing publish warning");
+ CreatorTools.update({...preview,[id]:{...preview[id],room:"other-channel"}});
+ check(ctl("start").hidden&&!document.querySelector(".tc-output"),"other channel reused the grant");
+ CreatorTools.update(statusData);
  check(!document.querySelector(".tc-output"),"stale destination");
  await send("ok");
 }catch(err){await send(String(err.stack||err))}
-})();`, "390,844", store, func(link string) error { launched <- link; return nil })
+})();`, id, room, denied, server), size, store, func(link string) error { launched <- link; return nil })
 	select {
 	case link := <-launched:
 		u, err := url.Parse(link)
-		if err != nil || u.Host != "apiv2.twitcasting.tv" || u.Query().Get("client_id") != "fixture-app" || u.Query().Get("state") == "" || strings.Contains(link, "private-client-secret") {
+		host, appID, callbackHost := "apiv2.twitcasting.tv", "client_id", f.host
+		if id == "chzzk" {
+			host, appID, callbackHost = "chzzk.naver.com", "clientId", "localhost:"+strings.Split(f.host, ":")[1]
+			if err != nil || u.Path != "/account-interlock" || u.Query().Get("redirectUri") != "http://"+callbackHost+"/oauth/chzzk" {
+				t.Fatal("incorrect CHZZK authorization URL")
+			}
+		}
+		if err != nil || u.Scheme != "https" || u.Host != host || u.Query().Get(appID) != "fixture-app" || u.Query().Get("state") == "" || strings.Contains(link, "private-client-secret") {
 			t.Fatal("invalid launch")
 		}
 		client := http.Client{Timeout: 4 * time.Second, Transport: &http.Transport{Proxy: nil}}
 		defer client.CloseIdleConnections()
 		check := func(query string, want int) {
 			t.Helper()
-			r, err := client.Get("http://" + f.host + "/oauth/twitcasting?" + query)
+			req, err := http.NewRequestWithContext(f.ctx, "GET", "http://"+f.host+"/oauth/"+id+"?"+query, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Host = callbackHost
+			r, err := client.Do(req)
 			if err != nil {
 				t.Fatal(err)
 			}

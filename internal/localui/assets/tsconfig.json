@@ -19,7 +19,7 @@
     "controls.ts",
     "rooms.ts",
     "extended.ts",
-    "twitcasting.ts",
+    "creators.ts",
     "kick-output.ts",
     "destinations.ts"
   ]

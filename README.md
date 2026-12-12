@@ -44,6 +44,7 @@ Windows 双击运行，浏览器会自动打开控制台。macOS 和 Linux 请�
 | NicoNico 生放送 | 粘贴节目链接，也可以从 [N Air](docs/local-input.md) 接收评论。 |
 | AcFun、SHOWROOM、斗鱼 | 直接粘贴公开直播间链接。斗鱼请用数字房间号。[支持的链接和事件](docs/rooms.md) |
 | TwitCasting | 浏览器扩展或官方公开评论。主播可[授权收礼物并取推流码](docs/twitcasting.md)。 |
+| CHZZK（치지직） | 公开房间可直接粘贴直播链接。主播可[授权接收聊天、赞助和订阅并取码](docs/chzzk.md)。 |
 | 抖音、快手 | 可选浏览器扩展。已有获批直播玩法的开发者还可接收[本场互动和匹配的指令](docs/interactive.md)。 |
 | 虎牙 | 浏览器扩展，或用获准的[主播小程序](extras/huya/README.md)接收同意分享的弹幕。 |
 | TikTok | 浏览器扩展，或在同一台电脑用 [TikFinity 桌面版](docs/tikfinity.md)接收互动。 |
@@ -59,7 +60,7 @@ Windows 双击运行，浏览器会自动打开控制台。macOS 和 Linux 请�
 2. 打开工作台的 **OBS 输入** 设置，生成本机密钥。在 OBS 的 **设置 → 直播 → 自定义** 填入本机服务器地址和本机密钥。默认地址是 `rtmp://127.0.0.1:1935/live`。也可以使用 [OBS 联动](docs/obs.md) 自动填写。
 3. 编码选择 H.264 视频和 AAC-LC 音频。先在直播台点击 **启动转推**，再在 OBS 点击 **开始直播**。到各平台的创作后台核对画面、声音和直播可见范围。
 
-**想让工作台自动取码？** 有自己的应用时，可通过浏览器授权 [YouTube 和 Twitch](docs/quick-connect.md)、[Kick](docs/kick-ingest.md) 或 [TwitCasting](docs/twitcasting.md)。B 站一般从直播中心复制本场凭据，[获批合作应用](docs/bilibili-partner.md)还可扫码确认开播并取码。
+**想让工作台自动取码？** 有自己的应用时，可通过浏览器授权 [YouTube 和 Twitch](docs/quick-connect.md)、[Kick](docs/kick-ingest.md)、[TwitCasting](docs/twitcasting.md) 或 [CHZZK](docs/chzzk.md)。B 站一般从直播中心复制本场凭据，[获批合作应用](docs/bilibili-partner.md)还可扫码确认开播并取码。
 
 程序直接转发 OBS 的编码数据。每增加一个目标，都会多用一份上传带宽。一路 6 Mbps 的直播同时发往三个平台，建议预留约 24 Mbps 的稳定上传带宽。开播前请核对各平台的联播规则。
 

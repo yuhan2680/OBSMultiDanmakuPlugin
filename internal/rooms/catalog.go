@@ -23,6 +23,7 @@ var Sites = []Site{
 	{"niconico", "ニコニコ生放送", "https://live.nicovideo.jp/watch/", "lv123456789", false, regexp.MustCompile("^lv[1-9][0-9]{0,17}$")},
 	{"showroom", "SHOWROOM", "https://www.showroom-live.com/r/", "room_name", false, regexp.MustCompile("^[a-zA-Z0-9_-]{1,100}$")},
 	{"kick", "Kick", "https://kick.com/", "channel", false, regexp.MustCompile("^[a-z0-9_][a-z0-9_-]{0,59}$")},
+	{"chzzk", "CHZZK · 치지직", "https://chzzk.naver.com/live/", "0123456789abcdef0123456789abcdef", false, regexp.MustCompile("^[a-f0-9]{32}$")},
 	{"douyu", "斗鱼", "https://www.douyu.com/", "123456", false, regexp.MustCompile("^[1-9][0-9]{0,12}$")},
 	{"showlive", "ShowLive.tw", "https://showlive.tw/2024/viewfile.php?id=", "123456", true, regexp.MustCompile("^[1-9][0-9]{0,14}$")},
 	{"douyin", "抖音", "https://live.douyin.com/", "123456", true, regexp.MustCompile("^[1-9][0-9]{0,19}$")},
@@ -83,6 +84,10 @@ func extraURL(u *url.URL, path string, parts []string) (Room, error) {
 		}
 	case "twitcasting.tv":
 		return Extra("twitcasting", path)
+	case "chzzk.naver.com", "m.chzzk.naver.com":
+		if len(parts) == 2 && parts[0] == "live" {
+			return Extra("chzzk", strings.ToLower(parts[1]))
+		}
 	case "live.kuaishou.com":
 		if len(parts) == 2 && parts[0] == "u" {
 			return Extra("kuaishou", parts[1])

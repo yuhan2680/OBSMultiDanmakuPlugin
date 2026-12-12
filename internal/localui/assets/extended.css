@@ -134,11 +134,11 @@
 .tc-buttons[aria-busy] {
   opacity: 0.7;
 }
-.tc-buttons :is([data-twit="start"], [data-kick="start"]) {
+.tc-buttons :is([data-creator="start"], [data-kick="start"]) {
   color: var(--accent);
   font-weight: 600;
 }
-.tc-buttons :is([data-twit="stop"], [data-kick="stop"]) {
+.tc-buttons :is([data-creator="stop"], [data-kick="stop"]) {
   color: var(--warn);
   font-weight: 600;
 }

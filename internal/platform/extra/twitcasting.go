@@ -36,7 +36,7 @@ func (t *tcReader) get(ctx context.Context, path string, v any) error {
 	req.Header.Set("X-Api-Version", "2.0")
 	if t.grant != nil {
 		if !time.Now().Before(t.grant.expires) {
-			return fmt.Errorf("TwitCasting 主播授权已到期，请重新授权：%w", chat.ErrAction)
+			return chat.ErrCreatorInvalid
 		}
 		req.Header.Set("Authorization", "Bearer "+t.grant.token)
 	} else {
@@ -58,6 +58,10 @@ func (t *tcReader) get(ctx context.Context, path string, v any) error {
 		return chat.ErrWaiting
 	case res.StatusCode == 429:
 		return fmt.Errorf("TwitCasting 配额已用尽，请稍后重试或手动选择浏览器扩展：%w", chat.ErrAction)
+	case res.StatusCode == 401 && t.grant != nil:
+		return chat.ErrCreatorInvalid
+	case res.StatusCode == 403 && path == "/rtmp_url":
+		return fmt.Errorf("TwitCasting 无法获取推流信息，请检查 Broadcast 权限和直播资格：%w", chat.ErrAction)
 	case res.StatusCode == 401 || res.StatusCode == 403:
 		return fmt.Errorf("请核对 TwitCasting 应用凭据和读取权限：%w", chat.ErrAction)
 	case res.StatusCode >= 500:

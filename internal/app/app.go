@@ -44,11 +44,11 @@ type App struct {
 	kickStatus      KickStatus              // non-sensitive SSE state, guarded by mu
 	kickReply       *oauth.CallbackReceiver // guarded by mu
 	kickWatch       sync.WaitGroup
-	twit            *twitSession       // in-memory TwitCasting credentials and output, guarded by op
-	twitStatus      TwitStatus         // sanitized copy guarded by mu
-	Check           *livecheck.Tracker // nil outside an isolated -live-check session
-	op              commandLock        // setup commits acquire it with a cancellable context
-	mu              sync.Mutex         // session generations and chat state
+	creators        map[string]*creatorSession // grants and temporary outputs, guarded by op
+	creatorStatus   map[string]CreatorStatus   // sanitized copies, guarded by mu
+	Check           *livecheck.Tracker         // nil outside an isolated -live-check session
+	op              commandLock                // setup commits acquire it with a cancellable context
+	mu              sync.Mutex                 // session generations and chat state
 	root            context.Context
 	cancel          context.CancelFunc
 	store           *config.Store
@@ -85,6 +85,8 @@ func NewAtPort(store *config.Store, launch func(string) error, port int) *App {
 	a := &App{op: make(commandLock, 1), setups: map[string]SetupStatus{}, root: ctx, cancel: cancel, store: store, uiPort: port, engine: media.New(), Events: chat.NewBuffer(), jobs: map[string]*job{}, states: map[string]State{}, setupErrors: map[string]string{}, launch: launch}
 	a.Overlay = overlay.New(a.Events, store.Directory())
 	a.emoteCache.Store(emotes.New())
+	a.creators = make(map[string]*creatorSession)
+	a.creatorStatus = make(map[string]CreatorStatus)
 	a.autoJobs = map[string]bool{}
 	a.manualStop = map[string]bool{}
 	a.tokens = map[string]*sync.Mutex{}
@@ -129,12 +131,20 @@ func (a *App) status(profileID string) map[string]any {
 	setups := maps.Clone(a.setups)
 	studio := a.studioStatus
 	bili := a.biliStatus
-	twit := a.twitStatus
+	twit, cz := a.creatorStatus[twitID], a.creatorStatus[czID]
 	kick := a.kickStatus
 	a.mu.Unlock()
+	// Settings and active sessions are snapshotted independently. Never
+	// advertise a prior room's grant during a protocol or profile change.
+	if twit.Room != settings.Extra[twitID] || settings.ExtraMode(twitID) != "official" {
+		twit = CreatorStatus{}
+	}
+	if cz.Room != settings.Extra[czID] || settings.ExtraMode(czID) != "official" {
+		cz = CreatorStatus{}
+	}
 	mix, until := a.Events.MixStatus()
 	return map[string]any{"biliLive": bili, "configRevision": a.store.Revision(), "emoteSession": a.EmoteCache().Session, "youtubeMixCandidate": a.Events.MixCandidate(), "youtubeMixSession": mix, "youtubeMixUntil": until, "profileID": profileID, "extraRooms": settings.Extra, "extraModes": settings.ExtraModes, "extraReady": a.extraReady(settings), "rooms": rooms, "armed": m.Input != "IDLE", "obsURL": fmt.Sprintf("rtmp://127.0.0.1:%d/live", settings.Port),
-		"kickOutput": kick, "twitcasting": twit, "input": map[string]any{"state": m.Input, "error": m.Error, "bitrate": m.InputBitrate, "codec": m.Codec, "uptime": m.Uptime}, "outputs": m.Targets, "chats": states, "setups": setups, "studio": studio}
+		"kickOutput": kick, "twitcasting": twit, "chzzk": cz, "input": map[string]any{"state": m.Input, "error": m.Error, "bitrate": m.InputBitrate, "codec": m.Codec, "uptime": m.Uptime}, "outputs": m.Targets, "chats": states, "setups": setups, "studio": studio}
 }
 
 func (a *App) Diagnostics() diagnostics.Report {
@@ -801,7 +811,7 @@ func (a *App) Callback(id string, c chat.Callback) bool {
 		return a.kickReply != nil && a.kickReply.Accept(c)
 	}
 	j := a.jobs[id]
-	if (id != "twitch" && id != twitID) || j == nil || a.states[id].State != "AUTHORIZING" {
+	if (id != "twitch" && !creatorPlatform(id)) || j == nil || a.states[id].State != "AUTHORIZING" {
 		return false
 	}
 	return j.callback.Accept(c)

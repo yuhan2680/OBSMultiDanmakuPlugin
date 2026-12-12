@@ -124,7 +124,7 @@ func (g *TwitGrant) Ingest(ctx context.Context) (string, string, error) {
 		Key     string `json:"stream_key"`
 	}
 	if err := g.reader().get(ctx, "/rtmp_url", &result); err != nil {
-		return "", "", fmt.Errorf("TwitCasting 无法获取推流信息，请检查 Broadcast 权限和直播资格：%w", chat.ErrAction)
+		return "", "", err
 	}
 	u, err := url.Parse(result.URL)
 	if err != nil || !result.Enabled || result.Key == "" || u == nil || u.User != nil || u.Fragment != "" ||

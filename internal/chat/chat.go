@@ -2,18 +2,31 @@
 package chat
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"time"
 	"unicode/utf8"
 )
 
 var ErrAction = errors.New("operator action required")
+
+// A provider rejected an existing owner token. A missing optional scope
+// alone must not invalidate other subscriptions or an active output.
+var ErrCreatorInvalid = fmt.Errorf("主播授权已失效，请重新授权：%w", ErrAction)
 var ErrEnded = errors.New("chat ended")
 var ErrWaiting = errors.New("等待平台开播")
 var ErrLimited = errors.New("平台限流")
 
+// CreatorReader is a verified, in-memory owner session. Adapters receive
+// only read access here, never the ability to start an output.
+type CreatorReader interface {
+	Read(context.Context, Config, func(Event), func(string, string)) error
+}
+
 type Config struct {
+	Creator CreatorReader
 	// Project records only the lifecycle of an authorized Bilibili project.
 	Project               func(ProjectStep)
 	Room, ClientID, AppID string

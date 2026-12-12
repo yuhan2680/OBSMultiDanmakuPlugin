@@ -13,6 +13,10 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 )
 
+// ChzzkServer is the default from OBS's rtmp-services list. The API only
+// returns a stream key. Require separate consent for unencrypted RTMP.
+const ChzzkServer = "rtmp://global-rtmp.lip2.navercorp.com:8080/relay"
+
 var errEndpoint = errors.New("请输入该平台控制台提供的 RTMP(S) 推流地址和密钥")
 var errPrivate = errors.New("推流目标必须解析到公网地址")
 
@@ -86,6 +90,10 @@ func targetURL(id, base, key string) (*url.URL, error) {
 			!strings.HasSuffix(host, ".global-contribute.live-video.net") ||
 			strings.TrimSuffix(u.EscapedPath(), "/") != "/app" ||
 			u.RawQuery != "" || u.ForceQuery || key == "" || strings.ContainsAny(key, "/?") {
+			return nil, errEndpoint
+		}
+	case "chzzk":
+		if base != ChzzkServer || key == "" || strings.ContainsAny(key, "/?") {
 			return nil, errEndpoint
 		}
 	case "twitcasting":

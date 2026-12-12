@@ -1,4 +1,51 @@
 const englishCatalog: Record<string, string> = {
+  "主播授权已失效，请重新授权":
+    "Your creator authorization is no longer valid. Sign in again.",
+  "请先停用该路转推，再更换频道、协议或推流信息。":
+    "Disable this output before changing the channel, protocol or ingest details.",
+  "主播频道或授权已更改，请刷新后重试。":
+    "The channel or authorization changed. Refresh and try again.",
+  "请先读取主播推流信息并确认传输方式。":
+    "Fetch the stream key and confirm the transport first.",
+  "主播授权已到期，请重新授权":
+    "Your creator authorization expired. Sign in again.",
+  未知操作: "Unknown action",
+  "授权失败，请检查应用设置并重新授权":
+    "Authorization failed. Check the app settings and try again.",
+  平台没有返回可用推流密钥: "The platform did not return a usable stream key.",
+  "CHZZK 聊天已连接，部分赞助或订阅事件不可用。":
+    "CHZZK chat is connected. Some donations or subscriptions are unavailable.",
+  "CHZZK 聊天订阅超时": "CHZZK chat subscription timed out.",
+  "CHZZK 聊天心跳超时": "The CHZZK chat server stopped responding.",
+  "CHZZK 聊天连接已断开": "CHZZK chat disconnected.",
+  "CHZZK 频道当前未开播": "This CHZZK channel is offline.",
+  "CHZZK 房间受限或已关闭聊天，请在平台核对":
+    "This CHZZK room is restricted or chat is off. Check on CHZZK.",
+  "CHZZK 未授权所需权限，请核对应用和主播账号":
+    "CHZZK authorization failed. Check the app and creator account.",
+  "CHZZK 未授予该项权限，请核对应用范围":
+    "This permission is missing. Check your CHZZK app scopes.",
+  "CHZZK 授权频道与当前直播间不一致":
+    "The authorized CHZZK channel does not match this room.",
+  "暂时无法连接 CHZZK 官方接口":
+    "Unable to reach the CHZZK API. Try again later.",
+  "CHZZK 请求过于频繁，请稍后重试": "Too many CHZZK requests. Try again later.",
+  "CHZZK 官方接口暂时不可用": "The CHZZK API is temporarily unavailable.",
+  "CHZZK 官方事件": "CHZZK official events",
+  订阅了频道: "Subscribed to the channel",
+  "请先勾选读取 Twitch 推流密钥并重新授权":
+    "Enable permission to read the Twitch stream key and authorize again.",
+  此平台暂不提供已授权的推流信息接口:
+    "Authorized stream key lookup is unavailable for this platform.",
+  "请输入 1 至 500 个字符": "Enter 1 to 500 characters.",
+  该平台当前授权的接收接口未提供发送能力:
+    "The authorized connection for this platform cannot send messages.",
+  请在此平台设置中启用发送权限并完成授权:
+    "Enable sending in this platform's settings and authorize it.",
+  请重新打开平台设置并确认直播间:
+    "Reopen the platform settings and verify the room.",
+  "请选择单个平台、文件格式并确认导出":
+    "Select one platform and a file format, then confirm the export.",
   "请先填写 Kick 应用凭据": "Enter the credentials for your Kick app first.",
   "请先填写有效的 Kick Client ID 和 Client Secret。":
     "Enter a valid Kick Client ID and Client Secret.",
@@ -30,12 +77,6 @@ const englishCatalog: Record<string, string> = {
     "Could not open your system browser. Check your default browser.",
   "Kick 部分礼物频道不可用，仍可接收聊天。":
     "Some Kick gift feeds are unavailable. Chat is still connected.",
-  "请先停用 TwitCasting 转推，再更换频道、协议或推流信息。":
-    "Disable the TwitCasting output before changing the channel, protocol or ingest details.",
-  "TwitCasting 频道或授权已更改，请刷新后重试。":
-    "TwitCasting channel or access changed. Refresh and try again.",
-  "请先读取 TwitCasting 推流信息并确认传输方式。":
-    "Fetch the TwitCasting ingest details and confirm the transport first.",
   "TwitCasting 主播授权已到期，请重新授权":
     "Your TwitCasting creator grant expired. Authorize again.",
   "TwitCasting 主播授权已到期，请重新授权：operator action required":

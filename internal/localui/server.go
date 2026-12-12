@@ -37,7 +37,7 @@ var staticFiles = map[string]string{
 	"/controls.js":      "assets/controls.js",
 	"/rooms.js":         "assets/rooms.js",
 	"/extended.js":      "assets/extended.js",
-	"/twitcasting.js":   "assets/twitcasting.js",
+	"/creators.js":      "assets/creators.js",
 	"/kick-output.js":   "assets/kick-output.js",
 	"/extended.css":     "assets/extended.css",
 	"/destinations.js":  "assets/destinations.js",
@@ -123,15 +123,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 	p := r.URL.EscapedPath()
 	_, port, _ := net.SplitHostPort(s.host)
-	// Twitch and Kick use HTTP callbacks on the literal localhost name.
+	// Twitch, CHZZK and Kick use HTTP callbacks on the literal localhost name.
 	// Only state-protected callbacks accept that alias; console APIs keep their
 	// original Host, Origin, session and CSRF checks.
-	localCallback := r.Method == "GET" && (p == "/oauth/twitch" || p == "/oauth/kick") && r.Host == net.JoinHostPort("localhost", port)
+	localCallback := r.Method == "GET" && (p == "/oauth/twitch" || p == "/oauth/kick" || p == "/oauth/chzzk") && r.Host == net.JoinHostPort("localhost", port)
 	if r.Host != s.host && !localCallback {
 		fail(w, 403, "仅接受本机控制台请求")
 		return
 	}
-	if r.Method == "GET" && (p == "/oauth/twitch" || p == "/oauth/kick" || p == "/oauth/youtube" || p == "/oauth/twitcasting") {
+	if r.Method == "GET" && (p == "/oauth/twitch" || p == "/oauth/kick" || p == "/oauth/chzzk" || p == "/oauth/youtube" || p == "/oauth/twitcasting") {
 		q, err := url.ParseQuery(r.URL.RawQuery)
 		if err != nil || len(q["state"]) != 1 || len(q["code"])+len(q["error"]) != 1 || (q.Get("code") == "" && q.Get("error") == "") {
 			fail(w, 400, "授权回调已失效")

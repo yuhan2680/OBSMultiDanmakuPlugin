@@ -8,6 +8,7 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -25,10 +26,10 @@ func (s *Server) sourceCommand(w http.ResponseWriter, r *http.Request, p string)
 		if body(w, r, &cmd, false) {
 			reply(w, s.app.KickAction(r.Header.Get("X-Profile-ID"), r.Header.Get("X-Config-Revision"), cmd))
 		}
-	case "/api/rooms/twitcasting":
-		var cmd app.TwitCommand
+	case "/api/rooms/twitcasting", "/api/rooms/chzzk":
+		var cmd app.CreatorCommand
 		if body(w, r, &cmd, false) {
-			reply(w, s.app.TwitAction(ctx, r.Header.Get("X-Profile-ID"), r.Header.Get("X-Config-Revision"), cmd))
+			reply(w, s.app.CreatorAction(ctx, strings.TrimPrefix(p, "/api/rooms/"), r.Header.Get("X-Profile-ID"), r.Header.Get("X-Config-Revision"), cmd))
 		}
 	case "/api/rooms/resolve", "/api/rooms/connect":
 		var in struct {

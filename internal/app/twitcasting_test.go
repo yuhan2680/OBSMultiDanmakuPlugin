@@ -14,9 +14,11 @@ import (
 )
 
 type fakeTwitGrant struct {
-	ready   chan struct{}
-	wait    chan struct{}
-	expires time.Time
+	ready       chan struct{}
+	wait        chan struct{}
+	expires     time.Time
+	readError   chan error
+	ingestError error
 }
 
 func (g *fakeTwitGrant) ExpiresAt() time.Time { return g.expires }
@@ -29,6 +31,9 @@ func (g *fakeTwitGrant) Ingest(ctx context.Context) (string, string, error) {
 		case <-g.wait:
 		}
 	}
+	if g.ingestError != nil {
+		return "", "", g.ingestError
+	}
 	return "rtmp://rtmp02.twitcasting.tv/publish_tool/chan?user=chan&key=private-signature", "private-stream", nil
 }
 func (g *fakeTwitGrant) Read(ctx context.Context, c chat.Config, emit func(chat.Event), report func(string, string)) error {
@@ -37,8 +42,12 @@ func (g *fakeTwitGrant) Read(ctx context.Context, c chat.Config, emit func(chat.
 	}
 	report("CONNECTED", "")
 	emit(chat.Event{RoomID: c.Room, Kind: "gift", EventID: "g1", Text: "test"})
-	<-ctx.Done()
-	return ctx.Err()
+	select {
+	case err := <-g.readError:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 func testTwit(t *testing.T, grant *fakeTwitGrant) *App {
@@ -57,7 +66,7 @@ func testTwit(t *testing.T, grant *fakeTwitGrant) *App {
 	}
 	if grant != nil {
 		a.op.Lock()
-		err = a.authorizeTwit("default", "chan", "fixture", func(context.Context, *job) (twitIdentity, error) { return grant, nil })
+		err = a.authorizeCreator(twitID, "default", "chan", "fixture", func(context.Context, *job) (creatorIdentity, error) { return grant, nil })
 		a.op.Unlock()
 		if err != nil {
 			t.Fatal(err)
@@ -81,9 +90,9 @@ func waitForTwit(t *testing.T, ready func() bool) {
 func TestTwitCreatorTemporaryTarget(t *testing.T) {
 	g := &fakeTwitGrant{expires: time.Now().Add(time.Hour)}
 	a := testTwit(t, g)
-	status := func() TwitStatus { return a.Status()[twitID].(TwitStatus) }
+	status := func() CreatorStatus { return a.Status()[twitID].(CreatorStatus) }
 	command := func(action string, plain bool) error {
-		return a.TwitAction(t.Context(), "default", "", TwitCommand{Action: action, Room: "chan", Revision: status().Revision, AllowPlain: plain})
+		return a.CreatorAction(t.Context(), twitID, "default", "", CreatorCommand{Action: action, Room: "chan", Revision: status().Revision, AllowPlain: plain})
 	}
 	started := status()
 	if started.Ready || started.Enabled || started.Revision == "" || started.Expires == 0 || a.Events.Snapshot(twitID)[0].Protocol != "official" {
@@ -101,12 +110,12 @@ func TestTwitCreatorTemporaryTarget(t *testing.T) {
 	if command("start", false) == nil {
 		t.Fatal("enabled cleartext output without acknowledgement")
 	}
-	for _, cmd := range []TwitCommand{
+	for _, cmd := range []CreatorCommand{
 		{Action: "start", Room: "chan", Revision: started.Revision, AllowPlain: true},
 		{Action: "start", Room: "other", Revision: status().Revision, AllowPlain: true},
 		{Action: "forget", Room: "chan", Revision: ""},
 	} {
-		if a.TwitAction(t.Context(), "default", "", cmd) == nil {
+		if a.CreatorAction(t.Context(), twitID, "default", "", cmd) == nil {
 			t.Fatal("stale or foreign command accepted")
 		}
 	}
@@ -114,16 +123,16 @@ func TestTwitCreatorTemporaryTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	check := a.Status()["outputs"].(map[string]media.TargetStatus)[twitID]
-	if !status().Enabled || !check.PlainRTMP || check.State != "WAITING_FOR_INPUT" || command("fetch", false) != errTwitStop {
+	if !status().Enabled || !check.PlainRTMP || check.State != "WAITING_FOR_INPUT" || command("fetch", false) != errCreatorStop {
 		t.Fatal("wrong live target", check)
 	}
-	if err := a.SetProtocol("default", ProtocolEdit{Platform: twitID, Room: "chan", Expected: "official", Mode: "browser"}); err != errTwitStop {
+	if err := a.SetProtocol("default", ProtocolEdit{Platform: twitID, Room: "chan", Expected: "official", Mode: "browser"}); err != errCreatorStop {
 		t.Fatal("changed live protocol")
 	}
-	if _, err := a.ConnectRoom(t.Context(), "default", "https://twitcasting.tv/other", true); err != errTwitStop {
+	if _, err := a.ConnectRoom(t.Context(), "default", "https://twitcasting.tv/other", true); err != errCreatorStop {
 		t.Fatal("moved live room")
 	}
-	if err := a.ExtraAction("default", twitID, "chan", "remove"); err != errTwitStop {
+	if err := a.ExtraAction("default", twitID, "chan", "remove"); err != errCreatorStop {
 		t.Fatal("removed live room")
 	}
 	if err := a.ExtraAction("default", twitID, "chan", "disconnect"); err != nil || !status().Enabled {
@@ -154,21 +163,21 @@ func TestTwitCreatorTemporaryTarget(t *testing.T) {
 func TestTwitDiscardLateFetch(t *testing.T) {
 	g := &fakeTwitGrant{expires: time.Now().Add(time.Hour), ready: make(chan struct{}), wait: make(chan struct{})}
 	a := testTwit(t, g)
-	rev := a.Status()[twitID].(TwitStatus).Revision
+	rev := a.Status()[twitID].(CreatorStatus).Revision
 	done := make(chan error, 1)
 	go func() {
-		done <- a.TwitAction(t.Context(), "default", "", TwitCommand{Action: "fetch", Room: "chan", Revision: rev})
+		done <- a.CreatorAction(t.Context(), twitID, "default", "", CreatorCommand{Action: "fetch", Room: "chan", Revision: rev})
 	}()
 	select {
 	case <-g.ready:
 	case <-time.After(3 * time.Second):
 		t.Fatal("no ingest request")
 	}
-	if err := a.TwitAction(t.Context(), "default", "", TwitCommand{Action: "forget", Room: "chan", Revision: rev}); err != nil {
+	if err := a.CreatorAction(t.Context(), twitID, "default", "", CreatorCommand{Action: "forget", Room: "chan", Revision: rev}); err != nil {
 		t.Fatal(err)
 	}
 	close(g.wait)
-	if !errors.Is(<-done, errTwitChanged) || a.Status()[twitID].(TwitStatus).Ready {
+	if !errors.Is(<-done, errCreatorChanged) || a.Status()[twitID].(CreatorStatus).Ready {
 		t.Fatal("stale response re-enabled output")
 	}
 }
@@ -197,7 +206,7 @@ func TestTwitGrantExpiresOrClearsOnRoomChange(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			waitForTwit(t, func() bool { return a.Status()[twitID].(TwitStatus).Revision == "" })
+			waitForTwit(t, func() bool { return a.Status()[twitID].(CreatorStatus).Revision == "" })
 		})
 	}
 }

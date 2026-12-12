@@ -32,6 +32,10 @@ export function sourceRoom(raw) {
     if (!room || ["categories","directory","browse","following","search","video","settings","dashboard","auth","login","signup","account","subscriptions","clips","popout","store","terms-of-service","creator-dashboard"].includes(room)) return null;
     return {platform: "kick", room};
   }
+  if (["chzzk.naver.com", "m.chzzk.naver.com"].includes(u.hostname)) {
+    const room = /^\/live\/([a-fA-F0-9]{32})\/?$/.exec(u.pathname)?.[1];
+    return room ? {platform: "chzzk", room: room.toLowerCase()} : null;
+  }
   if (["www.showroom-live.com", "showroom-live.com"].includes(u.hostname)) {
     const key = /^\/r\/([a-zA-Z0-9_-]{1,100})\/?$/.exec(u.pathname)?.[1];
     if (key) return {platform: "showroom", room: key};

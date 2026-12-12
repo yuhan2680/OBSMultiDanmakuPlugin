@@ -33,14 +33,27 @@ var sources = map[string]map[string]source{
 	"niconico":    {"web": {label: "只读直连", run: niconico.Run}, "nair": {label: "N Air · 官方工具 HTTP 联动", run: localSource("niconico")}},
 	"showroom":    {"web": {label: "实时评论与礼物", run: extra.ShowroomLive}, "poll": {label: "评论轮询", run: extra.Showroom}},
 	"kick":        {"web": {label: "只读直连", run: extra.Kick}, "official": {label: "Kick 官方事件", run: partnerSource("kick")}},
+	"chzzk":       {"web": {label: "只读直连", run: extra.ChzzkWeb}, "official": {label: "CHZZK 官方事件", run: creatorSource(nil)}},
 	"douyu":       {"web": {label: "只读直连", run: extra.Douyu}},
 	"huya":        {"official": {label: "虎牙 · 主播小程序", run: partnerSource("huya")}},
 	"douyin":      {"official": {label: "抖音 · 获批玩法互动", run: partnerSource("douyin")}},
 	"kuaishou":    {"official": {label: "快手 · 获批玩法互动", run: partnerSource("kuaishou")}},
-	"twitcasting": {"official": {label: "官方 API v2", run: extra.TwitCasting}},
+	"twitcasting": {"official": {label: "官方 API v2", run: creatorSource(extra.TwitCasting)}},
 	"youtube":     {"official": {label: "官方 YouTube Data API", run: youtube.Run}, "web": {label: "网页只读 · YouTube", run: youtube.RunWeb}},
 	"twitch":      {"official": {"官方 EventSub", twitch.Run, twitch.IsLive}, "irc": {"IRC 只读直连", twitch.RunIRC, twitch.IsLive}},
 	"bilibili":    {"official": {label: "官方开放平台", run: bilibili.Run}, "web": {"获准的直播间 Web 直连", bilibili.RunPublic, bilibili.IsLive}},
+}
+
+func creatorSource(public sourceRun) sourceRun {
+	return func(ctx context.Context, c chat.Config, emit func(chat.Event), report func(string, string)) error {
+		if c.Creator != nil {
+			return c.Creator.Read(ctx, c, emit, report)
+		}
+		if public != nil {
+			return public(ctx, c, emit, report)
+		}
+		return chat.ErrAction
+	}
 }
 
 func partnerSource(id string) sourceRun {

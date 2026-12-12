@@ -10,11 +10,12 @@
 
 - **TikTok** 可选择第三方 [TikFinity 桌面版](tikfinity.md)，在电脑上核对本场账号后接收评论、礼物和订阅等互动。
 - **N Air** 支持 NicoNico 主播从官方工具的 HTTP 联动功能接收评论、礼物文字和应援。[配对方式](local-input.md)
-- **本机接收** 允许已有平台授权的应用将本场消息投递到临时回环端口。11 个扩展房间均支持该输入。平台不会因启用本机接收而授予额外权限。[字段与示例](local-input.md)
+- **本机接收** 允许已有平台授权的应用将本场消息投递到临时回环端口。12 个扩展平台均支持该输入。平台不会因启用本机接收而授予额外权限。[字段与示例](local-input.md)
 - **浏览器扩展** 支持下列全部扩展房间，只接收你选中的公开区域。窗口中可选礼物、醒目留言、会员、徽章和撤回标识。如何匹配取决于网页实际显示的信息。
 - **Kick 官方事件** 需要有公网回调的自有应用。选择这个协议后，在本机填写可信的 HTTPS 服务器地址和配对密钥。支持公开聊天、徽章、原生表情、关注、订阅、赠订和 KICKs 礼物。[部署与权限说明](kick-partner.md)。如需为自己的频道[授权取推流码](kick-ingest.md)，可以直接使用房间卡片里的主播工具。
 - **抖音与快手** 可在自有获批直播玩法内接收本场指令、礼物、点赞和会员等互动。只接收已获授权的事件。请先核对[接入条件和绑定方式](interactive.md)。
 - **TwitCasting 官方 API v2** 支持使用应用凭据读取公开评论。主播可追加浏览器授权，用自己的频道接收礼物或取得临时推流信息。应用须有对应权限。[设置、码率和授权说明](twitcasting.md)
+- **CHZZK 官方事件** 需要主播授权，可读本频道的聊天、赞助和订阅。获取推流码需另申请权限。[设置和明文传输提示](chzzk.md)
 - **SHOWROOM** 默认接收实时评论和礼物。可在 **接入协议** 中改成仅轮询近期评论。
 - **虎牙** 可用浏览器扩展，或通过自己获准的[主播小程序](../extras/huya/README.md)接收发言人同意分享的弹幕、徽章和等级。
 
@@ -28,11 +29,14 @@
 | NicoNico 生放送 | `live.nicovideo.jp/watch/lv123456789` 或 `nico.ms/lv123456789` | 需要允许访客进入的直播节目。可读实时评论、徽章、礼物、应援、表情文字、会员和关注通知。应援的「合計」指整场累计，只有旧版消息可单列当次点数。 |
 | SHOWROOM | `www.showroom-live.com/r/room_name` 或 `www.showroom-live.com/room/profile?room_id=123` | 显示最近评论，再用 WebSocket 接收新评论和礼物。点数是目录里每件礼物的标称值，未知礼物保留编号。另可选择每 5 秒轮询评论，高峰时可能遗漏。 |
 | Kick | `kick.com/channel` 或 `kick.com/popout/channel/chat` | 公开聊天、徽章、原生表情、撤回、清屏、订阅、赠订、频道奖励及 KICKs 礼物。礼物依赖平台提供对应的附加频道。 |
+| CHZZK（치지직） | `chzzk.naver.com/live/0123456789abcdef0123456789abcdef` | 使用完整频道标识。支持公开聊天、徽章、表情标识、赞助、订阅和可匹配的撤回。 |
 | 斗鱼 | `www.douyu.com/123456` | 文字、徽章、礼物、酬勤、进房和开关播事件。请用数字房间号。 |
 
-这些站点使用各自的公开网页协议，随站点变更可能失效。协议线索与依赖包括 [AcFun danmu](https://github.com/orzogc/acfundanmu)、[NicoNico 消息定义](https://github.com/n-air-app/nicolive-comment-protobuf)、[NDGRClient](https://github.com/tsukumijima/NDGRClient)、[SHOWROOM 评论](https://github.com/wlerin/showroom/blob/master/showroom/api/endpoints/live.py)、[实时订阅格式](https://qiita.com/TYoichiro/items/535137094d6ca413b10f)、[Kick 消息](https://github.com/malithedeveloper/streamer-bot-kick-socket/blob/main/docs/WEBSOCKET-EVENTS.md)、[Kick 的分频道事件记录](https://github.com/AnisAbdellatif/kicksdk/blob/main/docs/KICK.md) 和 [斗鱼弹幕](https://github.com/Kexiii/pydouyu)。
+这些站点使用各自的公开网页协议，随站点变更可能失效。协议线索与依赖包括 [AcFun danmu](https://github.com/orzogc/acfundanmu)、[NicoNico 消息定义](https://github.com/n-air-app/nicolive-comment-protobuf)、[NDGRClient](https://github.com/tsukumijima/NDGRClient)、[SHOWROOM 评论](https://github.com/wlerin/showroom/blob/master/showroom/api/endpoints/live.py)、[实时订阅格式](https://qiita.com/TYoichiro/items/535137094d6ca413b10f)、[Kick 消息](https://github.com/malithedeveloper/streamer-bot-kick-socket/blob/main/docs/WEBSOCKET-EVENTS.md)、[Kick 的分频道事件记录](https://github.com/AnisAbdellatif/kicksdk/blob/main/docs/KICK.md)、[CHZZK 客户端](https://github.com/kimcore/chzzk)、[CHZZK 消息格式](https://github.com/hypn4/chzzk-python/blob/main/docs/unofficial-chat-websocket-protocol.md) 和 [斗鱼弹幕](https://github.com/Kexiii/pydouyu)。
 
 ## 从浏览器接收公开评论
+
+上述只读直连平台也可选用浏览器扩展。下表列出其他支持的直播页。
 
 先安装[可选扩展](../extras/browser-chat/README.md)。在控制台粘贴链接，选择 **开启接收**，再点房间链接进入直播页。在扩展中选择本机控制台和有权读取的公开评论区，确认范围后开始导入。保持两个标签页打开。
 

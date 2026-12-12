@@ -55,6 +55,7 @@
 | 虎牙 | `https://www.huya.com/MyRoom` |
 | TikTok | `https://www.tiktok.com/@MyChannel/live` |
 | TwitCasting | `https://twitcasting.tv/MyChannel` |
+| CHZZK | `https://chzzk.naver.com/live/0123456789abcdef0123456789abcdef` |
 | 快手 | `https://live.kuaishou.com/u/MyChannel` |
 
 Kick 的频道名统一为小写，其他房间名称保留大小写。先在房间的「接入协议」中选择「浏览器扩展」。确认控制台卡片与扩展面板显示同一个房间。

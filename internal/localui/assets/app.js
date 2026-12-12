@@ -108,6 +108,7 @@ async function http(path, method = "GET", payload) {
                 path === "/api/platform/setup" ||
                 path === "/api/session/start" ||
                 path === "/api/rooms/twitcasting" ||
+                path === "/api/rooms/chzzk" ||
                 path === "/api/rooms/kick"))
             headers["X-Config-Revision"] = revision;
     }
@@ -324,6 +325,7 @@ function render(s) {
         : I18n.t("启动转推");
     let enabled = Destinations.enabledCount() +
         Number(!!s.twitcasting?.enabled) +
+        Number(!!s.chzzk?.enabled) +
         Number(!!s.kickOutput?.enabled);
     for (const t of cfg.targets) {
         const p = t.id;
@@ -410,7 +412,7 @@ function render(s) {
     RoomSetup.update(s);
     BiliLive.update(s.biliLive);
     ExtraRooms.update(s);
-    TwitCasting.update(s);
+    CreatorTools.update(s);
     KickOutput.update(s);
 }
 async function refresh() {

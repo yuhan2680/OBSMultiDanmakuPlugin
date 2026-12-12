@@ -49,7 +49,7 @@ namespace I18n {
           : undefined;
     if (catalog && Object.prototype.hasOwnProperty.call(catalog, key))
       return catalog[key];
-    const plain = key.replace(/：operator action required$/, "");
+    const plain = key.replace(/：(?:operator action required|chat ended)$/, "");
     return catalog && Object.prototype.hasOwnProperty.call(catalog, plain)
       ? catalog[plain]
       : plain;

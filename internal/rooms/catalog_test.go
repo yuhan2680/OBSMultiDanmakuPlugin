@@ -22,17 +22,19 @@ func TestCatalogRoundTrip(t *testing.T) {
 		}
 	}
 	cases := map[string][2]string{
-		"https://www.youtube.com/@Example/live?ref=1":                       {"youtube", "@Example"},
-		"https://www.youtube.com/@日本語":                                      {"youtube", "@日本語"},
-		"https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv":          {"youtube", "channel/UCabcdefghijklmnopqrstuv"},
-		"https://nico.ms/lv1234":                                            {"niconico", "lv1234"},
-		"https://sp.live.nicovideo.jp/watch/lv1234?x=1":                     {"niconico", "lv1234"},
-		"https://www.showroom-live.com/room/profile?room_id=123":            {"showroom", "id_123"},
-		"https://www.showroom-live.com/r/Room_1":                            {"showroom", "Room_1"},
-		"https://kick.com/popout/FiXture/chat":                              {"kick", "fixture"},
-		"https://m.douyu.com/123":                                           {"douyu", "123"},
-		"https://www.douyu.com/topic?rid=123":                               {"douyu", "123"},
-		"https://www.showlive.tw/2024/viewfile.php?id=456&webhost=showlive": {"showlive", "456"},
+		"https://chzzk.naver.com/live/abcDEF1234567890abcDEF1234567890?from=home": {"chzzk", "abcdef1234567890abcdef1234567890"},
+		"https://m.chzzk.naver.com/live/0123456789abcdef0123456789abcdef/":        {"chzzk", "0123456789abcdef0123456789abcdef"},
+		"https://www.youtube.com/@Example/live?ref=1":                             {"youtube", "@Example"},
+		"https://www.youtube.com/@日本語":                                            {"youtube", "@日本語"},
+		"https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv":                {"youtube", "channel/UCabcdefghijklmnopqrstuv"},
+		"https://nico.ms/lv1234":                                                  {"niconico", "lv1234"},
+		"https://sp.live.nicovideo.jp/watch/lv1234?x=1":                           {"niconico", "lv1234"},
+		"https://www.showroom-live.com/room/profile?room_id=123":                  {"showroom", "id_123"},
+		"https://www.showroom-live.com/r/Room_1":                                  {"showroom", "Room_1"},
+		"https://kick.com/popout/FiXture/chat":                                    {"kick", "fixture"},
+		"https://m.douyu.com/123":                                                 {"douyu", "123"},
+		"https://www.douyu.com/topic?rid=123":                                     {"douyu", "123"},
+		"https://www.showlive.tw/2024/viewfile.php?id=456&webhost=showlive":       {"showlive", "456"},
 	}
 	for input, want := range cases {
 		r, err := Resolve(t.Context(), input)

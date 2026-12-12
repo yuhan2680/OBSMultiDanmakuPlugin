@@ -23,7 +23,7 @@ func TestTwitCastingGrantAndSignedIngest(t *testing.T) {
 	for _, variant := range []string{
 		"valid", "cancel", "bad-state", "wrong owner", "wrong app", "switched", "invalid lifetime", "denied",
 		"not enabled", "foreign server", "wrong user", "ambiguous user", "empty user", "malformed query",
-		"token expired", "denied ingest", "cancelled context",
+		"token expired", "denied ingest", "cancelled context", "revoked",
 	} {
 		t.Run(variant, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
@@ -102,6 +102,9 @@ func TestTwitCastingGrantAndSignedIngest(t *testing.T) {
 						case "denied ingest":
 							status = 403
 							body = "test-bearer"
+						case "revoked":
+							status = 401
+							body = "test-bearer"
 						}
 					default:
 						t.Error("unrecognized API path")
@@ -133,6 +136,9 @@ func TestTwitCastingGrantAndSignedIngest(t *testing.T) {
 				g.expires = time.Now().Add(-time.Second)
 			}
 			u, key, err := g.Ingest(ctx)
+			if errors.Is(err, chat.ErrCreatorInvalid) != (variant == "token expired" || variant == "revoked") {
+				t.Fatal("incorrect authorization status")
+			}
 			if variant == "valid" {
 				if err != nil || u != server || key != "opaque-name" || verifications != 2 || ingests != 1 {
 					t.Fatal("signed destination changed")
