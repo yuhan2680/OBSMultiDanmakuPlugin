@@ -91,7 +91,9 @@ namespace RoomSetup {
       : target?.mode || "official";
     // Keep the revision from preview, even if another window updates cfg
     // while the operator is deciding which protocol to use.
-    const revision = target ? cfg.revision : undefined;
+    const revision = site
+      ? statusData?.configRevision || cfg.revision
+      : cfg.revision;
     const label = node(
       "label",
       "",

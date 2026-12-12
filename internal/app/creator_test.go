@@ -99,12 +99,12 @@ func TestCreatorRejectedTokenStopsOnlyMatchingSession(t *testing.T) {
 
 func TestCreatorPlatformsStaySeparate(t *testing.T) {
 	a := testTwit(t, &fakeTwitGrant{expires: time.Now().Add(time.Hour)})
-	choice := &ProtocolChoice{Platform: czID, Room: creatorRoom, Expected: "web", Mode: "official"}
+	choice := &ProtocolChoice{Revision: a.store.Revision(), Platform: czID, Room: creatorRoom, Expected: "web", Mode: "official"}
 	connected, err := a.ConnectSelectedRoom(t.Context(), "default", "https://chzzk.naver.com/live/"+creatorRoom, true, false, choice)
 	if err != nil || connected.Next != "credentials" {
 		t.Fatal(connected, err)
 	}
-	if err := a.SetProtocol("default", ProtocolEdit{Platform: czID, Room: creatorRoom, Expected: "official", Mode: "official", Account: "chzzk-fixture", Credential: "private-cz-app", SessionOnly: true}); err != nil {
+	if err := a.SetProtocol("default", ProtocolEdit{Revision: a.store.Revision(), Platform: czID, Room: creatorRoom, Expected: "official", Mode: "official", Account: "chzzk-fixture", Credential: "private-cz-app", SessionOnly: true}); err != nil {
 		t.Fatal(err)
 	}
 	a.op.Lock()
@@ -156,7 +156,7 @@ func TestCreatorPlatformsStaySeparate(t *testing.T) {
 	if err := a.CreatorAction(t.Context(), "twitch", "default", "", CreatorCommand{Action: "forget", Room: "chan", Revision: status(twitID).Revision}); !errors.Is(err, errCreatorChanged) {
 		t.Fatal("foreign platform")
 	}
-	if err := a.SetProtocol("default", ProtocolEdit{Platform: czID, Room: creatorRoom, Expected: "official", Mode: "browser"}); !errors.Is(err, errCreatorStop) {
+	if err := a.SetProtocol("default", ProtocolEdit{Revision: a.store.Revision(), Platform: czID, Room: creatorRoom, Expected: "official", Mode: "browser"}); !errors.Is(err, errCreatorStop) {
 		t.Fatal("changed active stream", err)
 	}
 	if err := run(czID, "forget", false); err != nil {

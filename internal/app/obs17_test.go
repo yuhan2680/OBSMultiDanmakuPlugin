@@ -24,7 +24,7 @@ func TestOBS17UsesOneConfirmedDock(t *testing.T) {
 	const link = "https://17.live/ja/live/123"
 	ports := chat.DockPorts{HTTP: 53043, Socket: 53044}
 	old := app.store.Revision()
-	choice := ProtocolChoice{Platform: "live17", Room: "123", Expected: "browser", Mode: "obs17"}
+	choice := ProtocolChoice{Revision: app.store.Revision(), Platform: "live17", Room: "123", Expected: "browser", Mode: "obs17"}
 	r, err := app.ConnectSelectedRoom(t.Context(), "default", link, true, false, &choice)
 	if err != nil || r.Next != "desktop" {
 		t.Fatal(r, err)
@@ -59,7 +59,7 @@ func TestOBS17UsesOneConfirmedDock(t *testing.T) {
 	if err != nil || r.Next != "desktop" || len(opened) != 0 || len(ended) != 1 || app.ConfirmOBS17("default", current, "123", ports) == nil {
 		t.Fatal("old local state reused", r, err)
 	}
-	if err := app.SetProtocol("default", ProtocolEdit{Platform: "live17", Room: "456", Expected: "obs17", Mode: "browser"}); err != nil {
+	if err := app.SetProtocol("default", ProtocolEdit{Revision: app.store.Revision(), Platform: "live17", Room: "456", Expected: "obs17", Mode: "browser"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := app.ConfirmOBS17("default", app.store.Revision(), "456", ports); err == nil {

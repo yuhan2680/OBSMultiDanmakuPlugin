@@ -29,12 +29,12 @@ func (g *ciFixture) Revoke(ctx context.Context, secret string) error {
 
 func TestCiMeOutputAndRevoke(t *testing.T) {
 	a := testTwit(t, &fakeTwitGrant{expires: time.Now().Add(time.Hour)})
-	choice := &ProtocolChoice{Platform: ciID, Room: "chan", Expected: "web", Mode: "official"}
+	choice := &ProtocolChoice{Revision: a.store.Revision(), Platform: ciID, Room: "chan", Expected: "web", Mode: "official"}
 	r, err := a.ConnectSelectedRoom(t.Context(), "default", "https://ci.me/@chan/live", true, false, choice)
 	if err != nil || r.Next != "credentials" {
 		t.Fatal(r, err)
 	}
-	if err = a.SetProtocol("default", ProtocolEdit{Platform: ciID, Room: "chan", Expected: "official", Mode: "official", Account: "fixture", Credential: "private-cime-secret", SessionOnly: true}); err != nil {
+	if err = a.SetProtocol("default", ProtocolEdit{Revision: a.store.Revision(), Platform: ciID, Room: "chan", Expected: "official", Mode: "official", Account: "fixture", Credential: "private-cime-secret", SessionOnly: true}); err != nil {
 		t.Fatal(err)
 	}
 	grant := &ciFixture{fakeTwitGrant: &fakeTwitGrant{expires: time.Now().Add(time.Hour)}}

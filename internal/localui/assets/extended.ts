@@ -744,7 +744,13 @@ namespace ExtraRooms {
       temporary.checked = true;
       temporary.disabled = true;
     }
+    // Both selecting a method and replacing a secret act on the version
+    // shown when this form opened. An SSE refresh must not rebase edits.
+    let editingRevision: string | undefined;
+    const pinRevision = () =>
+      (editingRevision ||= latest?.configRevision || cfg.revision);
     const commit = async (clear: boolean) => {
+      const revision = pinRevision();
       const official = select.value === "official" && !clear;
       const pair = official
         ? [account.value.trim(), credential.value.trim()]
@@ -773,6 +779,7 @@ namespace ExtraRooms {
       )
         return;
       await http("/api/rooms/protocol", "POST", {
+        revision,
         platform: site.id,
         room,
         expected: card.mode,
@@ -922,9 +929,13 @@ namespace ExtraRooms {
     };
     sync();
     select.addEventListener("change", sync);
+    panel.addEventListener("input", pinRevision);
     panel.addEventListener("toggle", () => {
-      if (panel.open) sync();
-      else {
+      if (panel.open) {
+        pinRevision();
+        sync();
+      } else {
+        editingRevision = undefined;
         account.value = credential.value = "";
         select.value = card.mode;
       }

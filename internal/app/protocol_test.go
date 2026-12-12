@@ -62,7 +62,7 @@ func TestExtraProtocolIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	in := ProtocolEdit{Platform: platform, Room: "a_b", Expected: "browser", Mode: "official", SessionOnly: true}
+	in := ProtocolEdit{Revision: a.store.Revision(), Platform: platform, Room: "a_b", Expected: "browser", Mode: "official", SessionOnly: true}
 	if err = a.SetProtocol("default", in); err != nil {
 		t.Fatal(err)
 	}
@@ -76,6 +76,7 @@ func TestExtraProtocolIsolation(t *testing.T) {
 	if a.SetProtocol("default", in) == nil {
 		t.Fatal("stale protocol edit")
 	}
+	in.Revision = a.store.Revision()
 	in.Expected = "official"
 	in.Account = "example-account"
 	if a.SetProtocol("default", in) == nil {
@@ -109,6 +110,7 @@ func TestExtraProtocolIsolation(t *testing.T) {
 	if events := a.Events.Snapshot(platform); len(events) != 1 || events[0].Protocol != "official" {
 		t.Fatal(events)
 	}
+	in.Revision = a.store.Revision()
 	in.Account, in.Credential, in.Mode = "", "", "browser"
 	if err = a.SetProtocol("default", in); err != nil || len(a.Events.Snapshot(platform)) != 0 {
 		t.Fatal("switch retained old messages", err)
@@ -121,6 +123,57 @@ func TestExtraProtocolIsolation(t *testing.T) {
 	}
 }
 
+func TestExtraStaleRoomAndAccount(t *testing.T) {
+	a := newLocalFixture(t)
+	const platform, profile = "twitcasting", "default"
+	const link = "https://twitcasting.tv/alice"
+	ctx := t.Context()
+	if _, err := a.ConnectRoom(ctx, profile, link, true); err != nil {
+		t.Fatal(err)
+	}
+	roomChoice := ProtocolChoice{Platform: platform, Room: "alice", Mode: "browser", Expected: "browser", Revision: a.store.Revision()}
+	if _, err := a.ConnectRoom(ctx, profile, "https://twitcasting.tv/bob", true); err != nil {
+		t.Fatal(err)
+	}
+	newer := a.store.Revision()
+	for _, rev := range []string{roomChoice.Revision, ""} {
+		roomChoice.Revision = rev
+		if _, err := a.ConnectSelectedRoom(ctx, profile, link, true, false, &roomChoice); err == nil || a.store.Revision() != newer || a.store.Settings().Extra[platform] != "bob" {
+			t.Fatal("old room replaced newer selection", err)
+		}
+	}
+	in := ProtocolEdit{Platform: platform, Room: "bob", Expected: "browser", Mode: "official", SessionOnly: true, Revision: newer, Account: "app-one", Credential: "fixture-one"}
+	if err := a.SetProtocol(profile, in); err != nil {
+		t.Fatal(err)
+	}
+	in.Expected = "official"
+	in.Revision = a.store.Revision()
+	second := in
+	second.Account, second.Credential = "app-two", "fixture-two"
+	if err := a.SetProtocol(profile, second); err != nil {
+		t.Fatal(err)
+	}
+	now := a.store.Revision()
+	for _, rev := range []string{in.Revision, ""} {
+		in.Revision = rev
+		if a.SetProtocol(profile, in) == nil {
+			t.Fatal("stale credentials replaced")
+		}
+		remove := ProtocolEdit{Platform: platform, Room: "bob", Expected: "official", Mode: "official", Clear: true, Revision: rev}
+		if a.SetProtocol(profile, remove) == nil {
+			t.Fatal("stale credential removal")
+		}
+		got, err := a.store.Get(platform + "/credential")
+		if err != nil || got != second.Credential || a.store.Revision() != now {
+			t.Fatal("credentials changed despite rejection")
+		}
+	}
+	in.Revision = now
+	if err := a.SetProtocol(profile, in); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestProtocolBeforeConnection(t *testing.T) {
 	store, err := config.Open(t.TempDir(), false)
 	if err != nil {
@@ -128,7 +181,7 @@ func TestProtocolBeforeConnection(t *testing.T) {
 	}
 	a := New(store, nil)
 	defer a.Close()
-	choice := ProtocolChoice{Platform: "kick", Room: "room", Mode: "official", Expected: "web"}
+	choice := ProtocolChoice{Revision: a.store.Revision(), Platform: "kick", Room: "room", Mode: "official", Expected: "web"}
 	connect := func(choice ProtocolChoice) (RoomConnection, error) {
 		return a.ConnectSelectedRoom(t.Context(), "default", "https://kick.com/room", true, false, &choice)
 	}
@@ -138,6 +191,7 @@ func TestProtocolBeforeConnection(t *testing.T) {
 		{Platform: "douyu", Room: "room", Expected: "web", Mode: "browser"},
 		{Platform: "kick", Room: "room", Expected: "official", Mode: "browser"},
 	} {
+		bad.Revision = a.store.Revision()
 		if _, err := connect(bad); err == nil || len(store.Settings().Extra) > 0 {
 			t.Fatal("stale or unsupported choice")
 		}
@@ -145,7 +199,7 @@ func TestProtocolBeforeConnection(t *testing.T) {
 	if result, err := connect(choice); err != nil || result.Next != "credentials" || store.Settings().ExtraMode("kick") != "official" {
 		t.Fatal(result, err)
 	}
-	in := ProtocolEdit{Platform: "kick", Room: "room", Expected: "official", Mode: "official", SessionOnly: true, Account: "http://bad.example.org", Credential: strings.Repeat("A", 43)}
+	in := ProtocolEdit{Revision: a.store.Revision(), Platform: "kick", Room: "room", Expected: "official", Mode: "official", SessionOnly: true, Account: "http://bad.example.org", Credential: strings.Repeat("A", 43)}
 	if a.SetProtocol("default", in) == nil {
 		t.Fatal("plaintext origin accepted")
 	}
@@ -163,6 +217,7 @@ func TestProtocolBeforeConnection(t *testing.T) {
 	}
 	choice.Expected = "official"
 	choice.Mode = "browser"
+	choice.Revision = a.store.Revision()
 	if result, err := connect(choice); err != nil || result.Next != "browser" {
 		t.Fatal(result, err)
 	}
@@ -177,14 +232,14 @@ func TestSoopChannelTokenAndBrowserPinning(t *testing.T) {
 	defer a.Close()
 	open := func(room, expected, mode string) {
 		t.Helper()
-		choice := ProtocolChoice{Platform: "soop", Room: room, Mode: mode, Expected: expected}
+		choice := ProtocolChoice{Revision: a.store.Revision(), Platform: "soop", Room: room, Mode: mode, Expected: expected}
 		r, err := a.ConnectSelectedRoom(t.Context(), "default", "https://play.sooplive.com/"+room, true, false, &choice)
 		if err != nil || mode == "official" && r.Next != "credentials" {
 			t.Fatal(r, err)
 		}
 	}
 	open("owner/123", "web", "official")
-	in := ProtocolEdit{Platform: "soop", Room: "owner/123", Expected: "official", Mode: "official", Account: "other", Credential: "session-fixture"}
+	in := ProtocolEdit{Revision: a.store.Revision(), Platform: "soop", Room: "owner/123", Expected: "official", Mode: "official", Account: "other", Credential: "session-fixture"}
 	if a.SetProtocol("default", in) == nil {
 		t.Fatal("accepted a different account")
 	}

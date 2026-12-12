@@ -30,6 +30,7 @@ func ExtraSites() []ExtraSite {
 }
 
 type ProtocolEdit struct {
+	Revision    string `json:"revision"`
 	Platform    string `json:"platform"`
 	Room        string `json:"room"`
 	Expected    string `json:"expected"`
@@ -50,12 +51,22 @@ func (a *App) extraReady(cfg config.Settings) map[string]bool {
 	return result
 }
 
+func (a *App) checkRoomRevision(revision string) error {
+	if revision == "" || revision != a.store.Revision() {
+		return errors.New("设置已更新，请重新粘贴直播链接或重新打开接入协议。")
+	}
+	return nil
+}
+
 // SetProtocol commits the protocol and any new credential pair as one edit.
 // A change invalidates the previous source, including buffered browser batches.
 func (a *App) SetProtocol(profile string, in ProtocolEdit) error {
 	a.op.Lock()
 	defer a.op.Unlock()
 	if err := a.checkProfile(profile); err != nil {
+		return err
+	}
+	if err := a.checkRoomRevision(in.Revision); err != nil {
 		return err
 	}
 	cfg := a.store.Settings()

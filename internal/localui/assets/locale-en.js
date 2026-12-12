@@ -1,5 +1,6 @@
 "use strict";
 const englishCatalog = {
+    "设置已更新，请重新粘贴直播链接或重新打开接入协议。": "Settings changed. Paste the room link again or reopen the chat protocol panel.",
     "虎牙 · 获准的只读直连": "Huya · Authorized read-only access",
     "虎牙直连仅限已获平台书面许可的本场公开直播，请核对后确认": "Huya direct access requires written permission for this public broadcast. Please verify before connecting.",
     "无法核对虎牙本场公开直播，请检查房间、开播状态和访问权限": "Could not verify this public Huya broadcast. Check the room, live status and access.",

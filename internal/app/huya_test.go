@@ -28,7 +28,7 @@ func TestHuyaConsentIsPerConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	old := a.store.Revision()
-	choice := ProtocolChoice{Platform: id, Room: "alice", Expected: "browser", Mode: "web"}
+	choice := ProtocolChoice{Revision: a.store.Revision(), Platform: id, Room: "alice", Expected: "browser", Mode: "web"}
 	r, err := a.ConnectSelectedRoom(t.Context(), profile, link, true, false, &choice)
 	if err != nil || r.Next != "desktop" || a.store.Settings().ExtraMode(id) != "web" {
 		t.Fatal(r, err)
@@ -68,7 +68,7 @@ func TestHuyaConsentIsPerConnection(t *testing.T) {
 	if r, err = a.ConnectRoom(t.Context(), profile, "https://www.huya.com/bob", true); err != nil || r.Next != "desktop" || a.ConfirmHuya(profile, current, "alice", true) == nil || len(opened) != 0 {
 		t.Fatal("reused consent after room change", r, err)
 	}
-	if err = a.SetProtocol(profile, ProtocolEdit{Platform: id, Room: "bob", Expected: "web", Mode: "browser"}); err != nil {
+	if err = a.SetProtocol(profile, ProtocolEdit{Revision: a.store.Revision(), Platform: id, Room: "bob", Expected: "web", Mode: "browser"}); err != nil {
 		t.Fatal(err)
 	}
 	if a.ConfirmHuya(profile, a.store.Revision(), "bob", true) == nil {

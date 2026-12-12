@@ -22,7 +22,7 @@ func openLocalPair(t *testing.T, a *App, id, room, mode string) LocalPair {
 	if err != nil {
 		t.Fatal(err)
 	}
-	choice := &ProtocolChoice{Platform: id, Room: room, Expected: a.store.Settings().ExtraMode(id), Mode: mode}
+	choice := &ProtocolChoice{Revision: a.store.Revision(), Platform: id, Room: room, Expected: a.store.Settings().ExtraMode(id), Mode: mode}
 	got, err := a.ConnectSelectedRoom(t.Context(), "default", r.URL, true, false, choice)
 	if err != nil || got.Next != "connecting" {
 		t.Fatal("connection failed", got, err)

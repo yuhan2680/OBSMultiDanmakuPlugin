@@ -33,6 +33,12 @@ func (a *App) ConnectRoom(ctx context.Context, profileID, link string, temporary
 // ConnectSelectedRoom binds a choice to the exact room shown in the preview.
 // No connection is opened to the default source while selecting an alternative.
 func (a *App) ConnectSelectedRoom(ctx context.Context, profileID, link string, temporary, web bool, choice *ProtocolChoice) (RoomConnection, error) {
+	// Pin the form generation before link resolution. Even a quick submit
+	// without a preview may need a slow network redirect.
+	revision := a.store.Revision()
+	if choice != nil {
+		revision = choice.Revision
+	}
 	r, err := rooms.Resolve(ctx, link)
 	if err != nil {
 		return RoomConnection{}, err
@@ -43,6 +49,9 @@ func (a *App) ConnectSelectedRoom(ctx context.Context, profileID, link string, t
 		return RoomConnection{}, err
 	}
 	if err := ctx.Err(); err != nil {
+		return RoomConnection{}, err
+	}
+	if err := a.checkRoomRevision(revision); err != nil {
 		return RoomConnection{}, err
 	}
 	if web && (choice != nil || r.Platform != "youtube") {
@@ -61,11 +70,8 @@ func (a *App) ConnectSelectedRoom(ctx context.Context, profileID, link string, t
 		if expected == "" {
 			expected = "official"
 		}
-		if choice.Platform != r.Platform || choice.Room != r.Room || choice.Expected != expected || choice.Revision == "" {
+		if choice.Platform != r.Platform || choice.Room != r.Room || choice.Expected != expected {
 			return RoomConnection{}, errors.New("直播间或协议已更改，请重新打开设置")
-		}
-		if err := a.checkRevision(choice.Revision); err != nil {
-			return RoomConnection{}, err
 		}
 		if _, ok := sources[r.Platform][choice.Mode]; !ok {
 			return RoomConnection{}, errors.New("该平台不支持所选聊天协议")

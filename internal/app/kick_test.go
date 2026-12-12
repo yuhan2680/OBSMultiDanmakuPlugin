@@ -24,7 +24,7 @@ func kickTestApp(t *testing.T) *App {
 	}
 	a := New(store, func(string) error { return nil })
 	t.Cleanup(a.Close)
-	choice := ProtocolChoice{Platform: kickID, Room: "example", Mode: "browser", Expected: "web"}
+	choice := ProtocolChoice{Revision: a.store.Revision(), Platform: kickID, Room: "example", Mode: "browser", Expected: "web"}
 	if _, err := a.ConnectSelectedRoom(t.Context(), "default", "https://kick.com/example", true, false, &choice); err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestKickOutputIndependentOfChat(t *testing.T) {
 	if err := a.ExtraAction("default", kickID, "example", "disconnect"); err != nil || !awaitKick(t, a).Enabled {
 		t.Fatal("chat disconnect stopped publishing", err)
 	}
-	if err := a.SetProtocol("default", ProtocolEdit{Platform: kickID, Room: "example", Expected: "browser", Mode: "official"}); err != nil || !awaitKick(t, a).Enabled {
+	if err := a.SetProtocol("default", ProtocolEdit{Revision: a.store.Revision(), Platform: kickID, Room: "example", Expected: "browser", Mode: "official"}); err != nil || !awaitKick(t, a).Enabled {
 		t.Fatal("chat transport changed output", err)
 	}
 	if err := cmd("stop", ""); err != nil {

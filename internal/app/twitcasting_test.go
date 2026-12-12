@@ -61,7 +61,7 @@ func testTwit(t *testing.T, grant *fakeTwitGrant) *App {
 	if _, err = a.ConnectRoom(t.Context(), "default", "https://twitcasting.tv/chan", true); err != nil {
 		t.Fatal(err)
 	}
-	if err = a.SetProtocol("default", ProtocolEdit{Platform: twitID, Room: "chan", Expected: "browser", Mode: "official", Account: "fixture", Credential: "private-credential", SessionOnly: true}); err != nil {
+	if err = a.SetProtocol("default", ProtocolEdit{Revision: a.store.Revision(), Platform: twitID, Room: "chan", Expected: "browser", Mode: "official", Account: "fixture", Credential: "private-credential", SessionOnly: true}); err != nil {
 		t.Fatal(err)
 	}
 	if grant != nil {
@@ -126,7 +126,7 @@ func TestTwitCreatorTemporaryTarget(t *testing.T) {
 	if !status().Enabled || !check.PlainRTMP || check.State != "WAITING_FOR_INPUT" || command("fetch", false) != errCreatorStop {
 		t.Fatal("wrong live target", check)
 	}
-	if err := a.SetProtocol("default", ProtocolEdit{Platform: twitID, Room: "chan", Expected: "official", Mode: "browser"}); err != errCreatorStop {
+	if err := a.SetProtocol("default", ProtocolEdit{Revision: a.store.Revision(), Platform: twitID, Room: "chan", Expected: "official", Mode: "browser"}); err != errCreatorStop {
 		t.Fatal("changed live protocol")
 	}
 	if _, err := a.ConnectRoom(t.Context(), "default", "https://twitcasting.tv/other", true); err != errCreatorStop {
@@ -193,9 +193,9 @@ func TestTwitGrantExpiresOrClearsOnRoomChange(t *testing.T) {
 			var err error
 			switch step {
 			case "change":
-				_, err = a.ConnectSelectedRoom(t.Context(), "default", "https://twitcasting.tv/different", true, false, &ProtocolChoice{Platform: twitID, Room: "different", Expected: "official", Mode: "browser"})
+				_, err = a.ConnectSelectedRoom(t.Context(), "default", "https://twitcasting.tv/different", true, false, &ProtocolChoice{Revision: a.store.Revision(), Platform: twitID, Room: "different", Expected: "official", Mode: "browser"})
 			case "credentials":
-				err = a.SetProtocol("default", ProtocolEdit{Platform: twitID, Room: "chan", Expected: "official", Mode: "official", Clear: true})
+				err = a.SetProtocol("default", ProtocolEdit{Revision: a.store.Revision(), Platform: twitID, Room: "chan", Expected: "official", Mode: "official", Clear: true})
 			case "profile":
 				p, e := a.CreateProfile("test", nil)
 				if e != nil {

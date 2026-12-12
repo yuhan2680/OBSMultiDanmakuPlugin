@@ -1,6 +1,7 @@
 "use strict";
 // Traditional Chinese interface strings. Placeholders are filled with original values.
 const traditionalCatalog = {
+    "设置已更新，请重新粘贴直播链接或重新打开接入协议。": "設定已更新，請重新貼上直播連結或重新開啟接入協定。",
     "虎牙 · 获准的只读直连": "虎牙 · 獲准的唯讀直連",
     "虎牙直连仅限已获平台书面许可的本场公开直播，请核对后确认": "虎牙直連僅限已獲平台書面許可的本場公開直播，請核對後確認",
     "无法核对虎牙本场公开直播，请检查房间、开播状态和访问权限": "無法核對虎牙本場公開直播，請檢查房間、開播狀態和存取權限",

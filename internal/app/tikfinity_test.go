@@ -18,7 +18,7 @@ func TestTikFinityRequiresCurrentRoomConfirmation(t *testing.T) {
 		return ctx.Err()
 	}}
 	const link = "https://www.tiktok.com/@demo/live"
-	choice := &ProtocolChoice{Platform: "tiktok", Room: "demo", Expected: "browser", Mode: "tikfinity"}
+	choice := &ProtocolChoice{Revision: a.store.Revision(), Platform: "tiktok", Room: "demo", Expected: "browser", Mode: "tikfinity"}
 	opened, err := a.ConnectSelectedRoom(t.Context(), "default", link, true, false, choice)
 	if err != nil || opened.Next != "desktop" {
 		t.Fatal(opened, err)
@@ -42,7 +42,7 @@ func TestTikFinityRequiresCurrentRoomConfirmation(t *testing.T) {
 	if err != nil || opened.Next != "desktop" || action("demo", "confirm-tikfinity") == nil {
 		t.Fatal("confirmation reused for new channel")
 	}
-	change := ProtocolEdit{Platform: "tiktok", Room: "other", Expected: "tikfinity", Mode: "browser"}
+	change := ProtocolEdit{Revision: a.store.Revision(), Platform: "tiktok", Room: "other", Expected: "tikfinity", Mode: "browser"}
 	if a.SetProtocol("default", change) != nil || action("other", "confirm-tikfinity") == nil || len(connected) != 0 {
 		t.Fatal("protocol changed but accepted confirmation")
 	}

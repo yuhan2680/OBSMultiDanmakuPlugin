@@ -570,7 +570,12 @@ var ExtraRooms;
             temporary.checked = true;
             temporary.disabled = true;
         }
+        // Both selecting a method and replacing a secret act on the version
+        // shown when this form opened. An SSE refresh must not rebase edits.
+        let editingRevision;
+        const pinRevision = () => (editingRevision || (editingRevision = latest?.configRevision || cfg.revision));
         const commit = async (clear) => {
+            const revision = pinRevision();
             const official = select.value === "official" && !clear;
             const pair = official
                 ? [account.value.trim(), credential.value.trim()]
@@ -583,6 +588,7 @@ var ExtraRooms;
                 !confirm(text("应用更改会断开原连接并清空本房间记录。继续吗？", "Applying changes disconnects and clears this room. Continue?", "套用變更會中斷原連線並清空本房間紀錄。繼續嗎？")))
                 return;
             await http("/api/rooms/protocol", "POST", {
+                revision,
                 platform: site.id,
                 room,
                 expected: card.mode,
@@ -674,10 +680,14 @@ var ExtraRooms;
         };
         sync();
         select.addEventListener("change", sync);
+        panel.addEventListener("input", pinRevision);
         panel.addEventListener("toggle", () => {
-            if (panel.open)
+            if (panel.open) {
+                pinRevision();
                 sync();
+            }
             else {
+                editingRevision = undefined;
                 account.value = credential.value = "";
                 select.value = card.mode;
             }
