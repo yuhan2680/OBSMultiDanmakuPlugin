@@ -169,6 +169,11 @@ const englishCatalog: Record<string, string> = {
     "Receive a rich-text emote in the current AcFun room first.",
   "加载 AcFun 直播间「{0}」最近出现的富文本表情？最多向公共图片服务发送 24 个图片编号，不会发送房间号、弹幕或凭据。":
     "Load recent rich-text emotes from AcFun room “{0}”? Up to 24 image IDs will be requested from the public image service. No room number, chat content or credentials are sent.",
+  "当前 YouTube 直播": "Current YouTube live video",
+  "请先在本场 YouTube 网页聊天中接收自定义表情":
+    "Wait for a custom emote in this video's YouTube web chat.",
+  "加载 YouTube 直播「{0}」的自定义表情？仅在获准时继续。最多向 YouTube 图片服务请求 24 张图片，不发送视频编号、聊天内容或账号凭据。":
+    "Load custom emotes from YouTube video “{0}”? Continue only if permitted. Requests up to 24 images from YouTube. No video ID, chat content or account credentials are sent.",
   当前哔哩哔哩房间: "Current Bilibili room",
   请先接收当前哔哩哔哩房间的表情弹幕:
     "Wait for a native emote in this Bilibili room first.",

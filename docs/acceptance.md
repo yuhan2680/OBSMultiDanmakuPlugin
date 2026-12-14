@@ -167,6 +167,10 @@ Chrome 和 Edge 各两轮检查本机表情在连续中文、未知代码、图�
 - Chrome 和 Edge 用三种语言验证加载前确认、取消和原文回退。由官方事件与网页只读协议产生的图片只能在对应消息中显示，导出的聊天不含图片路径或缓存编号。
 
 
+### YouTube 网页自定义表情
+
+本地构造的公开聊天响应覆盖普通消息、Super Chat 和会员消息。只接受消息正文中标记为 `isCustomEmoji=true` 的表情，校验 `yt3.ggpht.com` 上的单段图片标识和小尺寸缩略图。测试覆盖同名异图、手打简码、含补充平面字符的偏移、视频切换、撤回、请求上限和加载失败时回退到文字。图片请求使用本地模拟响应。真实频道仍需在获准范围内联调。[公开的网页消息样本](https://github.com/RomainLK/ytc-filter/issues/2)
+
 ### 频道表情和公共目录
 
 使用 [Kick 官方消息示例](https://github.com/KickEngineering/KickDevDocs/blob/main/events/event-types.md#chat-message)的两个公开编号测试图片服务，分别读取 GIF 136,632 字节和 PNG 10,789 字节。可设置 `MULTISTREAM_TEST_KICK_ICONS=1` 后运行 `go test -count=1 -v ./internal/emotes -run TestKickPublicImageExamples` 重测。仅使用内存，不加入聊天室。其他测试使用本机模拟服务，验证错频道和协议、重复编号、受限地址、限流、换房取消与过期。Chrome 和 Edge 在三种语言和两种宽度下验证了确认、取消、嵌入文字与错房不替换。

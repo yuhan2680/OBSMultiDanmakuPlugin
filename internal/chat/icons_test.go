@@ -2,8 +2,24 @@ package chat
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 )
+
+func TestPositionedIconsIgnoreTruncatedRuns(t *testing.T) {
+	for _, platform := range []string{"acfun", "chzzk", "youtube"} {
+		b := NewBuffer()
+		e := Event{Platform: platform, RoomID: "321", Protocol: "web", Kind: "text",
+			Text: "🎵:ok:" + strings.Repeat("声", 2048) + ":ok:"}
+		e.AddIconAt(":ok:", "visible", 2)
+		e.AddIconAt(":ok:", "split-surrogate", 1)
+		e.AddIconAt(":ok:", "cut", 2054)
+		b.Publish(e)
+		if v := b.RecentIcons(platform, e.RoomID, e.Protocol, 24); len(v) != 1 || v[0].File != "visible" {
+			t.Fatal(platform, v)
+		}
+	}
+}
 
 func TestRecentIconsFollowCurrentRoom(t *testing.T) {
 	b := NewBuffer()

@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"strings"
 	"time"
+	"unicode/utf16"
 )
 
 // NativeIcon carries a validated file identifier supplied by a protocol
@@ -24,6 +25,8 @@ type NativeIcons []NativeIcon
 
 func (e Event) acceptsNativeIcons() bool {
 	switch e.Platform {
+	case "youtube":
+		return e.Protocol == "web" && (e.Kind == "text" || e.Kind == "super_chat" || e.Kind == "membership")
 	case "chzzk":
 		return (e.Protocol == "web" || e.Protocol == "official") && (e.Kind == "text" || e.Kind == "gift")
 	case "bilibili":
@@ -60,8 +63,23 @@ func (e *Event) AddIconAt(code, file string, offset int) {
 }
 
 func matchesIconText(e Event, v NativeIcon) bool {
-	if e.Platform == "showroom" {
+	switch e.Platform {
+	case "showroom":
 		return e.Text == v.Code && v.Offset == 0
+	case "youtube", "acfun", "chzzk":
+		// The text is byte-limited before publication. An identical
+		// shortcut elsewhere must not revive a trimmed image.
+		offset := 0
+		for i, r := range e.Text {
+			if offset == v.Offset {
+				return v.Code != "" && strings.HasPrefix(e.Text[i:], v.Code)
+			}
+			if offset > v.Offset {
+				break
+			}
+			offset += utf16.RuneLen(r)
+		}
+		return false
 	}
 	return strings.Contains(e.Text, v.Code)
 }

@@ -31,7 +31,17 @@ func TestBrowserChannelEmotes(t *testing.T) {
     }
     return send(url,options)
   };
-  const sync=async()=>{load.click();await wait(()=>!load.disabled)};
+  // A live SSE status can replace either map with null during any await.
+  // Model a complete room snapshot at each click. Exercise that boundary
+  // deterministically even when the host sends no update between clicks.
+  const room=(id,reference,mode="web")=>{
+    statusData={...statusData,extraRooms:{[id]:reference},extraModes:{[id]:mode}};
+  };
+  const sync=async()=>{
+    load.click();
+    await wait(()=>!load.disabled);
+    statusData={...statusData,extraRooms:null,extraModes:null};
+  };
   const label={"zh-CN":"加载指定表情","zh-TW":"載入指定表情","en":"Load selected emotes"}[lang];
   check(scope.value==="global"&&!input.offsetWidth,"default changed");
   change(scope,"channel");
@@ -71,18 +81,18 @@ func TestBrowserChannelEmotes(t *testing.T) {
   check(scope.disabled&&platform.disabled&&input.readOnly&&platform.value==="owncast","owncast must follow selected site");
   question="";await sync();
   check(!question&&requests.length===4,"missing room sent a request");
-  statusData.extraRooms={...statusData.extraRooms,owncast:"stream.example.org"};
+  room("owncast","stream.example.org");
   change(source,"owncast");
   await sync();
   check(requests.length===5&&question.includes("stream.example.org")&&requests[4][0].reference==="stream.example.org"&&input.value==="stream.example.org","owncast domain not confirmed");
   change(source,"kick");
   question="";await sync();
   check(!question&&requests.length===5&&scope.disabled&&platform.disabled&&input.readOnly&&platform.value==="kick","unconfirmed Kick channel");
-  statusData.extraRooms={...statusData.extraRooms,kick:"fixture"};
+  room("kick","fixture");
   change(source,"kick");
   allow=false;await sync();
   check(question.includes("fixture")&&question.includes("24")&&requests.length===5,"no image confirmation");
-  statusData.extraRooms={...statusData.extraRooms,kick:"fixture"};
+  room("kick","fixture");
   allow=true;await sync();
   check(requests.length===6&&requests[5][0].provider==="kick"&&requests[5][0].channel&&requests[5][0].reference==="fixture"&&requests[5][0].shareReference&&input.value==="fixture","wrong Kick selection");
   change(source,"bilibili");
@@ -101,42 +111,59 @@ func TestBrowserChannelEmotes(t *testing.T) {
   change(source,"acfun");
   question="";await sync();
   check(!question&&requests.length===7&&scope.disabled&&platform.disabled&&input.readOnly&&platform.value==="acfun","missing AcFun room");
-  statusData.extraRooms={...statusData.extraRooms,acfun:"789"};
+  room("acfun","789");
   change(source,"acfun");
   allow=false;await sync();
   check(question.includes("789")&&question.includes("24")&&requests.length===7,"no AcFun image confirmation");
+  room("acfun","789");
   allow=true;await sync();
   check(requests.length===8&&requests[7][0].provider==="acfun"&&requests[7][0].channel&&requests[7][0].reference==="789"&&requests[7][0].shareReference&&input.value==="789","wrong AcFun selection");
-  statusData.extraModes={...statusData.extraModes,acfun:"browser"};
+  room("acfun","789","browser");
   question="";await sync();
   check(!question&&requests.length===8,"read an AcFun image from browser mode");
   change(source,"chzzk");
   question="";await sync();
   check(!question&&requests.length===8&&input.readOnly&&scope.disabled&&platform.disabled&&platform.value==="chzzk","missing CHZZK channel");
   const channel="0123456789abcdef0123456789abcdef";
-  statusData.extraRooms={...statusData.extraRooms,chzzk:channel};
-  statusData.extraModes={...statusData.extraModes,chzzk:"official"};
+  room("chzzk",channel,"official");
   change(source,"chzzk");
   allow=false;await sync();
   check(question.includes("24")&&question.includes("Naver")&&question.includes(channel)&&requests.length===8,"no CHZZK channel disclosure");
+  room("chzzk",channel,"official");
   allow=true;await sync();
   const request=requests[8][0];
   check(requests.length===9&&request.provider==="chzzk"&&request.platform==="chzzk"&&request.shareReference&&request.channel&&request.reference===channel&&input.value===channel,"CHZZK channel not bound");
-  statusData.extraModes.chzzk="local";
+  room("chzzk",channel,"local");
   question="";await sync();
   check(!question&&requests.length===9,"loaded CHZZK images from local mode");
   change(source,"showroom");
   question="";await sync();
   check(!question&&requests.length===9&&scope.disabled&&platform.disabled&&input.readOnly,"missing SHOWROOM room");
-  statusData.extraRooms={...statusData.extraRooms,showroom:"my_room"};
+  room("showroom","my_room");
   change(source,"showroom");
   allow=false;await sync();
   check(question.includes("SHOWROOM")&&question.includes("my_room")&&question.includes("24")&&requests.length===9,"missing SHOWROOM notice");
+  room("showroom","my_room");
   allow=true;await sync();
   check(requests.length===10&&requests[9][0].provider==="showroom"&&requests[9][0].channel&&requests[9][0].reference==="my_room","missing gift images request");
-  statusData.extraModes.showroom="poll";
+  room("showroom","my_room","poll");
   question="";await sync();
   check(!question&&requests.length===10,"requested gifts during comment polling");
+  const video="Video-ABC_1";
+  const yt=(overrides={})=>({platform:"youtube",kind:"text",roomID:video,protocol:"web",text:"🎵接:hi::hi: :hi:",icons:[{id:"yt1",offset:3},{id:"yt2",offset:7}],receivedAt:new Date().toISOString(),...overrides});
+  ChatViews.snapshot([yt({protocol:"official"})]);
+  change(source,"youtube");
+  question="";await sync();
+  check(!question&&requests.length===10&&scope.disabled&&platform.disabled&&input.readOnly&&platform.value==="youtube","used official chat as a web image source");
+  ChatViews.snapshot([yt(),yt({roomID:"Video-ABC_2",icons:[]})]);
+  await sync();
+  check(!question&&requests.length===10,"loaded YouTube emotes after changing videos");
+  ChatViews.snapshot([yt()]);
+  allow=false; await sync();
+  check(question.includes(video)&&question.includes("24")&&requests.length===10,"YouTube consent missing");
+  ChatViews.snapshot([yt()]);
+  allow=true; await sync();
+  check(requests.length===11&&requests[10][0].provider==="youtube"&&requests[10][0].platform==="youtube"&&requests[10][0].reference===video&&requests[10][0].channel&&requests[10][0].shareReference,"wrong video reference");
   change(source,"7tv");
   check(!scope.disabled&&!input.value&&!input.readOnly,"locked following provider");
   EmotePacks.setItems([
@@ -150,6 +177,8 @@ func TestBrowserChannelEmotes(t *testing.T) {
     {provider:"acfun",id:"a2",name:"acmini",platform:"acfun",roomID:"789",channel:true},
     {provider:"chzzk",id:"a1",name:"{:ok:}",platform:"chzzk",roomID:channel,channel:true},
     {provider:"showroom",id:"gift1",name:"Twinkle star",platform:"showroom",roomID:"my_room",channel:true},
+    {provider:"youtube",id:"yt1",name:":hi:",platform:"youtube",roomID:video,channel:true},
+    {provider:"youtube",id:"yt2",name:":hi:",platform:"youtube",roomID:video,channel:true},
     {provider:"7tv",channel:true,id:"custom",name:"Cat",platform:"kick"},
     {provider:"7tv",id:"default",name:"Cat",platform:"kick"},
     {provider:"twitch",channel:true,id:"emotesv2_12",name:"Same",platform:"twitch"},
@@ -181,6 +210,15 @@ func TestBrowserChannelEmotes(t *testing.T) {
   for(const other of [{protocol:"poll"},{protocol:"local"},{protocol:"browser"},{kind:"text"},{roomID:"another"},{text:"Twinkle star!"},{icons:[]}])check(!sr(other).querySelector("img"),"SHOWROOM gift matched unrelated message");
   check(render("twitch","Same","Same(emotesv2_12)").endsWith("/twitch-channel-twitch/emotesv2_12")&&!render("twitch","Same"),"native emote id mismatch");
   check(render("youtube","Third").endsWith("/ffz-channel-youtube/125"),"missing FFZ");
+  for(const kind of ["text","super_chat","membership"]){
+    const f=EmotePacks.render(yt({kind})), pics=f.querySelectorAll("img");
+    check(pics.length===2&&pics[0].src.endsWith("/youtube-channel-youtube/yt1")&&pics[1].src.endsWith("/youtube-channel-youtube/yt2")&&f.textContent==="🎵接 :hi:","YouTube rich text replaced the wrong shortcut");
+    pics[0].dispatchEvent(new Event("error"));
+    check(f.textContent==="🎵接:hi: :hi:","YouTube image error hid a shortcut");
+  }
+  for(const change of [{protocol:"official"},{protocol:"browser"},{roomID:"Video-ABC_2"},{icons:[]},{icons:[{id:"yt1",offset:2}]},{text:"https://example.org/:hi:",icons:[{id:"yt1",offset:20}]}]){
+    check(!EmotePacks.render(yt(change)).querySelector("img"),"YouTube emote crossed a video, protocol or position");
+  }
   check(render("altstream","你好:Wave:!").endsWith("/altstream-channel-altstream/alt123")&&!render("kick",":Wave:")&&!render("altstream","https://example.invalid/:Wave:"),"wrong inline sticker scope");
   check(render("owncast","a:Wave::Wave:!").endsWith("/owncast-channel-owncast/own123")&&!render("owncast","https://example.org/:Wave:"),"wrong owncast inline scope");
   if(lang==="zh-CN"){change(language,"en");return}

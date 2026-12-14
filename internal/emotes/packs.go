@@ -30,6 +30,7 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/czicon"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/owncast"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/sricon"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/yticon"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 )
 
@@ -117,7 +118,7 @@ func (c *Cache) list() []Item {
 	}
 	// Local imports come first. Within a provider, a specifically
 	// selected set takes precedence over the global dictionary.
-	for _, src := range []string{"altstream", "owncast", "kick", "bilibili", "acfun", "chzzk", "showroom"} {
+	for _, src := range []string{"altstream", "owncast", "kick", "bilibili", "youtube", "acfun", "chzzk", "showroom"} {
 		out = append(out, c.packs[channelKey(src, src)].items...)
 	}
 	for _, src := range []string{"twitch", "7tv", "bttv", "ffz"} {
@@ -472,7 +473,7 @@ func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool
 	pack := collection{images: map[string]Asset{}, targets: previous.targets}
 	if src == "twitch" {
 		pack.expires = start.Add(23 * time.Hour)
-	} else if src == "kick" || src == "bilibili" || src == "acfun" || src == "chzzk" || src == "showroom" {
+	} else if src == "kick" || src == "bilibili" || src == "youtube" || src == "acfun" || src == "chzzk" || src == "showroom" {
 		pack.expires = start.Add(time.Hour)
 	}
 	if len(pack.targets) == 0 {
@@ -517,6 +518,9 @@ func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool
 			}
 			if src == "chzzk" {
 				address = czicon.URL(item.RoomID, item.Name, item.stickerPath)
+			}
+			if src == "youtube" {
+				address = yticon.URL(item.Name, item.stickerPath)
 			}
 			if src == "bilibili" && biliIconFile.MatchString(item.stickerPath) {
 				address = biliIconOrigin + item.stickerPath

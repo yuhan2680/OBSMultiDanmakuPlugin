@@ -9,6 +9,7 @@ namespace EmotePacks {
   };
   const providers: Record<string, string> = {
     twitch: "Twitch",
+    youtube: "YouTube",
     "7tv": "7TV",
     bttv: "BetterTTV",
     ffz: "FrankerFaceZ",
@@ -21,11 +22,13 @@ namespace EmotePacks {
     bilibili: I18n.t("哔哩哔哩"),
   };
   const packs = new Map<string, PackItem[]>();
-  const positioned = (id: string) => id === "acfun" || id === "chzzk";
+  const positioned = (id: string) =>
+    id === "acfun" || id === "chzzk" || id === "youtube";
   const giftImages = new Map<string, PackItem>();
   const positionedImages = new Map<string, PackItem>();
   const destinations: Record<string, string[]> = {
     twitch: ["twitch"],
+    youtube: ["youtube"],
     "7tv": ["twitch", "kick", "youtube"],
     bttv: ["twitch", "youtube"],
     ffz: ["twitch"],
@@ -314,8 +317,12 @@ namespace EmotePacks {
         source.value === "bilibili";
       if (source.value === "bilibili") {
         refLabel.textContent = I18n.t("当前哔哩哔哩房间");
-        reference.value = ChatViews.biliIconRoom();
+        reference.value = ChatViews.iconRoom("bilibili");
         reference.placeholder = I18n.t("请先接收当前哔哩哔哩房间的表情弹幕");
+      } else if (source.value === "youtube") {
+        refLabel.textContent = I18n.t("当前 YouTube 直播");
+        reference.value = ChatViews.iconRoom("youtube");
+        reference.placeholder = I18n.t("请先在本场 YouTube 网页聊天中接收自定义表情");
       } else if (source.value === "acfun") {
         refLabel.textContent = I18n.t("当前 AcFun 直播间");
         reference.value = statusData?.extraRooms?.acfun || "";
@@ -413,9 +420,13 @@ namespace EmotePacks {
         const channel = scope.value === "channel",
           shareReference = channel && provider !== "twitch";
         if (provider === "bilibili") {
-          reference.value = ChatViews.biliIconRoom();
+          reference.value = ChatViews.iconRoom("bilibili");
           if (!reference.value)
             throw new Error(I18n.t("请先接收当前哔哩哔哩房间的表情弹幕"));
+        } else if (provider === "youtube") {
+          reference.value = ChatViews.iconRoom("youtube");
+          if (!reference.value)
+            throw new Error(I18n.t("请先在本场 YouTube 网页聊天中接收自定义表情"));
         }
         const value = shareReference ? reference.value.trim() : "";
         if (
@@ -457,6 +468,11 @@ namespace EmotePacks {
         if (provider === "bilibili")
           notice = I18n.f(
             "加载哔哩哔哩房间「{0}」最近出现的原生表情？最多向哔哩哔哩图片服务发送 24 个图片编号，不会发送房间号、弹幕或凭据。",
+            value,
+          );
+        else if (provider === "youtube")
+          notice = I18n.f(
+            "加载 YouTube 直播「{0}」的自定义表情？仅在获准时继续。最多向 YouTube 图片服务请求 24 张图片，不发送视频编号、聊天内容或账号凭据。",
             value,
           );
         else if (provider === "showroom")

@@ -102,6 +102,12 @@ func (s *Server) emoteCommand(w http.ResponseWriter, r *http.Request, path strin
 					return true
 				}
 				pack, err = s.app.BiliEmotes(r.Context(), cache, data.Reference)
+			} else if data.Provider == "youtube" {
+				if !data.Channel || data.Platform != "youtube" || data.Reference == "" {
+					fail(w, 400, emotes.ErrYouTubeIcons.Error())
+					return true
+				}
+				pack, err = s.app.YouTubeEmotes(r.Context(), cache, data.Reference)
 			} else if data.Provider == "acfun" || data.Provider == "chzzk" || data.Provider == "showroom" {
 				if !data.Channel || data.Platform != data.Provider || data.Reference == "" {
 					fail(w, 400, "表情集链接或公开编号不正确")

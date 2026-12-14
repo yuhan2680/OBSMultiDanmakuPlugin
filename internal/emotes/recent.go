@@ -9,6 +9,7 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/acicon"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/czicon"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/sricon"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/yticon"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/rooms"
 )
 
@@ -22,6 +23,7 @@ var (
 	ErrChzzkIcons    = errors.New("请先接收当前 CHZZK 频道的原生表情")
 	ErrShowroomIcons = errors.New("请先在当前 SHOWROOM 房间收到带图礼物")
 	ErrBiliIcons     = errors.New("请先接收当前哔哩哔哩房间的表情弹幕")
+	ErrYouTubeIcons  = errors.New("请先在本场 YouTube 网页聊天中接收自定义表情")
 )
 
 // The desktop selects icons from previously received messages. Neither
@@ -31,6 +33,15 @@ func (c *Cache) SyncBilibili(ctx context.Context, room string, icons []chat.Nati
 		return Result{}, ErrBiliIcons
 	}
 	return c.syncRecentIcons(ctx, "bilibili", room, icons, func(v chat.NativeIcon) bool { return biliIconFile.MatchString(v.File) }, ErrBiliIcons)
+}
+
+func (c *Cache) SyncYouTube(ctx context.Context, video string, icons []chat.NativeIcon) (Result, error) {
+	if !yticon.ValidVideo(video) {
+		return Result{}, ErrYouTubeIcons
+	}
+	return c.syncRecentIcons(ctx, "youtube", video, icons, func(v chat.NativeIcon) bool {
+		return yticon.Valid(v.Code, v.File)
+	}, ErrYouTubeIcons)
 }
 
 func (c *Cache) SyncAcFun(ctx context.Context, room string, icons []chat.NativeIcon) (Result, error) {

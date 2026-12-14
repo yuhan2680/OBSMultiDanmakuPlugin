@@ -113,24 +113,29 @@ var ChatViews;
     let command, reload, onError;
     let states = {};
     let history = [];
-    // The configured link may be a short alias or an identity code. Only
-    // display a resolved number already present in the local chat history.
-    function biliIconRoom() {
+    // Links can name a channel or a short alias. Only display the resolved
+    // room/video ID from the most recent uninterrupted chat history.
+    function iconRoom(platform) {
         let room = "";
+        let protocol = "";
         for (let i = history.length - 1; i >= 0; i--) {
             const e = history[i];
-            if (e.platform !== "bilibili" || e.kind === "redacted")
+            if (e.platform !== platform || e.kind === "redacted")
                 continue;
-            if (!e.roomID || (room && room !== e.roomID))
+            if (!e.roomID ||
+                (room && room !== e.roomID) ||
+                (protocol && e.protocol !== protocol) ||
+                (e.protocol !== "web" &&
+                    !(platform === "bilibili" && e.protocol === "official")))
                 return "";
             room = e.roomID;
-            if (e.icons?.length &&
-                (e.protocol === "official" || e.protocol === "web"))
+            protocol = e.protocol;
+            if (e.icons?.length)
                 return room;
         }
         return "";
     }
-    ChatViews.biliIconRoom = biliIconRoom;
+    ChatViews.iconRoom = iconRoom;
     const gifts = new WeakMap();
     let search = "", block = "", highlight = "", sound = false, speak = false, fold = false;
     let quickSource = "all";

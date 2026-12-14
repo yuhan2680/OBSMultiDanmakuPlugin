@@ -47,6 +47,7 @@ AcFun 只读直连的富文本表情需手动确认加载。程序只向 ty2.a.k
 CHZZK 原生表情需手动确认。仅在获准时加载。向 ssl.pstatic.net 和 nng-phinf.pstatic.net 请求最近的图片，最多 24 张。订阅表情的路径包含当前频道编号。不会把消息正文或登录凭据发送到图片服务，缓存只保留在内存中约一小时。
 
 SHOWROOM 礼物图仅在手动确认后向 static.showroom-live.com 请求，每次最多 24 种。请求只含公开礼物图片编号和尺寸，不含房间号、消息或登录凭据。图片只在内存中保留约一小时。
+YouTube 网页直连仅在手动确认后向 yt3.ggpht.com 请求本场最近的自定义表情，每次最多 24 张。请求只含公开图片标识和尺寸。视频 ID、聊天内容和登录凭据留在本机。图片在内存中保留约一小时。
 
 选用 N Air 或本机接收时，只有掌握本次配对信息的程序才能提交事件。选用 TikFinity 时会连接本机运行的第三方应用。请核对账号和来源，并在使用前了解该应用与平台共享的数据。停止本机接收后，请按需另行关闭外部工具。
 
@@ -71,6 +72,7 @@ AcFun 唯讀直連的富文字表情需手動確認載入。程式只向 ty2.a.k
 CHZZK 原生表情需要手動確認。僅在獲准時載入。向 ssl.pstatic.net 和 nng-phinf.pstatic.net 請求最近的圖片，最多 24 張。訂閱表情的路徑包含目前頻道編號。不會將訊息內容或登入憑證傳送至圖片服務，快取僅在記憶體中保留約一小時。
 
 SHOWROOM 禮物圖片僅在手動確認後向 static.showroom-live.com 請求，每次最多 24 種。請求只含公開禮物圖片編號與尺寸，不含房間號碼、訊息或登入憑證。圖片只在記憶體中保留約一小時。
+YouTube 網頁直連僅在手動確認後向 yt3.ggpht.com 請求本場最近的自訂表情，每次最多 24 張。請求只含公開圖片識別碼與尺寸。影片 ID、聊天內容和登入憑證留在本機。圖片在記憶體中保留約一小時。
 
 虎牙、快手和 TwitCasting 的唯讀直連需逐次確認許可。快手會讀取公開直播頁，將場次編號與分頁游標送至 livev.m.chenzhongtech.com。這些直連不使用登入 Cookie 或平台應用程式憑證。
 
@@ -129,6 +131,7 @@ For AcFun rich-text chat, confirming a download requests up to 24 recent images 
 Load CHZZK emotes only with permission. After confirmation, the app requests up to 24 recent images from ssl.pstatic.net and nng-phinf.pstatic.net. Subscription paths include the current channel ID. The request excludes messages and login credentials. Images stay in memory for about an hour.
 
 After confirmation, SHOWROOM requests up to 24 gift images from static.showroom-live.com. Only the public gift IDs and image sizes are sent. These requests exclude room IDs, chat and login credentials. Images stay in memory for about an hour.
+After confirmation, YouTube web chat requests up to 24 recent custom emoji from yt3.ggpht.com. The requests contain only public image identifiers and sizes. They exclude video IDs, messages and credentials. Images stay in memory for about an hour.
 
 The system keyring holds credentials unless the operator chooses session-only storage. The OBS pairing password stays in memory for the connection. Up to 5,000 chat events are retained in memory, with YouTube events removed after approximately 29 days. Twitch messages and official emotes expire after about 23 hours. Your own imported images are separate. Exiting the app clears the session. Clearing local history leaves the original platform messages intact. The operator can explicitly export one channel’s messages and is responsible for deleting the downloaded file. Redacted diagnostics contain environment information, states and counters. Syncing emotes contacts the selected providers. Twitch verifies your own channel for its custom emotes. Third-party directories receive only the public reference you choose to submit. The console never forwards Twitch or YouTube credentials or chat contents to those directories. Enabling release notices contacts this repository’s GitHub Releases endpoint.
 

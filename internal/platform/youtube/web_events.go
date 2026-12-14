@@ -9,8 +9,10 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/yticon"
 )
 
 type webText struct {
@@ -18,29 +20,60 @@ type webText struct {
 	Runs       []struct {
 		Text  string
 		Emoji *struct {
-			EmojiID   string
-			Shortcuts []string
+			EmojiID       string
+			Shortcuts     []string
+			IsCustomEmoji json.RawMessage
+			Image         json.RawMessage
 		}
 	}
 }
 
 func (t webText) String() string {
+	return t.render(nil, "")
+}
+
+func (t webText) render(message *chat.Event, prefix string) string {
 	if len(t.Runs) == 0 {
 		return t.SimpleText
 	}
 	var b strings.Builder
+	offset := 0
+	for _, ch := range prefix {
+		offset += utf16.RuneLen(ch)
+	}
 	for _, r := range t.Runs {
-		if r.Emoji == nil {
-			b.WriteString(r.Text)
-			continue
+		part := r.Text
+		if emoji := r.Emoji; emoji != nil {
+			part = emoji.EmojiID
+			if len(emoji.Shortcuts) > 0 {
+				part = emoji.Shortcuts[0]
+				if message != nil && string(emoji.IsCustomEmoji) == "true" && offset < 4096 && (message.Icons == nil || len(*message.Icons) < 8) {
+					addWebIcon(message, part, emoji.Image, offset)
+				}
+			}
 		}
-		if len(r.Emoji.Shortcuts) > 0 {
-			b.WriteString(r.Emoji.Shortcuts[0])
-		} else {
-			b.WriteString(r.Emoji.EmojiID)
+		b.WriteString(part)
+		if message != nil {
+			for _, ch := range part {
+				offset += utf16.RuneLen(ch)
+			}
 		}
 	}
 	return b.String()
+}
+
+// Optional image metadata must not suppress a valid text message.
+func addWebIcon(e *chat.Event, code string, raw json.RawMessage, offset int) {
+	var image struct{ Thumbnails []struct{ URL string } }
+	if len(raw) == 0 || len(raw) > 8192 || json.Unmarshal(raw, &image) != nil {
+		return
+	}
+	for _, thumbnail := range image.Thumbnails {
+		if file := yticon.File(code, thumbnail.URL); file != "" {
+			e.AddIconAt(code, file, offset)
+			return
+		}
+	}
 }
 
 type webItem struct {
@@ -155,7 +188,7 @@ func webChatAction(video string, a webAction, emit func(chat.Event)) {
 		if json.Unmarshal(data, &item) != nil || item.ID == "" || len(item.ID) > 490 || len(item.AuthorExternalChannelID) > 512 {
 			return
 		}
-		e := baseEvent(video, item.ID, item.AuthorExternalChannelID, item.AuthorName.String(), "", item.Message.String())
+		e := baseEvent(video, item.ID, item.AuthorExternalChannelID, item.AuthorName.String(), "", "")
 		e.Kind = kind
 		if stamp, err := strconv.ParseInt(item.TimestampUsec, 10, 64); err == nil && stamp > 0 && stamp < 253402300800000000 {
 			e.PublishedAt = time.UnixMicro(stamp).UTC()
@@ -174,7 +207,10 @@ func webChatAction(video string, a webAction, emit func(chat.Event)) {
 		}
 		e.Badges = badges.String()
 		switch kind {
+		case "text":
+			e.Text = item.Message.render(&e, "")
 		case "gift":
+			e.Text = item.Message.String()
 			if a.ReplaceChatItemAction != nil && a.ReplaceChatItemAction.TargetItemID != item.ID {
 				return
 			}
@@ -187,6 +223,8 @@ func webChatAction(video string, a webAction, emit func(chat.Event)) {
 			e.SourceUnits = item.PurchaseAmountText.String()
 			if kind == "super_sticker" {
 				e.Text = item.Sticker.Accessibility.AccessibilityData.Label
+			} else {
+				e.Text = item.Message.render(&e, "")
 			}
 		case "membership":
 			header := item.Header.LiveChatSponsorshipsHeaderRenderer
@@ -194,12 +232,19 @@ func webChatAction(video string, a webAction, emit func(chat.Event)) {
 				e.AuthorName = header.AuthorName.String()
 			}
 			texts := []string{}
-			for _, part := range []string{header.PrimaryText.String(), item.HeaderPrimaryText.String(), item.HeaderSubtext.String(), item.PrimaryText.String(), e.Text} {
+			for _, part := range []string{header.PrimaryText.String(), item.HeaderPrimaryText.String(), item.HeaderSubtext.String(), item.PrimaryText.String()} {
 				if part != "" {
 					texts = append(texts, part)
 				}
 			}
 			e.Text = strings.Join(texts, " · ")
+			prefix := e.Text
+			if prefix != "" {
+				prefix += " · "
+			}
+			if body := item.Message.render(&e, prefix); body != "" {
+				e.Text = prefix + body
+			}
 		}
 		emitEvent(e, emit)
 		return

@@ -122,20 +122,25 @@ namespace ChatViews {
     onError: (err: unknown) => void;
   let states: Status["chats"] = {};
   let history: ChatEvent[] = [];
-  // The configured link may be a short alias or an identity code. Only
-  // display a resolved number already present in the local chat history.
-  export function biliIconRoom(): string {
+  // Links can name a channel or a short alias. Only display the resolved
+  // room/video ID from the most recent uninterrupted chat history.
+  export function iconRoom(platform: "bilibili" | "youtube"): string {
     let room = "";
+    let protocol = "";
     for (let i = history.length - 1; i >= 0; i--) {
       const e = history[i];
-      if (e.platform !== "bilibili" || e.kind === "redacted") continue;
-      if (!e.roomID || (room && room !== e.roomID)) return "";
-      room = e.roomID;
+      if (e.platform !== platform || e.kind === "redacted") continue;
       if (
-        e.icons?.length &&
-        (e.protocol === "official" || e.protocol === "web")
+        !e.roomID ||
+        (room && room !== e.roomID) ||
+        (protocol && e.protocol !== protocol) ||
+        (e.protocol !== "web" &&
+          !(platform === "bilibili" && e.protocol === "official"))
       )
-        return room;
+        return "";
+      room = e.roomID;
+      protocol = e.protocol;
+      if (e.icons?.length) return room;
     }
     return "";
   }

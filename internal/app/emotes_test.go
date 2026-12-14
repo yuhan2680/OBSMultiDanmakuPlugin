@@ -70,6 +70,49 @@ func TestAcFunIconsRequireCurrentRoomAndDirectMode(t *testing.T) {
 	check("123")
 }
 
+func TestYouTubeIconsRequireCurrentWebVideo(t *testing.T) {
+	a := newLocalFixture(t)
+	cache := a.EmoteCache()
+	const video = "Video-ABC_1"
+	cfg := a.store.Settings()
+	target := &cfg.Targets[0]
+	if target.ID != "youtube" {
+		t.Fatal("unexpected default target")
+	}
+	save := func(mode, room string) {
+		t.Helper()
+		target.Mode, target.Room = mode, room
+		if err := a.store.Update(&cfg, nil, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	publish := func(room, mode string) {
+		e := chat.Event{Platform: "youtube", Kind: "text", RoomID: room, Protocol: mode, Text: ":cat:"}
+		e.AddIcon(e.Text, strings.Repeat("f", 72)+"=s48-c")
+		a.Events.Publish(e)
+	}
+	check := func(room string) {
+		t.Helper()
+		if _, err := a.YouTubeEmotes(t.Context(), cache, room); !errors.Is(err, emotes.ErrYouTubeIcons) {
+			t.Fatal(room, err)
+		}
+	}
+	save("official", video)
+	publish(video, "web")
+	check(video)
+	save("web", "Video-ABC_2")
+	check(video)
+	save("web", "@channel")
+	check("invalid")
+	publish("Video-ABC_2", "web")
+	check(video)
+	publish(video, "official")
+	check(video)
+	publish(video, "web")
+	a.resetEmotes()
+	check(video)
+}
+
 func TestBiliIconsRequireApprovedModeAndSession(t *testing.T) {
 	a := newLocalFixture(t)
 	cache := a.EmoteCache()

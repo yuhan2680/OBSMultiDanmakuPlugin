@@ -6,6 +6,8 @@ import (
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/emotes"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/twitch"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/youtube"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/yticon"
 )
 
 // Both operator commands and a completed OAuth exchange invalidate old readers.
@@ -58,6 +60,21 @@ func (a *App) BiliEmotes(ctx context.Context, cache *emotes.Cache, room string) 
 	icons := a.Events.RecentIcons("bilibili", room, mode, emotes.RecentIconLimit)
 	a.op.Unlock()
 	return cache.SyncBilibili(ctx, room, icons)
+}
+
+// Channel links resolve to a video at connection time. RecentIcons stops
+// at the first video or protocol change, including a new live on a channel.
+func (a *App) YouTubeEmotes(ctx context.Context, cache *emotes.Cache, video string) (emotes.Result, error) {
+	a.op.Lock()
+	t := a.store.Settings().Get("youtube")
+	if t.Mode != "web" || !youtube.ValidWebRoom(t.Room) || !yticon.ValidVideo(video) ||
+		(yticon.ValidVideo(t.Room) && t.Room != video) || a.emoteCache.Load() != cache {
+		a.op.Unlock()
+		return emotes.Result{}, emotes.ErrYouTubeIcons
+	}
+	icons := a.Events.RecentIcons("youtube", video, "web", emotes.RecentIconLimit)
+	a.op.Unlock()
+	return cache.SyncYouTube(ctx, video, icons)
 }
 
 // The room, protocol and profile must be current. RecentIcons accepts
