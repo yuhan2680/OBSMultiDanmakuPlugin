@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -45,17 +44,29 @@ func requestWithDecoder(ctx context.Context, address string, data []byte, decode
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return errors.New("平台暂时无法访问")
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return chat.ErrDataTransfer
 	}
 	defer resp.Body.Close()
+	if wait := chat.ResponseWait(resp.StatusCode, resp.Header.Get("Retry-After")); wait != nil {
+		return wait
+	}
 	if resp.StatusCode >= 500 {
-		return errors.New("平台服务暂时不可用")
+		return chat.ErrServiceBusy
 	}
 	if resp.StatusCode != 200 {
 		return fmt.Errorf("平台无法提供该房间的公开聊天（HTTP %d），请在网页核对：%w", resp.StatusCode, chat.ErrAction)
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, (2<<20)+1))
-	if err != nil || len(raw) > 2<<20 || decode(raw) != nil {
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return chat.ErrDataTransfer
+	}
+	if len(raw) > 2<<20 || decode(raw) != nil {
 		return protocolError
 	}
 	return nil
@@ -70,10 +81,18 @@ func dialWithClient(ctx context.Context, httpClient *http.Client, endpoint, orig
 	defer cancel()
 	ws, resp, err := websocket.Dial(connect, endpoint, &websocket.DialOptions{HTTPClient: httpClient, HTTPHeader: http.Header{"Origin": []string{origin}}})
 	if err != nil {
-		if resp != nil && resp.StatusCode >= 400 && resp.StatusCode < 500 {
-			return nil, protocolError
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
 		}
-		return nil, errors.New("无法连接聊天室")
+		if resp != nil {
+			if wait := chat.ResponseWait(resp.StatusCode, resp.Header.Get("Retry-After")); wait != nil {
+				return nil, wait
+			}
+			if resp.StatusCode >= 300 && resp.StatusCode < 500 {
+				return nil, protocolError
+			}
+		}
+		return nil, chat.ErrChatHandshake
 	}
 	ws.SetReadLimit(2 << 20)
 	return ws, nil

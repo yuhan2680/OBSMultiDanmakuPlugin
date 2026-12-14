@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/coder/websocket"
@@ -19,6 +20,64 @@ import (
 type fixtureTransport func(*http.Request) (*http.Response, error)
 
 func (f fixtureTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestPublicTransportRetry(t *testing.T) {
+	original := client
+	defer func() { client = original }()
+	for _, tc := range []struct {
+		status int
+		hint   string
+		want   error
+	}{
+		{0, "", chat.ErrDataTransfer}, {200, "", chat.ErrDataTransfer}, {403, "120", chat.ErrAction},
+		{429, "", chat.ErrAction}, {429, "99", chat.ErrLimited}, {503, "99", chat.ErrServiceBusy}, {500, "", chat.ErrServiceBusy},
+	} {
+		client = &http.Client{Transport: fixtureTransport(func(r *http.Request) (*http.Response, error) {
+			if tc.status == 0 {
+				return nil, errors.New("private provider response")
+			}
+			return &http.Response{StatusCode: tc.status, Header: http.Header{"Retry-After": {tc.hint}}, Body: io.NopCloser(iotest.ErrReader(io.ErrUnexpectedEOF))}, nil
+		})}
+		err := requestWithDecoder(t.Context(), "https://example.invalid/?private", nil, func([]byte) error { t.Fatal("decoded an incomplete response"); return nil })
+		if !errors.Is(err, tc.want) || strings.Contains(err.Error(), "private") {
+			t.Fatal(tc, err)
+		}
+		if _, d := chat.RetryInfo(err); (d > 90*time.Second) != (tc.hint == "99") {
+			t.Fatal(tc, err, d)
+		}
+	}
+}
+
+func TestPublicMalformedDataStops(t *testing.T) {
+	for _, body := range []string{"invalid json", strings.Repeat(" ", 2<<20) + "{}"} {
+		t.Run("bad response", func(t *testing.T) {
+			useFixtureClient(t, func(*http.Request) (*http.Response, error) {
+				return fixtureResponse(http.StatusOK, body), nil
+			})
+			var v struct{}
+			if err := request(t.Context(), "https://example.invalid", nil, &v); !errors.Is(err, chat.ErrAction) {
+				t.Fatal("malformed payload must not trigger a retry", err)
+			}
+		})
+	}
+}
+
+func TestChatGatewayRetryAfter(t *testing.T) {
+	for _, code := range []int{403, 429, 503} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Retry-After", "120")
+			http.Error(w, "private", code)
+		}))
+		ws, err := dialWithClient(t.Context(), srv.Client(), "ws"+strings.TrimPrefix(srv.URL, "http"), "https://example.invalid")
+		srv.Close()
+		if ws != nil || err == nil || strings.Contains(err.Error(), "private") {
+			t.Fatal(code, err)
+		}
+		if _, d := chat.RetryInfo(err); code == 403 && (!errors.Is(err, chat.ErrAction) || d != 0) || code != 403 && d < 110*time.Second {
+			t.Fatal(code, d, err)
+		}
+	}
+}
 
 func useFixtureClient(t *testing.T, transport fixtureTransport) {
 	t.Helper()

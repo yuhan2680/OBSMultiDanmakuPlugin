@@ -554,6 +554,14 @@ const englishCatalog: Record<string, string> = {
   "正在等待 NicoNico 评论流": "Waiting for NicoNico comments",
   "暂时无法读取直播间页面，请检查网络和链接，稍后自动重试":
     "Could not load the live page. Check the link and your connection. Retrying shortly.",
+  "暂时无法读取平台数据，请检查网络，稍后自动重试":
+    "Could not read the platform response. Check your connection. Retrying shortly.",
+  "暂时无法连接聊天室，稍后自动重试":
+    "Could not connect to chat. Retrying shortly.",
+  "平台服务暂时不可用，稍后自动重试":
+    "The platform is temporarily unavailable. Retrying later.",
+  "平台限流，将按平台要求等待后重试":
+    "Rate limited. Waiting for the platform’s retry window.",
   "无法识别这个直播间，请检查平台和观看链接":
     "Room not recognized. Check the platform and viewing link.",
   "请复制 YouTube 直播视频或频道链接":

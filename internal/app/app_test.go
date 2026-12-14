@@ -1,9 +1,13 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"net"
+	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
@@ -12,8 +16,62 @@ import (
 
 func TestRoomPageRetryHidesTransportDetails(t *testing.T) {
 	err := fmt.Errorf("private request URL: %w", chat.ErrRoomPage)
-	if got := safeDetail(err, "fallback"); got != chat.ErrRoomPage.Error() {
+	if got, _ := chatRetry(err, time.Second); got != chat.ErrRoomPage.Error() {
 		t.Errorf("unexpected retry detail %q", got)
+	}
+}
+
+func TestChatRetryDoesNotCapProviderInstruction(t *testing.T) {
+	wait := chat.ResponseWait(429, "90")
+	msg, delay := chatRetry(fmt.Errorf("private URL: %w", wait), 30*time.Second)
+	if delay < 85*time.Second || delay > 90*time.Second || strings.Contains(msg, "private") || !strings.Contains(msg, "限流") {
+		t.Fatal(delay, msg)
+	}
+	for _, err := range []error{chat.ErrWaiting, chat.ErrDataTransfer, chat.ResponseWait(503, "0")} {
+		if _, delay := chatRetry(err, 30*time.Second); delay != 30*time.Second {
+			t.Fatal(err, delay)
+		}
+	}
+}
+
+func TestChatProviderWaitAndCancellation(t *testing.T) {
+	for _, tc := range []struct {
+		id       string
+		cancelAt time.Duration
+		requests int
+		elapsed  time.Duration
+	}{
+		{"douyu", 0, 2, 120 * time.Second},
+		{"showroom", 3 * time.Second, 1, 3 * time.Second},
+		{"huya", 0, 1, 0}, // one broadcast approval, no unattended reconnect
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				a := &App{Events: chat.NewBuffer()}
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				var requests int
+				adapter := source{run: func(context.Context, chat.Config, func(chat.Event), func(string, string)) error {
+					requests++
+					if requests > 1 {
+						return chat.ErrEnded
+					}
+					return fmt.Errorf("private provider URL: %w", chat.ResponseWait(429, "120"))
+				}}
+				start := time.Now()
+				a.runChat(ctx, config.Target{ID: tc.id, Mode: "web"}, chat.Config{}, adapter, func(state, detail string) {
+					if strings.Contains(detail, "private") {
+						t.Fatal("provider URL was displayed")
+					}
+					if state == "RETRY_WAIT" && tc.cancelAt > 0 {
+						time.AfterFunc(tc.cancelAt, cancel)
+					}
+				})
+				if elapsed := time.Since(start); requests != tc.requests || elapsed != tc.elapsed {
+					t.Fatal(requests, elapsed)
+				}
+			})
+		})
 	}
 }
 

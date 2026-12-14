@@ -186,6 +186,16 @@ func TestProgramPageFailure(t *testing.T) {
 	}
 }
 
+func TestProgramRateLimitKeepsServerDeadline(t *testing.T) {
+	client := &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 429, Header: http.Header{"Retry-After": {"120"}}, Body: http.NoBody}, nil
+	})}
+	err := run(t.Context(), client, "lv123456", nil, func(string, string) {})
+	if detail, delay := chat.RetryInfo(err); !errors.Is(err, chat.ErrLimited) || delay < 115*time.Second || detail == "" {
+		t.Fatal(err, delay)
+	}
+}
+
 func TestUserBroadcastDiscovery(t *testing.T) {
 	const endpoint = "wss://a.live2.nicovideo.jp/unama/wsapi/v2/watch/456"
 	client := &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {

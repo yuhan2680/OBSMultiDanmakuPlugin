@@ -54,7 +54,7 @@ func run(ctx context.Context, client *http.Client, room string, emit func(chat.E
 	stop()
 	if err != nil {
 		if resp != nil {
-			return statusError(resp.StatusCode)
+			return statusError(resp)
 		}
 		return errNetwork
 	}
@@ -96,7 +96,11 @@ func validEndpoint(raw, scheme, prefix string) bool {
 	return strings.HasSuffix(host, ".live.nicovideo.jp") || strings.HasSuffix(host, ".live2.nicovideo.jp")
 }
 
-func statusError(code int) error {
+func statusError(resp *http.Response) error {
+	code := resp.StatusCode
+	if wait := chat.ResponseWait(code, resp.Header.Get("Retry-After")); wait != nil {
+		return wait
+	}
 	switch {
 	case code == 429:
 		return fmt.Errorf("Niconico 暂时限制请求频率：%w", chat.ErrLimited)
@@ -123,7 +127,7 @@ func get(ctx context.Context, client *http.Client, raw string) (io.ReadCloser, e
 	}
 	if resp.StatusCode != 200 {
 		resp.Body.Close()
-		return nil, statusError(resp.StatusCode)
+		return nil, statusError(resp)
 	}
 	return resp.Body, nil
 }

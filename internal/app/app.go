@@ -809,24 +809,29 @@ func (a *App) runChat(ctx context.Context, t config.Target, c chat.Config, adapt
 			report("ACTION_REQUIRED", "请在房间旁点击「核对并连接」，确认本场已获平台书面许可")
 			return
 		}
-		report("RETRY_WAIT", safeDetail(err, "聊天连接中断，稍后自动重连"))
-		delay := backoff + time.Duration(rand.Int64N(int64(backoff/4)))
-		if errors.Is(err, chat.ErrWaiting) {
-			delay = 30 * time.Second
-		}
+		detail, delay := chatRetry(err, backoff)
+		report("RETRY_WAIT", detail)
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(min(delay, 30*time.Second)):
+		case <-time.After(delay):
 		}
 		backoff = min(backoff*2, 30*time.Second)
 	}
 }
 
-func safeDetail(err error, fallback string) string {
-	if errors.Is(err, chat.ErrRoomPage) {
-		return chat.ErrRoomPage.Error()
+func chatRetry(err error, backoff time.Duration) (string, time.Duration) {
+	delay := min(backoff+time.Duration(rand.Int64N(int64(backoff/4))), 30*time.Second)
+	if errors.Is(err, chat.ErrWaiting) {
+		delay = 30 * time.Second
 	}
+	if detail, wait := chat.RetryInfo(err); detail != "" {
+		return detail, max(delay, wait)
+	}
+	return safeDetail(err, "聊天连接中断，稍后自动重连"), delay
+}
+
+func safeDetail(err error, fallback string) string {
 	if errors.Is(err, chat.ErrAction) || errors.Is(err, chat.ErrEnded) || errors.Is(err, chat.ErrWaiting) || errors.Is(err, chat.ErrLimited) || errors.Is(err, config.ErrVault) {
 		return err.Error()
 	}
