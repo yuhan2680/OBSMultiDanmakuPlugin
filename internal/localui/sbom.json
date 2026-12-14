@@ -1165,6 +1165,33 @@
     },
     {
       "type": "library",
+      "name": "golang.org/x/image",
+      "version": "v0.49.0",
+      "bom-ref": "golang.org/x/image@v0.49.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "multistream:scope",
+          "value": "direct"
+        },
+        {
+          "name": "multistream:targets",
+          "value": "windows/amd64,windows/arm64"
+        },
+        {
+          "name": "go:module:h1",
+          "value": "h1:Qtqdy1fMtVp/Lg1555q6Xv/m6KmImY62ehi5b+qsbxI="
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "golang.org/x/net",
       "version": "v0.65.0",
       "bom-ref": "golang.org/x/net@v0.65.0",
@@ -1730,6 +1757,12 @@
       ]
     },
     {
+      "ref": "golang.org/x/image@v0.49.0",
+      "dependsOn": [
+        "go@go1.26.12"
+      ]
+    },
+    {
       "ref": "golang.org/x/net@v0.65.0",
       "dependsOn": [
         "go@go1.26.12",
@@ -1813,6 +1846,7 @@
         "github.com/orzogc/acfundanmu@v0.0.0-20261022015900-61914a0a3099",
         "github.com/zalando/go-keyring@v0.2.8",
         "go@go1.26.12",
+        "golang.org/x/image@v0.49.0",
         "golang.org/x/net@v0.65.0",
         "golang.org/x/oauth2@v0.38.0",
         "golang.org/x/sys@v0.51.0",

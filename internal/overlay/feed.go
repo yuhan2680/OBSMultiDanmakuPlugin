@@ -18,6 +18,10 @@ type line struct {
 	seq                                 uint64
 	body, platform, author, room, stamp string
 	received                            time.Time
+	// Keep the adapter's validated positions relative to the original body.
+	contentStart           int
+	protocol, kind, emotes string
+	icons                  *chat.NativeIcons
 }
 type history struct {
 	ring       [historyLimit]line
@@ -107,10 +111,19 @@ func format(e chat.Event) line {
 	if units := strings.TrimSpace(cleanText(e.SourceUnits)); units != "" {
 		details = append(details, units)
 	}
+	contentStart := 0
 	if len(details) > 0 {
+		n := len(body)
 		body = "[" + strings.Join(details, " · ") + "] " + body
+		contentStart = len(body) - n
 	}
-	return line{eventID: e.EventID, text: stamp + "[" + sourceNames[e.Platform] + "] " + author + "　" + body, body: body, platform: e.Platform, author: author, room: cleanText(e.RoomID), stamp: strings.TrimSpace(stamp), received: e.ReceivedAt}
+	row := line{eventID: e.EventID, text: stamp + "[" + sourceNames[e.Platform] + "] " + author + "　" + body,
+		body: body, platform: e.Platform, author: author, room: cleanText(e.RoomID), stamp: strings.TrimSpace(stamp), received: e.ReceivedAt,
+		contentStart: contentStart, protocol: e.Protocol, kind: e.Kind, icons: e.Icons}
+	if e.Platform == "kick" {
+		row.emotes = e.Emotes
+	}
+	return row
 }
 
 type feed struct {

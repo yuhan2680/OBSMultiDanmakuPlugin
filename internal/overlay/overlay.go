@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/emotes"
 )
 
 var ids = []string{"youtube", "bilibili", "twitch", "bili-twitch", "youtube-bilibili", "youtube-twitch", "youtube-bilibili-twitch"}
@@ -77,7 +78,13 @@ type driver interface {
 type Manager struct{ backend driver }
 
 func New(events *chat.Buffer, settingsDir string) *Manager {
-	return &Manager{newDriver(events, settingsDir)}
+	return NewWithEmotes(events, settingsDir, nil)
+}
+
+type emoteSource func() *emotes.Cache
+
+func NewWithEmotes(events *chat.Buffer, settingsDir string, current emoteSource) *Manager {
+	return &Manager{newDriver(events, settingsDir, current)}
 }
 func (m *Manager) Status() Status { return m.backend.status() }
 func (m *Manager) Set(id string, o Options) error {

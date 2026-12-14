@@ -9,7 +9,7 @@ import (
 
 type unavailable struct{}
 
-func newDriver(*chat.Buffer, string) driver { return unavailable{} }
+func newDriver(*chat.Buffer, string, emoteSource) driver { return unavailable{} }
 func (unavailable) status() Status {
 	return Status{Windows: map[string]WindowState{}, Monitors: []Monitor{}}
 }

@@ -86,8 +86,10 @@ func New(store *config.Store, launch func(string) error) *App {
 func NewAtPort(store *config.Store, launch func(string) error, port int) *App {
 	ctx, cancel := context.WithCancel(context.Background())
 	a := &App{op: make(commandLock, 1), setups: map[string]SetupStatus{}, root: ctx, cancel: cancel, store: store, uiPort: port, engine: media.New(), Events: chat.NewBuffer(), jobs: map[string]*job{}, states: map[string]State{}, setupErrors: map[string]string{}, launch: launch}
-	a.Overlay = overlay.New(a.Events, store.Directory())
 	a.emoteCache.Store(emotes.New())
+	// The desktop thread must never wait for a.op: config updates can
+	// synchronously close the last pane while holding that lock.
+	a.Overlay = overlay.NewWithEmotes(a.Events, store.Directory(), a.emoteCache.Load)
 	a.creators = make(map[string]*creatorSession)
 	a.creatorStatus = make(map[string]CreatorStatus)
 	a.autoJobs = map[string]bool{}

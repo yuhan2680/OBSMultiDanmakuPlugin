@@ -81,6 +81,7 @@
   "go.yaml.in/yaml/v3": {"version": "v3.0.5", "sum": "h1:N6y/pJk8buWs9NY5ERU2HSMfm+IuD/OtfdAnq6kESPw=", "usage": "graph-only", "licenses": ["Apache-2.0", "MIT"]},
   "golang.org/x/crypto": {"version": "v0.61.0", "sum": "h1:+NM0C+V6ik1W6g+IfnOCluS/oMe9xRcsUPWL5QRmLqU=", "usage": "indirect", "licenses": ["BSD-3-Clause"]},
   "golang.org/x/mod": {"version": "v0.43.0", "sum": "h1:MFuq5J6s35W9D3IjkwyWc9vHh0nENOrt5K8Iof4ofmg=", "usage": "graph-only", "licenses": ["BSD-3-Clause"]},
+  "golang.org/x/image": {"version": "v0.49.0", "sum": "h1:Qtqdy1fMtVp/Lg1555q6Xv/m6KmImY62ehi5b+qsbxI=", "usage": "direct", "licenses": ["BSD-3-Clause"]},
   "golang.org/x/net": {"version": "v0.65.0", "sum": "h1:NiZK95UyWpPSIeZVsl5H2z+a8qIkbdgqW0FklA2Bpmw=", "usage": "direct", "licenses": ["BSD-3-Clause"]},
   "golang.org/x/oauth2": {"version": "v0.38.0", "sum": "h1:uW7XQbcu1eoiQS7uMJvLOjPMl04bTbmY1VeRPxvbspI=", "usage": "direct", "licenses": ["BSD-3-Clause"]},
   "golang.org/x/sync": {"version": "v0.25.0", "sum": "h1:dJnifr0nMV8/SBnBvdo4eSGGnrc3O4FFx6IqvtLcmRs=", "usage": "graph-only", "licenses": ["BSD-3-Clause"]},

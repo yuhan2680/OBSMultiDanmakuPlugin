@@ -1237,8 +1237,8 @@ const englishCatalog: Record<string, string> = {
   "操作校验失败，请刷新控制台": "Refresh the console and retry.",
   平台限流: "The platform is rate limiting requests.",
   表情包: "Emote packs",
-  "只在手动加载时连接所选服务，图片保存在本次运行内存中。":
-    "The selected service is contacted only when you load its pack. Images stay in memory for this session.",
+  "手动加载后，图片保存在本次运行的内存里。Windows 私有悬浮窗会显示静态表情，允许采集时保留文字。":
+    "Images you load stay in memory for this session. Private Windows overlays show still emotes. Overlays with capture enabled keep the original text.",
   加载公共表情包: "Load global emotes",
   清除本机表情包: "Clear cached emotes",
   "已缓存 {0} 个表情，{1} 个未载入。": "Cached {0} emotes. Skipped {1}.",

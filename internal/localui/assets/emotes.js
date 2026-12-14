@@ -240,7 +240,7 @@ var EmotePacks;
     function settings(parent, repaint) {
         const expected = EmotePacks.session;
         const section = group(parent, I18n.t("表情包"));
-        section.append(node("p", "help", I18n.t("只在手动加载时连接所选服务，图片保存在本次运行内存中。")));
+        section.append(node("p", "help", I18n.t("手动加载后，图片保存在本次运行的内存里。Windows 私有悬浮窗会显示静态表情，允许采集时保留文字。")));
         const source = node("select");
         for (const [key, name] of Object.entries(providers))
             source.add(new Option(name, key));

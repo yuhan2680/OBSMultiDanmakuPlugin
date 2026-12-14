@@ -3024,6 +3024,7 @@ go go1.26.12 / src/vendor/golang.org/x/net/LICENSE
 go go1.26.12 / src/vendor/golang.org/x/sys/LICENSE
 go go1.26.12 / src/vendor/golang.org/x/text/LICENSE
 golang.org/x/crypto v0.61.0 / LICENSE
+golang.org/x/image v0.49.0 / LICENSE
 golang.org/x/net v0.65.0 / LICENSE
 golang.org/x/oauth2 v0.38.0 / LICENSE
 golang.org/x/sys v0.51.0 / LICENSE
@@ -3063,6 +3064,7 @@ go go1.26.12 / src/vendor/golang.org/x/net/PATENTS
 go go1.26.12 / src/vendor/golang.org/x/sys/PATENTS
 go go1.26.12 / src/vendor/golang.org/x/text/PATENTS
 golang.org/x/crypto v0.61.0 / PATENTS
+golang.org/x/image v0.49.0 / PATENTS
 golang.org/x/net v0.65.0 / PATENTS
 golang.org/x/sys v0.51.0 / PATENTS
 golang.org/x/text v0.45.0 / PATENTS
@@ -3738,6 +3740,13 @@ Copyright 2016 The Go Authors. All rights reserved.
 Copyright 2017 The Go Authors. All rights reserved.
 Copyright 2018 The Go Authors. All rights reserved.
 Copyright 2025 The Go Authors. All rights reserved.
+
+golang.org/x/image v0.49.0 / source file copyright notices
+
+Copyright 2011 The Go Authors. All rights reserved.
+Copyright 2014 The Go Authors. All rights reserved.
+Copyright 2015 The Go Authors. All rights reserved.
+Copyright 2016 The Go Authors. All rights reserved.
 
 golang.org/x/net v0.65.0 / source file copyright notices
 

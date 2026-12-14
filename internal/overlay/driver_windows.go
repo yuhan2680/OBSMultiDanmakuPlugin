@@ -54,20 +54,23 @@ type pane struct {
 	surface              *surface
 	painting             bool
 	order                orderState
+	art                  *artwork
 }
 type desktop struct {
-	driver      *winDriver
-	buffer      source
-	feed        *feed
-	windows     map[string]*pane
-	layout      map[string]geometry
-	layoutPath  string
-	layoutValid bool
-	warning     string
-	hotkey      bool
-	raiseHotkey bool
-	lastOrder   time.Time
-	restore     map[string]Options
+	driver        *winDriver
+	buffer        source
+	feed          *feed
+	currentEmotes emoteSource
+	art           *artwork
+	windows       map[string]*pane
+	layout        map[string]geometry
+	layoutPath    string
+	layoutValid   bool
+	warning       string
+	hotkey        bool
+	raiseHotkey   bool
+	lastOrder     time.Time
+	restore       map[string]Options
 	// Hidden native smoke tests exercise the same window procedure and handles.
 	show bool
 }
@@ -78,13 +81,18 @@ type target struct {
 
 var handles sync.Map
 
-func newDriver(events *chat.Buffer, dir string) driver { return newWindows(events, dir, true) }
+func newDriver(events *chat.Buffer, dir string, current emoteSource) driver {
+	return startDesktop(events, dir, true, current)
+}
 func newWindows(events source, dir string, show bool) *winDriver {
+	return startDesktop(events, dir, show, nil)
+}
+func startDesktop(events source, dir string, show bool, current emoteSource) *winDriver {
 	w := &winDriver{ready: make(chan struct{}), done: make(chan struct{}), commands: make(chan func(*desktop), 1)}
-	go w.loop(events, dir, show)
+	go w.loop(events, dir, show, current)
 	return w
 }
-func (w *winDriver) loop(events source, dir string, show bool) {
+func (w *winDriver) loop(events source, dir string, show bool, current emoteSource) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	defer close(w.done)
@@ -107,6 +115,7 @@ func (w *winDriver) loop(events source, dir string, show bool) {
 	path := filepath.Join(dir, "overlay-geometry.json")
 	layout, err := loadLayout(path)
 	d := &desktop{driver: w, buffer: events, windows: map[string]*pane{}, layout: layout, layoutPath: path, layoutValid: err == nil, show: show}
+	d.currentEmotes = current
 	if err != nil {
 		d.warning = err.Error()
 	}
@@ -272,6 +281,10 @@ func (d *desktop) remove(id string) {
 	handles.Delete(p.hwnd)
 	destroyWindow.Call(p.hwnd)
 	p.surface.close()
+	if d.art != nil && !d.hasPrivatePane() {
+		d.art.close()
+		d.art = nil
+	}
 	if len(d.windows) == 0 {
 		if d.hotkey {
 			unregisterHotkey.Call(d.driver.host, hotkeyEdit)
@@ -349,8 +362,9 @@ func (d *desktop) apply(id string, o Options) error {
 	if visual == nil && !o.AllowCapture {
 		visual = privateStyle(o, id)
 	}
-	if p != nil && (p.visual == nil) != (visual == nil) {
+	if p != nil && ((p.visual == nil) != (visual == nil) || (p.art != nil && o.AllowCapture)) {
 		// User32 requires a fresh layered surface when switching rendering APIs.
+		// Never expose a frame containing private pictures during a transition.
 		d.remove(id)
 		p = nil
 	}
@@ -508,6 +522,7 @@ func (d *desktop) update() {
 	if d.feed == nil {
 		return
 	}
+	d.updateArtwork()
 	for _, p := range d.windows {
 		if d.expired(p) {
 			continue

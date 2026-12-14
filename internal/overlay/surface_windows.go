@@ -20,6 +20,7 @@ type surface struct {
 	w, h                 int
 	dc, bitmap, previous uintptr
 	pixels               []uint32
+	images               []placement
 }
 
 func newSurface(w, h int) *surface {
@@ -39,7 +40,7 @@ func newSurface(w, h int) *surface {
 		return nil
 	}
 	previous, _, _ := selectObject.Call(dc, bmp)
-	return &surface{w, h, dc, bmp, previous, unsafe.Slice((*uint32)(bits), w*h)}
+	return &surface{w: w, h: h, dc: dc, bitmap: bmp, previous: previous, pixels: unsafe.Slice((*uint32)(bits), w*h)}
 }
 func (s *surface) close() {
 	if s == nil {
@@ -128,6 +129,7 @@ func (s *surface) alpha(style *Style, bg uint32, dpi int) {
 type span struct {
 	text  string
 	color uint32
+	art   *picture
 }
 
 func parts(l line, s *Style) []span {
@@ -141,15 +143,15 @@ func parts(l line, s *Style) []span {
 		color = s.Twitch
 	}
 	label := "[" + sourceNames[l.platform] + "] "
-	v := []span{{label, hex(color)}}
+	v := []span{{text: label, color: hex(color)}}
 	if s.ShowTime && l.stamp != "" {
-		v = append(v, span{l.stamp + " ", hex(s.Time)})
+		v = append(v, span{text: l.stamp + " ", color: hex(s.Time)})
 	}
 	if s.ShowRoom && !s.Compact && l.room != "" {
-		v = append(v, span{l.room + " ", hex(s.Time)})
+		v = append(v, span{text: l.room + " ", color: hex(s.Time)})
 	}
 	if l.author != "" {
-		v = append(v, span{l.author + " ", hex(s.Author)})
+		v = append(v, span{text: l.author + " ", color: hex(s.Author)})
 	}
 	return v
 }
@@ -191,41 +193,62 @@ func aligned(left, right, w int, mode string) int {
 		return left
 	}
 }
-func drawSpans(dc uintptr, spans []span, x, y, right, lineHeight int, bg uint32, fade float64, s *Style) {
+func (p *pane) drawSpans(dc uintptr, spans []span, x, y, left, right, bottom, lineHeight int, bg uint32, fade float64, s *Style) {
 	for _, part := range spans {
 		if x >= right {
 			break
 		}
+		if part.art != nil && part.art.preview != nil && !p.opts.AllowCapture && p.art != nil {
+			if x+lineHeight > left {
+				p.surface.images = append(p.surface.images, placement{part.art.preview, x, y, left, right, bottom, lineHeight, fade})
+			}
+			x += lineHeight
+			continue
+		}
 		w := width(dc, part.text)
-		styledText(dc, part.text, rect{int32(x), int32(y), int32(min(right, x+w+1)), int32(y + lineHeight)}, mix(part.color, bg, fade), bg, s)
+		styledText(dc, part.text, rect{int32(x), int32(y), int32(min(right, x+w+1)), int32(min(bottom, y+lineHeight))}, mix(part.color, bg, fade), bg, s)
 		x += w
 	}
 }
+func fitText(dc uintptr, u []uint16, available int, empty bool) int {
+	if len(u) == 0 || available <= 0 {
+		return 0
+	}
+	var fit int32
+	var dimensions point
+	r, _, _ := textExtent.Call(dc, uintptr(unsafe.Pointer(&u[0])), uintptr(len(u)), uintptr(available), uintptr(unsafe.Pointer(&fit)), 0, uintptr(unsafe.Pointer(&dimensions)))
+	if r == 0 || fit == 0 && !empty {
+		return 0
+	}
+	n := min(max(int(fit), 1), len(u))
+	if n < len(u) && u[n-1] >= 0xd800 && u[n-1] <= 0xdbff {
+		if n == 1 {
+			if !empty {
+				return 0
+			}
+			n++
+		} else {
+			n--
+		}
+	}
+	if n < len(u) {
+		for k := n - 1; k > n/2; k-- {
+			if u[k] == ' ' {
+				n = k + 1
+				break
+			}
+		}
+	}
+	return n
+}
+
 func wrapped(dc uintptr, text string, available, maxLines int) []string {
 	u := utf16.Encode([]rune(text))
 	result := make([]string, 0, 2)
 	for len(u) > 0 && len(result) < maxLines {
-		var fit int32
-		var dimensions point
-		r, _, _ := textExtent.Call(dc, uintptr(unsafe.Pointer(&u[0])), uintptr(len(u)), uintptr(available), uintptr(unsafe.Pointer(&fit)), 0, uintptr(unsafe.Pointer(&dimensions)))
-		if r == 0 {
+		n := fitText(dc, u, available, true)
+		if n == 0 {
 			break
-		}
-		n := min(max(int(fit), 1), len(u))
-		if n < len(u) && u[n-1] >= 0xd800 && u[n-1] <= 0xdbff {
-			if n == 1 {
-				n++
-			} else {
-				n--
-			}
-		}
-		if n < len(u) {
-			for k := n - 1; k > n/2; k-- {
-				if u[k] == ' ' {
-					n = k + 1
-					break
-				}
-			}
 		}
 		result = append(result, string(utf16.Decode(u[:n])))
 		u = u[n:]
@@ -312,6 +335,7 @@ func (p *pane) richPaint() bool {
 	// Complete all pending GDI writes before reading DIB memory for compositing.
 	flushGDI.Call()
 	buf.alpha(s, bg, d)
+	buf.compositeImages()
 	return buf.present(p.hwnd, s.Opacity)
 }
 func (p *pane) drawList(dc uintptr, now time.Time, left, top, right, bottom, lh, d int, bg uint32, s *Style) {
@@ -328,7 +352,7 @@ func (p *pane) drawList(dc uintptr, now time.Time, left, top, right, bottom, lh,
 			}
 			fade = max(0, 1-float64(rest)/float64(600*time.Millisecond))
 		}
-		rows := wrapped(dc, l.body, max(1, right-left), max(1, (bottom-top)/lh))
+		rows := p.bodyRows(dc, l, hex(s.Text), max(1, right-left), max(1, (bottom-top)/lh), lh)
 		if len(rows) == 0 {
 			continue
 		}
@@ -343,7 +367,7 @@ func (p *pane) drawList(dc uintptr, now time.Time, left, top, right, bottom, lh,
 			size += width(dc, v.text)
 		}
 		if start >= top {
-			drawSpans(dc, parts, aligned(left, right, size, s.Align), start, right, lh, bg, fade, s)
+			p.drawSpans(dc, parts, aligned(left, right, size, s.Align), start, left, right, bottom, lh, bg, fade, s)
 		}
 		for _, body := range rows {
 			start += lh
@@ -353,8 +377,8 @@ func (p *pane) drawList(dc uintptr, now time.Time, left, top, right, bottom, lh,
 			if start >= bottom {
 				break
 			}
-			x := aligned(left, right, width(dc, body), s.Align)
-			styledText(dc, body, rect{int32(x), int32(start), int32(right), int32(min(start+lh, bottom))}, mix(hex(s.Text), bg, fade), bg, s)
+			x := aligned(left, right, body.width, s.Align)
+			p.drawSpans(dc, body.parts, x, start, left, right, bottom, lh, bg, fade, s)
 		}
 		y -= gap
 	}
@@ -394,10 +418,21 @@ func (p *pane) drawFlights(dc uintptr, now time.Time, left, top, right, bottom, 
 		if start.Sub(now) > 2*time.Second || len(p.flights) >= s.Limit {
 			continue
 		}
-		v := append(parts(ev, s), span{ev.body, hex(s.Text)})
+		v := parts(ev, s)
+		if body := p.messageParts(ev, hex(s.Text)); len(body) > 0 {
+			v = append(v, body...)
+		} else {
+			v = append(v, span{text: ev.body, color: hex(s.Text)})
+		}
 		w := 0
 		for _, part := range v {
-			w += width(dc, part.text)
+			space := width(dc, part.text)
+			if part.art != nil {
+				// A pack can expire mid-flight. Keep the lane clear for the
+				// original text even when the thumbnail was already decoded.
+				space = max(lh, space)
+			}
+			w += space
 		}
 		p.flights = append(p.flights, flight{v, w, slot, start})
 		p.trackFree[slot] = start.Add(time.Duration(float64(w+lh) / speed * float64(time.Second)))
@@ -411,7 +446,7 @@ func (p *pane) drawFlights(dc uintptr, now time.Time, left, top, right, bottom, 
 		}
 		active = append(active, f)
 		if dist >= 0 {
-			drawSpans(dc, f.parts, x, top+f.row*lh, right, lh, bg, 0, s)
+			p.drawSpans(dc, f.parts, x, top+f.row*lh, left, right, bottom, lh, bg, 0, s)
 		}
 	}
 	clear(p.flights[len(active):])

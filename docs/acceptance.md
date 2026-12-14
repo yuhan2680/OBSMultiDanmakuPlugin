@@ -167,6 +167,12 @@ Chrome 和 Edge 各两轮检查本机表情在连续中文、未知代码、图�
 - Chrome 和 Edge 用三种语言验证加载前确认、取消和原文回退。由官方事件与网页只读协议产生的图片只能在对应消息中显示，导出的聊天不含图片路径或缓存编号。
 
 
+### Windows 私有悬浮窗表情
+
+在本机 Windows x64 使用隐藏窗口和真实图层绘制路径，检查列表、飞行弹幕、窄行换行、淡出、透明度、同码换图和清空缓存。切到允许采集后检查原图像素不再出现。测试同时核对窗口采集标记，未截取用户桌面。[示例画面与使用范围](overlay.md#在悬浮窗里看表情)
+
+本机样本覆盖 Twitch、哔哩哔哩、YouTube、Kick、AcFun、CHZZK、SHOWROOM、Altstream、Owncast、7TV、BetterTTV、FFZ 和自行导入的图片。检查了跨房间、协议与文本位置匹配，图片格式覆盖 PNG、JPEG、GIF、静态和动画 WebP。动画 WebP 只解码[第一帧](https://developers.google.com/speed/webp/docs/riff_container#anmf)，校验帧尺寸、画布和截断输入。新加载包、切换方案或过期后重新核对缓存版本。这里验证的是本地绘图，真实频道能否提供相应图片取决于所选协议和授权。
+
 ### Twitch 原生表情位置
 
 按 [EventSub 的消息片段](https://dev.twitch.tv/docs/eventsub/reference/chat/)与 [IRC 的 emotes 位置标签](https://dev.twitch.tv/docs/chat/irc/)构造本机样本。IRC 的起止位置按 Unicode 码点换算为页面索引，包含非 BMP 字符的样本参考 [Twitch 开发者讨论](https://discuss.dev.twitch.com/t/cant-calculate-offset-from-the-emotes-tag-if-the-message-contains-emojis/28414)。测试覆盖同名不同编号、同一表情多次出现、手打文字、订阅通知前缀、动作消息、错误位置、匿名消息和单条上限。Chrome、Edge 各两轮检查宽屏、窄屏、公共及频道表情、图片失效回退。未调用实际主播账号。
@@ -260,7 +266,7 @@ Chrome 和 Edge 各两轮通过本机事件流核对连击更新。等待 1.95 �
 
 ### 当前依赖复核
 
-[许可与发布检查](release-audit.md)记录了六个目标的 48 个发行模块、Go 运行时及 YouTube 协议文件。CycloneDX 1.5 的官方 JSON Schema 验证通过，50 项均能从主程序追溯。另行核对了 56 个未参与构建的模块，其中一个旧版本缺少许可声明，已限制其进入发行程序。
+[许可与发布检查](release-audit.md)记录了六个目标的 49 个发行模块、Go 运行时及 YouTube 协议文件。CycloneDX 1.5 的官方 JSON Schema 验证通过，51 项均能从主程序追溯。另行核对了 56 个未参与构建的模块，其中一个旧版本缺少许可声明，已限制其进入发行程序。
 
 ## 前次 TODO 验收（2026-12-07）
 

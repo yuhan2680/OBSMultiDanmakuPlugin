@@ -107,6 +107,7 @@ func (c *Cache) Close() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	clear(c.packs)
+	c.revision++
 }
 func (c *Cache) list() []Item {
 	var out = []Item{}
@@ -169,6 +170,23 @@ func (c *Cache) Image(src, id string) (Asset, bool) {
 	defer c.mu.Unlock()
 	c.expireLocked(time.Now())
 	a, ok := c.packs[src].images[id]
+	return a, ok
+}
+
+// CachedImage reads only the catalog revision the overlay matched. It never
+// downloads a missing image or resolves a name in a replacement catalog.
+func (c *Cache) CachedImage(item Item, revision uint64) (Asset, bool) {
+	key := item.Provider
+	if item.Channel {
+		key = channelKey(key, item.Platform)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.expireLocked(time.Now())
+	if c.revision != revision {
+		return Asset{}, false
+	}
+	a, ok := c.packs[key].images[item.ID]
 	return a, ok
 }
 func (c *Cache) Clear() error {
