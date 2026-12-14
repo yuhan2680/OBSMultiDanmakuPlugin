@@ -14,6 +14,8 @@
 
 ### 下载文件核对
 
+便携包内的使用说明、图片和扩展可直接从解压目录访问。构建说明引用的源文件如只收录在 `source.zip` 中，链接会指向 GitHub 上对应提交的文件。离线时请解压 `source.zip`。打包测试会逐项检查本地文档链接和源码路径。
+
 [日常构建](../.github/workflows/check.yml)和[发布流程](../.github/workflows/release.yml)使用[固定版本和摘要](../scripts/release-versions.json)的 hoshi-build。构建时回读每个程序中的 Git 提交、工作区状态、架构与编译器，核对六个程序的描述文件、`SHA256SUMS`、两份 Windows ZIP 及各自校验文件。验证 ZIP 时对照 Git 归档核对全部内容，含对应源码、启动脚本和许可。可在本机[独立重做](build.md#检查整套下载文件)。
 
 只有 [Release 发布事件](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#release)触发上传。以事件提交构建，读写权限分配给独立的上传任务。上传前重新检查全部文件，核对标签仍指向该提交，按 Release 编号读取[附件列表](https://docs.github.com/en/rest/releases/assets#list-release-assets)。保留其他附件，已上传且大小、摘要一致的文件直接跳过。若有同名冲突、缺少摘要或存在上传残件，先由发布者核实。补齐缺少的文件后，重新核对远端的大小和摘要。流程不删除已有附件。

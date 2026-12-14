@@ -4,10 +4,14 @@ import io
 import json
 import os
 from pathlib import Path
+import posixpath
+import re
 import struct
 import tempfile
 import unittest
 from unittest import mock
+from urllib.parse import unquote, urlsplit
+import zipfile
 
 import package_portable as portable
 from publish_release import missing, publish
@@ -22,6 +26,48 @@ def asset(name, data):
 
 
 class Files(unittest.TestCase):
+    def test_documentation_in_portable_archive(self):
+        commit = portable.git("rev-parse", "HEAD").decode("ascii").strip()
+        source = portable.source_archive(commit)
+        files = portable.common_files(source, commit)
+        self.assertEqual(files["source.zip"], source)
+        prefix = f"{portable.REPOSITORY}/blob/{commit}/"
+        with zipfile.ZipFile(io.BytesIO(source)) as tree:
+            names = set(tree.namelist())
+        for name, data in files.items():
+            if not name.endswith(".md"):
+                continue
+            text = data.decode("utf-8")
+            links = re.findall(r"\]\(([^)\s]+)\)", text) + re.findall(r'<img\b[^>]*\bsrc="([^"]+)"', text)
+            for link in links:
+                with self.subTest(document=name, link=link):
+                    url = urlsplit(link)
+                    if link.startswith(prefix):
+                        target = unquote(urlsplit(link[len(prefix):]).path)
+                        self.assertIn(target, names)
+                    elif not url.scheme and not url.netloc and url.path:
+                        target = posixpath.normpath(posixpath.join(posixpath.dirname(name), unquote(url.path)))
+                        self.assertIn(target, files)
+
+    def test_portable_guide_links(self):
+        included = {"README.md", "docs/rooms.md", "extras/browser-chat/README.md"}
+        archived = included | {"go.mod", ".github/workflows/check.yml", "proto/测试 page.md"}
+        original = (
+            "[首页](../README.md) [扩展](../extras/browser-chat/README.md#install) "
+            "[站点](https://example.org/../file) [帮助](rooms.md)\n"
+            "[源码](../go.mod#L5) [工作流](../.github/workflows/check.yml) "
+            "[例子](../proto/测试%20page.md?plain=1#example)"
+        )
+        result = portable.guide_links("docs/build.md", original.encode(), included, archived, SHA).decode()
+        prefix = f"{portable.REPOSITORY}/blob/{SHA}/"
+        self.assertEqual(result.splitlines()[0], original.splitlines()[0])
+        self.assertEqual(result.splitlines()[1],
+                         f"[源码]({prefix}go.mod#L5) [工作流]({prefix}.github/workflows/check.yml) "
+                         f"[例子]({prefix}proto/%E6%B5%8B%E8%AF%95%20page.md?plain=1#example)")
+        for path in ("../missing.go", "../../go.mod"):
+            with self.assertRaisesRegex(ValueError, "broken local link"):
+                portable.guide_links("docs/build.md", f"[test]({path})".encode(), included, archived, SHA)
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -52,7 +98,10 @@ class Files(unittest.TestCase):
         for tz, crlf in (("JST-9", "true"), ("PST8", "false")):
             env = {"TZ": tz, "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.autocrlf",
                    "GIT_CONFIG_VALUE_0": crlf}
-            with mock.patch.dict(os.environ, env):
+            # source_archive passes its own environment to Git. Replacing the
+            # mapping avoids losing empty inherited values on Windows when
+            # patch.dict clears and restores the process environment.
+            with mock.patch.object(os, "environ", {**os.environ, **env}):
                 archives.append(portable.source_archive(commit))
         self.assertEqual(portable.digest(archives[0]), portable.digest(archives[1]))
 
@@ -140,7 +189,7 @@ class Upload(unittest.TestCase):
         return result
 
     def simulate(self):
-        with mock.patch.dict(os.environ, self.env, clear=True), contextlib.redirect_stdout(io.StringIO()):
+        with mock.patch.object(os, "environ", dict(self.env)), contextlib.redirect_stdout(io.StringIO()):
             publish(self.folder, SHA, self.assets, fetch=self.fetch)
 
     def test_paginated_retry_and_no_overwrites(self):

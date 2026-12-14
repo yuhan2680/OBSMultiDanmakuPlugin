@@ -6,13 +6,17 @@ import io
 import json
 import os
 from pathlib import Path, PurePosixPath
+import posixpath
+import re
 import struct
 import subprocess
 import tempfile
+from urllib.parse import quote, unquote
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
+REPOSITORY = "https://github.com/yuhan2680/OBSMultiDanmakuPlugin"
 TARGETS = {"amd64": ("x64", 0x8664), "arm64": ("ARM64", 0xAA64)}
 STATIC = {
     "README.md", "LICENSE", "TODO.md", "internal/localui/notices.txt",
@@ -54,6 +58,22 @@ def source_archive(commit: str) -> bytes:
         cwd=ROOT, env={**os.environ, "TZ": "UTC0"})
 
 
+def guide_links(name: str, data: bytes, packaged: set[str], tracked: set[str], commit: str) -> bytes:
+    """Keep local resources offline and pin source-only links to this exact build."""
+    def resolve(match: re.Match) -> str:
+        path = unquote(match[1])
+        target = posixpath.normpath(posixpath.join(posixpath.dirname(name), path))
+        if target in packaged:
+            return match[0]
+        require(target in tracked, f"broken local link in {name}: {path}")
+        return f"]({REPOSITORY}/blob/{commit}/{quote(target)}"
+
+    # The developer guides refer to sibling source directories using ../.
+    # Match just the path, leaving any query, anchor and closing ')' intact.
+    text = re.sub(r"\]\(((?:\.\./)+[^()?#\s]+)(?=[?#)])", resolve, data.decode("utf-8"))
+    return text.encode("utf-8")
+
+
 def common_files(source: bytes, commit: str) -> dict[str, bytes]:
     # Never include working files such as private settings or browser profiles.
     result = {"source.zip": source}
@@ -70,6 +90,10 @@ def common_files(source: bytes, commit: str) -> dict[str, bytes]:
                 if name.endswith(".ps1"):
                     data = windows_text(data.decode("utf-8-sig"))
                 result[name] = data
+        tracked, packaged = set(repo.namelist()), set(result)
+        for name in packaged:
+            if name.startswith("docs/") and name.endswith(".md"):
+                result[name] = guide_links(name, result[name], packaged, tracked, commit)
     require(STATIC.issubset(result), "missing documentation or Windows checks")
     require("extras/browser-chat/manifest.json" in result, "browser extension missing")
     for title, mode in COMMANDS.items():
@@ -165,8 +189,9 @@ def bundle_contents(files: dict[str, bytes], program: bytes, metadata: bytes, ar
 本地测试只需在程序里填写凭据。请勿在 Issues 中发送 Cookie、密钥或带有登录信息的截图。
 
 许可证见 LICENSE。source.zip 是对应提交的源码，含依赖版本和构建说明。
+技术文档中的源码链接会打开 GitHub。离线时可解压 source.zip 查看同一版本。
 第三方清单、许可证和隐私说明见 internal\\localui。文件校验值见 SHA256SUMS。
-https://github.com/yuhan2680/OBSMultiDanmakuPlugin/tree/{commit}
+{REPOSITORY}/tree/{commit}
 """
     launch = (
         '@echo off\r\nsetlocal DisableDelayedExpansion\r\n'
