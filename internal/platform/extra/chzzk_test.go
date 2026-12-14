@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -40,6 +41,9 @@ func TestChzzkWebRoomGuard(t *testing.T) {
 				if r.Method != "GET" || r.Header.Get("Cookie") != "" || r.Header.Get("Authorization") != "" || r.URL.Scheme != "https" {
 					t.Fatal("not anonymous")
 				}
+				if r.UserAgent() != "OBSMultiDanmakuPlugin (+https://github.com/yuhan2680/OBSMultiDanmakuPlugin)" {
+					t.Fatal("missing guest application identity")
+				}
 				status, body := 200, `{"code":200,"content":`+tt.content+"}"
 				switch r.URL.String() {
 				case "https://api.chzzk.naver.com/polling/v3.1/channels/" + testCzRoom + "/live-status":
@@ -56,6 +60,40 @@ func TestChzzkWebRoomGuard(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Opt-in, read-only check for an active public guest channel. Only log
+// aggregate counts, never the channel, guest grant or message content.
+func TestChzzkLiveRead(t *testing.T) {
+	room := os.Getenv("MULTISTREAM_TEST_CHZZK_CHANNEL")
+	if room == "" {
+		t.Skip("set MULTISTREAM_TEST_CHZZK_CHANNEL for a permitted public channel")
+	}
+	ctx, stop := context.WithTimeout(t.Context(), 75*time.Second)
+	defer stop()
+	start := time.Now()
+	var joined time.Time
+	var messages, icons, badges int
+	err := ChzzkWeb(ctx, chat.Config{Room: room, Mode: "web"}, func(e chat.Event) {
+		if e.RoomID != room || joined.IsZero() {
+			t.Fatal("unexpected guest event scope")
+		}
+		messages++
+		if e.Icons != nil {
+			icons++
+		}
+		if e.Badges != "" {
+			badges++
+		}
+	}, func(state, _ string) {
+		if state == "CONNECTED" {
+			joined = time.Now()
+		}
+	})
+	if joined.IsZero() || ctx.Err() == nil && !errors.Is(err, chat.ErrEnded) {
+		t.Fatalf("guest connection failed (%T)", err)
+	}
+	t.Logf("join %.2fs connected %.2fs events=%d withIcons=%d withBadges=%d", joined.Sub(start).Seconds(), time.Since(joined).Seconds(), messages, icons, badges)
 }
 
 func TestChzzkRedactedMessage(t *testing.T) {

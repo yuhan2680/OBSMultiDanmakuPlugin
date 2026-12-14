@@ -38,7 +38,12 @@ func requestWithDecoder(ctx context.Context, address string, data []byte, decode
 	if data != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if req.URL.Host == "web.kick.com" {
+	switch req.URL.Host {
+	case "api.chzzk.naver.com", "comm-api.game.naver.com":
+		// Identify the guest reader on channel lookup and chat setup.
+		// This is a fixed project identity, never a user or device ID.
+		req.Header.Set("User-Agent", "OBSMultiDanmakuPlugin (+https://github.com/yuhan2680/OBSMultiDanmakuPlugin)")
+	case "web.kick.com":
 		req.Header.Set("Origin", "https://kick.com")
 		req.Header.Set("Referer", "https://kick.com/")
 	}

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 )
@@ -74,7 +75,7 @@ func TestRelayChurn(t *testing.T) {
 		runtime.ReadMemStats(&memory)
 		maxHeap = max(maxHeap, memory.HeapAlloc)
 	}
-	waitFor(t, func() bool { return runtime.NumGoroutine() <= before+3 })
+	waitFor(t, func() bool { return runtime.NumGoroutine() <= before })
 	if maxHeap > 200<<20 {
 		t.Fatal("retained heap over budget")
 	}
@@ -126,7 +127,13 @@ func TestSoak(t *testing.T) {
 	if err := sender.Start(); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { cancel(); sender.Wait() }()
+	// Wait joins os/exec's context watcher and stderr copier. They weren't
+	// present at baseline and must not be counted as retained relay workers.
+	stopSender := sync.OnceFunc(func() {
+		cancel()
+		_ = sender.Wait()
+	})
+	defer stopSender()
 	start := time.Now()
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
@@ -181,7 +188,8 @@ func TestSoak(t *testing.T) {
 		t.Fatalf("slow output did not fail and recover: %+v", endState.Targets["bilibili"])
 	}
 	e.Stop()
-	waitFor(t, func() bool { return runtime.NumGoroutine() <= routinesBefore+3 })
+	stopSender()
+	waitFor(t, func() bool { return runtime.NumGoroutine() <= routinesBefore })
 	var lines string
 	for _, id := range []string{"youtube", "bilibili", "twitch"} {
 		out := endState.Targets[id]
