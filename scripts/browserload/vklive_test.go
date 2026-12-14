@@ -1,15 +1,11 @@
 package browserload_test
 
 import (
-	"context"
+	"encoding/json"
 	"net/url"
 	"os"
-	"os/exec"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 )
@@ -37,6 +33,13 @@ const wait=async(fn,msg)=>{
   throw Error(msg);
 };
 try{
+ if(location.pathname==="/oauth/vklive"){
+  const label=document.querySelector("#vk-result");
+  await wait(()=>label&&/Return to the local console|請回到本機控制台|请回到本机控制台/.test(label.textContent),"callback was not accepted");
+  check(!location.hash&&!location.search,"fragment left in the address bar");
+  await send({callback:document.documentElement.outerHTML});
+  return;
+ }
  const panel=()=>document.querySelector("#extra-vklive .tc-control");
  const ctl=id=>panel().querySelector('[data-creator="'+id+'"]');
  await wait(()=>panel()&&!ctl("authorize").hidden,"missing VK controls on the default official mode");
@@ -66,6 +69,7 @@ try{
  await send("ok");
 }catch(err){await send(String(err.stack||err))}
 })();`, "390,844", store, func(link string) error { launch <- link; return nil })
+	var state string
 	select {
 	case link := <-launch:
 		u, err := url.Parse(link)
@@ -76,35 +80,34 @@ try{
 		if q.Get("response_type") != "token" || q.Get("client_id") != "client" || q.Get("scope") != "channel:credentials" || q.Get("state") == "" || q.Get("redirect_uri") != "http://"+f.host+"/oauth/vklive" {
 			t.Fatal("wrong request for creator sign-in")
 		}
-		ctx, cancel := context.WithTimeout(f.ctx, 15*time.Second)
-		defer cancel()
-		profile := t.TempDir()
-		defer func() {
-			if err := retireProfile(profile, time.Sleep); err != nil {
-				t.Error(err)
-			}
-		}()
-		chrome := os.Getenv("MULTISTREAM_TEST_CHROME")
-		args := []string{"--headless", "--disable-gpu", "--disable-background-networking", "--no-first-run", "--disable-component-update", "--user-data-dir=" + profile, "--dump-dom", "--virtual-time-budget=3000"}
-		if runtime.GOOS == "windows" && strings.EqualFold(filepath.Base(chrome), "msedge.exe") {
-			args = append(args, "--edge-skip-compat-layer-relaunch")
-		}
-		dest := q.Get("redirect_uri") + "#state=" + url.QueryEscape(q.Get("state")) + "&error=access_denied"
-		out, err := exec.CommandContext(ctx, chrome, append(args, dest)...).Output()
-		if err != nil || !strings.Contains(string(out), `id="vk-result"`) || strings.Contains(string(out), q.Get("state")) || strings.Contains(string(out), "access_denied") {
-			t.Fatal("callback failed or reflected its fragment", err)
-		}
+		state = q.Get("state")
+		dest := q.Get("redirect_uri") + "#state=" + url.QueryEscape(state) + "&error=access_denied"
+		// Wait for the actual callback response before inspecting the page.
+		// A headless DOM dump can exit before fetch or stall on Edge shutdown.
+		openTestWindow(t, f.ctx, os.Getenv("MULTISTREAM_TEST_CHROME"), "390,844", dest)
 	case raw := <-f.result:
 		t.Fatal(string(raw))
 	case <-f.ctx.Done():
 		t.Fatal("no authorization attempt")
 	}
-	select {
-	case raw := <-f.result:
-		if string(raw) != `"ok"` {
-			t.Fatal(string(raw))
+	var console, callback bool
+	for !console || !callback {
+		select {
+		case raw := <-f.result:
+			if string(raw) == `"ok"` {
+				console = true
+				continue
+			}
+			var page struct{ Callback string }
+			if err := json.Unmarshal(raw, &page); err != nil {
+				t.Fatal(string(raw))
+			}
+			if !strings.Contains(page.Callback, `id="vk-result"`) || strings.Contains(page.Callback, state) || strings.Contains(page.Callback, "access_denied") {
+				t.Fatal("missing result or reflected authorization fragment")
+			}
+			callback = true
+		case <-f.ctx.Done():
+			t.Fatalf("VK sign-in timed out (console=%t, callback=%t)", console, callback)
 		}
-	case <-f.ctx.Done():
-		t.Fatal("VK sign-in timed out")
 	}
 }

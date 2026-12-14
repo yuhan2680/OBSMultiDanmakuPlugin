@@ -1,12 +1,21 @@
 package app
 
 import (
+	"fmt"
 	"net"
 	"testing"
 
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/config"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/media"
 )
+
+func TestRoomPageRetryHidesTransportDetails(t *testing.T) {
+	err := fmt.Errorf("private request URL: %w", chat.ErrRoomPage)
+	if got := safeDetail(err, "fallback"); got != chat.ErrRoomPage.Error() {
+		t.Errorf("unexpected retry detail %q", got)
+	}
+}
 
 func TestMissingDestinationPreservesOtherTargets(t *testing.T) {
 	dir := t.TempDir()

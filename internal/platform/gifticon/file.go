@@ -17,6 +17,9 @@ const (
 var (
 	acFile = regexp.MustCompile(`^giftCenter-[0-9]{14}[a-zA-Z0-9]{8}\.(?:png|gif)$`)
 	dyFile = regexp.MustCompile(`^/[0-9]{4}/(?:0[1-9]|1[0-2])/(?:0[1-9]|[12][0-9]|3[01])/[a-f0-9]{32}\.(?:png|gif)$`)
+	// Older entries in the public prop catalog use YYMM/hash instead
+	// of the current YYYY/MM/DD layout.
+	dyLegacy = regexp.MustCompile(`^/1[678](?:0[1-9]|1[0-2])/[a-f0-9]{32}\.(?:png|gif)$`)
 )
 
 func AcFun(small string) string {
@@ -33,11 +36,19 @@ func Douyu(prefix, chatPic string) string {
 	return ""
 }
 
+func DouyuProp(chatPic string) string {
+	file, ok := strings.CutPrefix(chatPic, douyu)
+	if ok && URL("douyu", file) != "" {
+		return file
+	}
+	return ""
+}
+
 func URL(platform, file string) string {
 	switch {
 	case platform == "acfun" && acFile.MatchString(file):
 		return acfun + file
-	case platform == "douyu" && dyFile.MatchString(file):
+	case platform == "douyu" && (dyFile.MatchString(file) || dyLegacy.MatchString(file)):
 		return douyu + file
 	}
 	return ""

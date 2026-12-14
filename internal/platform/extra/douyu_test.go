@@ -143,19 +143,34 @@ func TestDouyuLiveCatalog(t *testing.T) {
 	if len(props) == 0 {
 		t.Fatal("no global prop names returned")
 	}
-	t.Logf("public gift catalog contains %d room gifts and %d global props", len(gifts), len(props))
+	images := func(items douyuCatalog) int {
+		n := 0
+		for _, v := range items {
+			if v.chatPic != "" {
+				n++
+			}
+		}
+		return n
+	}
+	t.Logf("public gift catalog contains %d room gifts (%d pictures) and %d global props (%d pictures)", len(gifts), images(gifts), len(props), images(props))
 }
 
 func TestDouyuPropList(t *testing.T) {
-	const good = `DYConfigCallback({"error":0,"callback":"propGiftConfig","data":{"1582":{"name":"小怪兽","pc":42},"0":{"name":"invalid"},"3":{"name":"hidden\nname"},"20462":{"name":"星星"}}});`
+	const good = `DYConfigCallback({"error":0,"callback":"propGiftConfig","data":{"1582":{"name":"小怪兽","pc":42,"cimg":"https://gfs-op.douyucdn.cn/dygift/1805/c592faf2794ccb353ca45b5c6d9bf172.gif"},"0":{"name":"invalid"},"3":{"name":"hidden\nname"},"20462":{"name":"星星","cimg":123},"7":{"name":"礼物","cimg":"https://example.invalid/dygift/1805/c592faf2794ccb353ca45b5c6d9bf172.gif"}}});`
 	for _, bad := range []string{good + "alert(1);", strings.Replace(good, "DYConfigCallback", "other", 1), strings.Replace(good, "propGiftConfig", "wrong", 1), strings.Replace(good, ":0", ":1", 1), strings.Replace(good, "});", "},{});", 1)} {
 		if len(decodeDouyuProps([]byte(bad))) > 0 {
 			t.Error("accepted invalid prop response")
 		}
 	}
 	props := decodeDouyuProps([]byte(good))
-	if len(props) != 2 || props["1582"].Name != "小怪兽" || props["1582"].PriceInfo.Price != "" {
+	if len(props) != 3 || props["1582"].Name != "小怪兽" || props["1582"].PriceInfo.Price != "" ||
+		props["1582"].chatPic != "/1805/c592faf2794ccb353ca45b5c6d9bf172.gif" || props["20462"].chatPic != "" || props["7"].chatPic != "" {
 		t.Fatal(props)
+	}
+	var got chat.Event
+	props.event("42", map[string]string{"type": "dgb", "gfid": "1582", "gfcnt": "3"}, func(e chat.Event) { got = e })
+	if got.Text != "送出 小怪兽" || got.Icons == nil || len(*got.Icons) != 1 || got.SourceUnits != "3 个" || got.Amount != nil {
+		t.Fatal(got)
 	}
 	old := client
 	saved := cachedProps.Swap(nil)
@@ -178,7 +193,7 @@ func TestDouyuPropList(t *testing.T) {
 		if !primaryFirst {
 			gifts.merge(primary)
 		}
-		if gifts["1582"].Name != "房间赠礼" || gifts["20462"].Name != "星星" {
+		if gifts["1582"].Name != "房间赠礼" || gifts["1582"].chatPic != "" || gifts["20462"].Name != "星星" {
 			t.Fatal(gifts)
 		}
 	}

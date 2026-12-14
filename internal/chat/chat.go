@@ -19,6 +19,10 @@ var ErrEnded = errors.New("chat ended")
 var ErrWaiting = errors.New("等待平台开播")
 var ErrLimited = errors.New("平台限流")
 
+// ErrRoomPage distinguishes a transient failure before any chat handshake
+// from an interrupted comment stream. Never display the underlying URL.
+var ErrRoomPage = errors.New("暂时无法读取直播间页面，请检查网络和链接，稍后自动重试")
+
 // CreatorReader is a verified, in-memory owner session. Adapters receive
 // only read access here, never the ability to start an output.
 type CreatorReader interface {

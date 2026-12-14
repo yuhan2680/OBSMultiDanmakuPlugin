@@ -74,6 +74,32 @@ func TestAcFunDouyuGiftCache(t *testing.T) {
 }
 
 // Optional checks against public catalog samples. No chat connection or account.
+func TestDouyuPublicPropArt(t *testing.T) {
+	if os.Getenv("MULTISTREAM_TEST_GIFT_ICONS") != "1" {
+		t.Skip("optional static prop pictures")
+	}
+	c := New()
+	defer c.Close()
+	props := []chat.NativeIcon{
+		{ID: "prop1", Code: "送出 小怪兽", File: "/1805/c592faf2794ccb353ca45b5c6d9bf172.gif"},
+		{ID: "prop2", Code: "送出 高速自行车", File: "/2019/06/27/aef6a819aab6f6162ea907ecdfe3236e.png"},
+	}
+	if _, err := c.SyncDouyu(t.Context(), "42", props); err != nil {
+		t.Fatal(err)
+	}
+	items, rev := c.Snapshot()
+	for _, v := range items {
+		asset, ok := c.CachedImage(v, rev)
+		if !ok || !v.Gift {
+			t.Fatal(v)
+		}
+		t.Logf("prop: %s %d bytes", asset.MIME, len(asset.Data))
+	}
+	if len(items) != len(props) {
+		t.Fatalf("loaded %d of %d samples", len(items), len(props))
+	}
+}
+
 func TestAcFunDouyuPublicGiftArt(t *testing.T) {
 	if os.Getenv("MULTISTREAM_TEST_GIFT_ICONS") != "1" {
 		t.Skip("optional static gift pictures")

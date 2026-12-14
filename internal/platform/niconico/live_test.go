@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/coder/websocket"
@@ -121,16 +122,23 @@ func TestWatchHeartbeatViewRotationAndGifts(t *testing.T) {
 	})}
 	var events []chat.Event
 	var connected int
+	var phases []string
 	err := run(ctx, client, room, func(e chat.Event) {
 		events = append(events, e)
 		if e.EventID == "one" {
 			gotChat.Store(true)
 		}
 	}, func(s, detail string) {
+		if s == "CONNECTING" {
+			phases = append(phases, detail)
+		}
 		if s == "CONNECTED" {
 			connected++
 		}
 	})
+	if strings.Join(phases, "/") != "正在读取 NicoNico 公开节目页/正在连接 NicoNico 节目服务/正在等待 NicoNico 评论流" {
+		t.Fatalf("unexpected connection progress: %q", phases)
+	}
 	if !errors.Is(err, chat.ErrEnded) || connected != 1 || len(events) != 2 {
 		t.Fatalf("err %v, connected %d, events %#v", err, connected, events)
 	}
@@ -139,6 +147,42 @@ func TestWatchHeartbeatViewRotationAndGifts(t *testing.T) {
 	}
 	if e := events[1]; e.EventID != "two" || e.Kind != "gift" || e.SourceUnits != "300 pt" || e.Text != "風船 · 祝" || e.Amount != nil {
 		t.Fatal(e)
+	}
+}
+
+func TestProgramPageFailure(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		want   error
+	}{
+		{"transport", 0, chat.ErrRoomPage},
+		{"incomplete", 200, chat.ErrRoomPage},
+		{"service", 503, chat.ErrRoomPage},
+		{"restricted", 403, chat.ErrAction},
+		{"rate-limited", 429, chat.ErrLimited},
+		{"canceled", -1, context.Canceled},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			client := &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
+				if tc.status <= 0 {
+					if tc.status < 0 {
+						cancel()
+					}
+					return nil, errors.New("private transport details")
+				}
+				return &http.Response{StatusCode: tc.status, Body: io.NopCloser(iotest.ErrReader(io.ErrUnexpectedEOF))}, nil
+			})}
+			var phases []string
+			err := run(ctx, client, "lv123456", nil, func(s, detail string) {
+				phases = append(phases, s+" "+detail)
+			})
+			if !errors.Is(err, tc.want) || strings.Contains(err.Error(), "private") || strings.Join(phases, "/") != "CONNECTING 正在读取 NicoNico 公开节目页" {
+				t.Fatalf("got %v (%v), want %v", err, phases, tc.want)
+			}
+		})
 	}
 }
 

@@ -824,6 +824,9 @@ func (a *App) runChat(ctx context.Context, t config.Target, c chat.Config, adapt
 }
 
 func safeDetail(err error, fallback string) string {
+	if errors.Is(err, chat.ErrRoomPage) {
+		return chat.ErrRoomPage.Error()
+	}
 	if errors.Is(err, chat.ErrAction) || errors.Is(err, chat.ErrEnded) || errors.Is(err, chat.ErrWaiting) || errors.Is(err, chat.ErrLimited) || errors.Is(err, config.ErrVault) {
 		return err.Error()
 	}

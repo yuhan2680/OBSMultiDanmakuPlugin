@@ -549,6 +549,11 @@ const englishCatalog: Record<string, string> = {
   虎牙: "Huya",
   快手: "Kuaishou",
   ニコニコ生放送: "Niconico Live",
+  "正在读取 NicoNico 公开节目页": "Opening the public NicoNico program page",
+  "正在连接 NicoNico 节目服务": "Connecting to the NicoNico program",
+  "正在等待 NicoNico 评论流": "Waiting for NicoNico comments",
+  "暂时无法读取直播间页面，请检查网络和链接，稍后自动重试":
+    "Could not load the live page. Check the link and your connection. Retrying shortly.",
   "无法识别这个直播间，请检查平台和观看链接":
     "Room not recognized. Check the platform and viewing link.",
   "请复制 YouTube 直播视频或频道链接":

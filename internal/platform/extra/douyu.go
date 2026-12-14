@@ -164,7 +164,7 @@ type douyuPropCache struct {
 var cachedProps atomic.Pointer[douyuPropCache]
 
 // The cross-room public prop list complements the room-specific paid gifts.
-// Cache just the display names so reconnects do not repeatedly fetch the list.
+// Cache only display names and validated artwork paths for reconnects.
 // A JSONP wrapper is data: only accept the known callback and a single JSON value.
 func douyuProps(ctx context.Context, _ string) douyuCatalog {
 	if entry := cachedProps.Load(); entry != nil && time.Now().Before(entry.until) {
@@ -196,7 +196,10 @@ func decodeDouyuProps(raw []byte) douyuCatalog {
 	var envelope struct {
 		Error    *int
 		Callback string
-		Data     map[string]struct{ Name string }
+		Data     map[string]struct {
+			Name string
+			CImg json.RawMessage
+		}
 	}
 	if !ok || json.Unmarshal(raw, &envelope) != nil || envelope.Error == nil || *envelope.Error != 0 || envelope.Callback != "propGiftConfig" || len(envelope.Data) > 8192 {
 		return nil
@@ -204,7 +207,12 @@ func decodeDouyuProps(raw []byte) douyuCatalog {
 	props := make(douyuCatalog, len(envelope.Data))
 	for id, p := range envelope.Data {
 		if name := strings.TrimSpace(p.Name); douyuID(id) && douyuName(name) {
-			props[id] = douyuGift{ID: json.Number(id), Name: name}
+			g := douyuGift{ID: json.Number(id), Name: name}
+			var picture string
+			if len(p.CImg) <= 160 && json.Unmarshal(p.CImg, &picture) == nil {
+				g.chatPic = gifticon.DouyuProp(picture)
+			}
+			props[id] = g
 		}
 	}
 	return props

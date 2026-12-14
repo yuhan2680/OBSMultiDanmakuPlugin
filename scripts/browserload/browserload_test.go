@@ -97,7 +97,8 @@ func startWithLaunch(t *testing.T, script, size string, store *config.Store, lau
 	t.Cleanup(controller.Close)
 	console := localui.New(controller, host, func() {})
 	subscribed := make(chan struct{}, 1)
-	result := make(chan json.RawMessage, 1)
+	// The console and the independent authorization tab can finish together.
+	result := make(chan json.RawMessage, 2)
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != host {
 			// The production listener decides which OAuth callback aliases are
@@ -108,7 +109,11 @@ func startWithLaunch(t *testing.T, script, size string, store *config.Store, lau
 		switch r.URL.Path {
 		case "/test-start":
 			http.Redirect(w, r, console.BrowserURL(), http.StatusFound)
-		case "/":
+		case "/", "/oauth/vklive":
+			if r.Method != http.MethodGet {
+				console.ServeHTTP(w, r)
+				return
+			}
 			// Use the actual embedded page and preserve its CSP and dependencies.
 			page := httptest.NewRecorder()
 			console.ServeHTTP(page, r)
@@ -147,6 +152,14 @@ func startWithLaunch(t *testing.T, script, size string, store *config.Store, lau
 	t.Cleanup(func() { server.Close() })
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	t.Cleanup(cancel)
+	openTestWindow(t, ctx, chrome, size, "http://"+host+"/test-start")
+	return browserFixture{host, controller, store, subscribed, result, ctx}
+}
+
+func openTestWindow(t *testing.T, parent context.Context, chrome, size, startURL string) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(parent)
+	t.Cleanup(cancel)
 	profile := t.TempDir()
 	args := []string{"--headless", "--disable-gpu", "--disable-background-networking", "--no-first-run", "--disable-component-update", "--window-size=" + size, "--user-data-dir=" + profile}
 	if runtime.GOOS == "windows" && strings.EqualFold(filepath.Base(chrome), "msedge.exe") {
@@ -154,7 +167,6 @@ func startWithLaunch(t *testing.T, script, size string, store *config.Store, lau
 		// https://github.com/microsoft/playwright/blob/main/packages/playwright-core/src/server/chromium/chromiumSwitches.ts
 		args = append(args, "--edge-skip-compat-layer-relaunch")
 	}
-	startURL := "http://" + host + "/test-start"
 	if strings.HasPrefix(size, "390,") {
 		// The tab strip in recent Chromium builds forces an inner width of
 		// at least ~500px even in headless mode. App windows have no strip.
@@ -177,7 +189,6 @@ func startWithLaunch(t *testing.T, script, size string, store *config.Store, lau
 			t.Errorf("clean up test browser profile: %v", err)
 		}
 	})
-	return browserFixture{host, controller, store, subscribed, result, ctx}
 }
 
 // Chromium helpers can recreate a successfully removed directory after the

@@ -37,10 +37,18 @@ func run(ctx context.Context, client *http.Client, room string, emit func(chat.E
 	if err != nil {
 		return fmt.Errorf("请输入以 lv 开头的 Niconico 节目 ID：%w", chat.ErrAction)
 	}
+	state("CONNECTING", "正在读取 NicoNico 公开节目页")
 	endpoint, err := discover(ctx, client, location.URL, room)
 	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, errNetwork) {
+			return chat.ErrRoomPage
+		}
 		return err
 	}
+	state("CONNECTING", "正在连接 NicoNico 节目服务")
 	handshake, stop := context.WithTimeout(ctx, 15*time.Second)
 	ws, resp, err := websocket.Dial(handshake, endpoint, &websocket.DialOptions{HTTPClient: client, HTTPHeader: http.Header{"Origin": {"https://live.nicovideo.jp"}}})
 	stop()
@@ -67,6 +75,7 @@ func run(ctx context.Context, client *http.Client, room string, emit func(chat.E
 	case <-time.After(18 * time.Second):
 		return errNetwork
 	case endpoint := <-view:
+		state("CONNECTING", "正在等待 NicoNico 评论流")
 		err = follow(ctx, client, room, endpoint, emit, state)
 		if ctx.Err() != nil {
 			return context.Cause(ctx)
@@ -128,7 +137,10 @@ func discover(ctx context.Context, client *http.Client, pageURL, room string) (s
 	}
 	defer reader.Close()
 	b, err := io.ReadAll(io.LimitReader(reader, (4<<20)+1))
-	if err != nil || len(b) > 4<<20 {
+	if err != nil {
+		return "", errNetwork
+	}
+	if len(b) > 4<<20 {
 		return "", errFormat
 	}
 	z := html.NewTokenizer(bytes.NewReader(b))

@@ -3,6 +3,10 @@ package gifticon
 import "testing"
 
 func TestGiftFiles(t *testing.T) {
+	const legacy = "/1805/c592faf2794ccb353ca45b5c6d9bf172.gif"
+	if DouyuProp(douyu+legacy) != legacy || DouyuProp("https://other.example"+legacy) != "" || DouyuProp(douyu+legacy+"?id=42") != "" || DouyuProp(douyu+"/../"+legacy) != "" || URL("douyu", legacy) != douyu+legacy {
+		t.Fatal("unexpected prop path")
+	}
 	for _, f := range []string{"giftCenter-20200316110407BdolKFLb.png", "giftCenter-20261029111352diGCwBxv.gif"} {
 		if AcFun(acfun+f) != f || URL("acfun", f) != acfun+f || URL("douyu", f) != "" {
 			t.Fatal(f)
