@@ -175,6 +175,40 @@ func TestNativeMessageMatching(t *testing.T) {
 	}
 }
 
+func TestBiliGiftMatches(t *testing.T) {
+	const name = "盲盒 · 星 星"
+	art := &picture{item: emotes.Item{Provider: "bilibili", RoomID: "42", Name: name, ID: "gift", Gift: true}}
+	pack := platformPictures{positions: map[string]*picture{"gift": art}}
+	const prefix = "60 gold · "
+	l := line{platform: "bilibili", room: "42", kind: "gift", contentStart: len(prefix), icons: &chat.NativeIcons{{ID: "gift"}}}
+	for _, protocol := range []string{"web", "official"} {
+		l.protocol = protocol
+		for _, text := range []string{name, name + " ×7"} {
+			l.body = prefix + text
+			m := pack.matches(l)
+			if len(m) != 1 || m[0].picture != art || m[0].begin != 0 || m[0].end != 0 {
+				t.Fatal("missing gift or hidden label", protocol, text)
+			}
+		}
+		for _, bad := range []string{" ×0", " ×01", " ×9223372036854775808", " ×7!", " ×-3", "消息"} {
+			l.body = prefix + name + bad
+			if len(pack.matches(l)) != 0 {
+				t.Fatal("incorrect gift caption accepted", bad)
+			}
+		}
+	}
+	l.body = prefix + name
+	for _, change := range []func(*line){
+		func(v *line) { v.protocol = "local" }, func(v *line) { v.kind = "text" }, func(v *line) { v.room = "43" }, func(v *line) { v.icons = &chat.NativeIcons{{ID: "gift", Offset: 1}} },
+	} {
+		other := l
+		change(&other)
+		if len(pack.matches(other)) != 0 {
+			t.Fatal("gift crossed room, message or protocol")
+		}
+	}
+}
+
 func TestPrivatePaneEmoteLifecycle(t *testing.T) {
 	var current atomic.Pointer[emotes.Cache]
 	install := func(tint color.RGBA) *emotes.Cache {

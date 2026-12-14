@@ -147,6 +147,10 @@ Chrome 和 Edge 各两轮检查本机表情在连续中文、未知代码、图�
 
 2026 年 12 月 12 日，本机通过合成[互动弹幕](https://github.com/m42vin/bilibili-live-bridge/blob/363e4ca5a8008b18f196c8648414be519c424fe1/docs/open-live/websocket-commands.md)与网页大、小表情验证实际房间号、协议、正文和图片编号匹配，覆盖未授权、重定向、清屏及过期。只有明确确认加载时才请求固定 HTTPS 图片服务。设置 `MULTISTREAM_TEST_BILI_ICONS=1` 后，`go test ./internal/emotes -count=1 -v -run TestBiliIconPublicExamples` 验证[两个公开样例](https://hejunjie.life/blog/e1ccd148)均为 PNG，分别为 12,194 和 2,595 字节。两种浏览器、两种屏宽和三种语言各两轮通过。未连接实际获批互动场次。
 
+2026 年 12 月 14 日，同一测试增加两张礼物图。程序实际读取了[网页礼物样例](https://hejunjie.life/blog/e1ccd148)的 7,299 字节 PNG 和[开放平台图片样例](https://github.com/TZFC/BiliLiveManager/wiki/All-non-standard-events)的 7,385 字节 PNG，均为 140 × 140 像素。图片只按校验后的文件名和目录从 `https://i0.hdslb.com/bfs/` 加载。
+
+用本机样本核对了[官方礼物](https://open-live.bilibili.com/document/f9ce25be-312e-1f4a-85fd-fef21f1637f8)的 `gift_icon`、网页 `SEND_GIFT` 的 `gift_info.img_basic` 和[批量礼物](https://github.com/pskdje/bilibili_live_message_stream/blob/edd286a78c94fc1b9623695b5767bccc8d52e19d/protobuf/bilibili/live/gift/v1.proto)中各项的图片。单项图片损坏不影响同批礼物。相同礼物的不同数量复用同一张图。Chrome、Edge 和 Windows 私有悬浮窗检查了文字保留、普通聊天、协议、房间与数量匹配。连击更新保留图片，导出移除图片引用。未用真实身份码连接或购买礼物。
+
 ### AcFun 富文本表情
 
 - [公开表情目录](https://github.com/zhuweitung/acfun-api-collect/blob/3afaec3fb9169c1ffd26359c44d58900a1228858/AcFunApi.md#获取表情包)本次返回 19 组、784 项。同一组里多张图可能同名。工作台不下载整份目录，也不会根据名称猜图。只有 [AcFun SDK 图片段](https://github.com/orzogc/acfundanmu/blob/61914a0a30994eb301e2cf7644a0ba5696351431/acfundanmu.go)给出符合格式的图片时，才能手动加载。

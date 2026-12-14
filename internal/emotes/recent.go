@@ -24,7 +24,7 @@ var (
 	ErrDouyuIcons    = errors.New("请先在当前斗鱼直播间收到带图礼物")
 	ErrChzzkIcons    = errors.New("请先接收当前 CHZZK 频道的原生表情")
 	ErrShowroomIcons = errors.New("请先在当前 SHOWROOM 房间收到带图礼物")
-	ErrBiliIcons     = errors.New("请先接收当前哔哩哔哩房间的表情弹幕")
+	ErrBiliIcons     = errors.New("请先接收当前哔哩哔哩房间的表情弹幕或带图礼物")
 	ErrYouTubeIcons  = errors.New("请先在本场 YouTube 网页聊天中接收自定义表情")
 )
 
@@ -34,7 +34,9 @@ func (c *Cache) SyncBilibili(ctx context.Context, room string, icons []chat.Nati
 	if !biliIconRoom.MatchString(room) {
 		return Result{}, ErrBiliIcons
 	}
-	return c.syncRecentIcons(ctx, "bilibili", room, icons, func(v chat.NativeIcon) bool { return biliIconFile.MatchString(v.File) }, ErrBiliIcons)
+	return c.syncRecentIcons(ctx, "bilibili", room, icons, func(v chat.NativeIcon) bool {
+		return biliIconFile.MatchString(v.File) && validName(v.Code) || giftImage("bilibili", v)
+	}, ErrBiliIcons)
 }
 
 func (c *Cache) SyncYouTube(ctx context.Context, video string, icons []chat.NativeIcon) (Result, error) {
@@ -56,7 +58,13 @@ func (c *Cache) SyncAcFun(ctx context.Context, room string, icons []chat.NativeI
 }
 
 func giftImage(platform string, v chat.NativeIcon) bool {
-	return v.Offset == 0 && gifticon.ValidCaption(v.Code) && gifticon.URL(platform, v.File) != ""
+	if v.Offset != 0 || gifticon.URL(platform, v.File) == "" {
+		return false
+	}
+	if platform == "bilibili" {
+		return gifticon.ValidName(v.Code)
+	}
+	return gifticon.ValidCaption(v.Code)
 }
 
 func (c *Cache) SyncDouyu(ctx context.Context, room string, icons []chat.NativeIcon) (Result, error) {
@@ -81,6 +89,8 @@ func (c *Cache) SyncShowroom(ctx context.Context, room string, icons []chat.Nati
 
 func validPackLabel(src, name string) bool {
 	switch src {
+	case "bilibili":
+		return gifticon.ValidName(name)
 	case "showroom":
 		return sricon.ValidLabel(name)
 	case "douyu":
@@ -97,7 +107,7 @@ func (c *Cache) syncRecentIcons(ctx context.Context, platform, room string, icon
 		if !idPattern.MatchString(v.ID) || !validPackLabel(platform, v.Code) || !valid(v) {
 			continue
 		}
-		gift := platform == "showroom" || platform == "douyu" || platform == "acfun" && giftImage("acfun", v)
+		gift := platform == "showroom" || giftImage(platform, v)
 		items = append(items, Item{ID: v.ID, Name: v.Code, RoomID: room, Gift: gift, stickerPath: v.File})
 	}
 	if len(items) == 0 {

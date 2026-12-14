@@ -88,7 +88,7 @@ namespace EmotePacks {
         if (
           !item.channel ||
           !item.roomID ||
-          !["showroom", "douyu", "acfun"].includes(item.provider)
+          !["showroom", "douyu", "acfun", "bilibili"].includes(item.provider)
         )
           continue;
         giftImages.set(item.provider + "/" + item.id, item);
@@ -131,6 +131,16 @@ namespace EmotePacks {
       if (current === generation) requested = 0;
     }
   }
+  function giftMatches(platform: string, name: string, text: string) {
+    if (name === text) return true;
+    if (platform !== "bilibili" || !text.startsWith(name + " ×")) return false;
+    const count = text.slice(name.length + 2);
+    return (
+      /^[1-9][0-9]{0,18}$/.test(count) &&
+      (count.length < 19 || count <= "9223372036854775807")
+    );
+  }
+
   export function render(
     e: Pick<ChatEvent, "text" | "emotes" | "protocol" | "roomID" | "icons"> & {
       platform: string;
@@ -169,9 +179,11 @@ namespace EmotePacks {
     if (
       (e.platform === "showroom" ||
         e.platform === "acfun" ||
-        e.platform === "douyu") &&
+        e.platform === "douyu" ||
+        e.platform === "bilibili") &&
       e.kind === "gift" &&
-      e.protocol === "web" &&
+      (e.protocol === "web" ||
+        (e.platform === "bilibili" && e.protocol === "official")) &&
       e.roomID &&
       e.icons?.length === 1
     ) {
@@ -179,7 +191,7 @@ namespace EmotePacks {
       if (
         art &&
         art.roomID === e.roomID &&
-        art.name === text &&
+        giftMatches(e.platform, art.name, text) &&
         !e.icons[0].offset
       ) {
         fragment.append(image(art, text, true), " ", text);
@@ -328,7 +340,9 @@ namespace EmotePacks {
       if (source.value === "bilibili") {
         refLabel.textContent = I18n.t("当前哔哩哔哩房间");
         reference.value = ChatViews.iconRoom("bilibili");
-        reference.placeholder = I18n.t("请先接收当前哔哩哔哩房间的表情弹幕");
+        reference.placeholder = I18n.t(
+          "请先接收当前哔哩哔哩房间的表情弹幕或带图礼物",
+        );
       } else if (source.value === "youtube") {
         refLabel.textContent = I18n.t("当前 YouTube 直播");
         reference.value = ChatViews.iconRoom("youtube");
@@ -440,7 +454,9 @@ namespace EmotePacks {
         if (provider === "bilibili") {
           reference.value = ChatViews.iconRoom("bilibili");
           if (!reference.value)
-            throw new Error(I18n.t("请先接收当前哔哩哔哩房间的表情弹幕"));
+            throw new Error(
+              I18n.t("请先接收当前哔哩哔哩房间的表情弹幕或带图礼物"),
+            );
         } else if (provider === "youtube") {
           reference.value = ChatViews.iconRoom("youtube");
           if (!reference.value)
@@ -496,7 +512,7 @@ namespace EmotePacks {
         let notice: string;
         if (provider === "bilibili")
           notice = I18n.f(
-            "加载哔哩哔哩房间「{0}」最近出现的原生表情？最多向哔哩哔哩图片服务发送 24 个图片编号，不会发送房间号、弹幕或凭据。",
+            "加载哔哩哔哩房间「{0}」最近出现的表情和礼物图？最多向哔哩哔哩图片服务发送 24 个图片编号，不会发送房间号、弹幕或凭据。",
             value,
           );
         else if (provider === "youtube")

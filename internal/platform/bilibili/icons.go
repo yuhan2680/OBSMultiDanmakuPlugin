@@ -7,7 +7,14 @@ import (
 	"unicode"
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/gifticon"
 )
+
+func noteGift(e *chat.Event, name, raw string) {
+	if file := gifticon.Bilibili(raw); file != "" && gifticon.ValidName(name) {
+		e.AddIcon(name, file)
+	}
+}
 
 // The wire protocols include legacy http:// assets. Retain only the file
 // name. Never follow a received URL or infer an image from the user's text.

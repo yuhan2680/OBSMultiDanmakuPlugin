@@ -533,7 +533,7 @@ func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool
 			if src == "acfun" && acicon.Valid(item.stickerPath) {
 				address = acicon.Origin + item.stickerPath
 			}
-			if item.Gift && (src == "acfun" || src == "douyu") {
+			if item.Gift && (src == "acfun" || src == "douyu" || src == "bilibili") {
 				address = gifticon.URL(src, item.stickerPath)
 			}
 			if src == "showroom" && sricon.Valid(item.stickerPath) {

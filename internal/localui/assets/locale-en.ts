@@ -180,10 +180,10 @@ const englishCatalog: Record<string, string> = {
   "加载 YouTube 直播「{0}」的自定义表情？仅在获准时继续。最多向 YouTube 图片服务请求 24 张图片，不发送视频编号、聊天内容或账号凭据。":
     "Load custom emotes from YouTube video “{0}”? Continue only if permitted. Requests up to 24 images from YouTube. No video ID, chat content or account credentials are sent.",
   当前哔哩哔哩房间: "Current Bilibili room",
-  请先接收当前哔哩哔哩房间的表情弹幕:
-    "Wait for a native emote in this Bilibili room first.",
-  "加载哔哩哔哩房间「{0}」最近出现的原生表情？最多向哔哩哔哩图片服务发送 24 个图片编号，不会发送房间号、弹幕或凭据。":
-    "Load recent native emotes in Bilibili room “{0}”? Only up to 24 image IDs go to Bilibili’s image service. The room number, chat and credentials stay private.",
+  请先接收当前哔哩哔哩房间的表情弹幕或带图礼物:
+    "Wait for an emote or a gift with an icon in this Bilibili room first.",
+  "加载哔哩哔哩房间「{0}」最近出现的表情和礼物图？最多向哔哩哔哩图片服务发送 24 个图片编号，不会发送房间号、弹幕或凭据。":
+    "Load recent emotes and gift icons in Bilibili room “{0}”? Only up to 24 image IDs go to Bilibili’s image service. The room number, chat and credentials stay private.",
   "请先添加对应的 Kick 频道": "Add the matching Kick channel first.",
   "请先通过 Kick 官方事件或只读直连接收带原生表情的聊天":
     "Wait for a native emote in Kick's official events or public chat before loading.",

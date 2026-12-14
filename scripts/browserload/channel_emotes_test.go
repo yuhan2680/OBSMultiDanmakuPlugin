@@ -182,6 +182,7 @@ func TestBrowserChannelEmotes(t *testing.T) {
     {provider:"bilibili",id:"bi1",name:"[笑]",platform:"bilibili",roomID:"77123",channel:true},
     {provider:"bilibili",id:"bi2",name:"[笑]",platform:"bilibili",roomID:"314",channel:true},
     {provider:"bilibili",id:"bi3",name:"[笑]",platform:"bilibili",roomID:"314",channel:true},
+    {provider:"bilibili",id:"gift1",name:"盲盒 · 星 星",platform:"bilibili",roomID:"314",channel:true,gift:true},
     {provider:"acfun",id:"a1",name:"acmini",platform:"acfun",roomID:"789",channel:true},
     {provider:"acfun",id:"a2",name:"acmini",platform:"acfun",roomID:"789",channel:true},
     {provider:"chzzk",id:"a1",name:"{:ok:}",platform:"chzzk",roomID:channel,channel:true},
@@ -215,6 +216,18 @@ func TestBrowserChannelEmotes(t *testing.T) {
   }
   check(!cz("local").querySelector("img")&&!cz("browser").querySelector("img")&&!cz("official","other").querySelector("img")&&!cz("web",channel,[{id:"a1",offset:2}]).querySelector("img")&&!render("chzzk","{:ok:}"),"CHZZK label crossed a source or offset");
   const sr=(overrides={})=>EmotePacks.render({platform:"showroom",protocol:"web",roomID:"my_room",kind:"gift",text:"Twinkle star",icons:[{id:"gift1"}],...overrides});
+  const biliGift={platform:"bilibili",roomID:"314",text:"盲盒 · 星 星"};
+  for(const protocol of ["official","web"]){
+    for(const text of [biliGift.text,biliGift.text+" ×13"]){
+      const row=sr({...biliGift,protocol,text}),art=row.querySelector("img");
+      check(art?.src.endsWith("/bilibili-channel-bilibili/gift1")&&!art.alt&&row.textContent.trim()===text,"Bilibili gift lost label or quantity");
+      art.dispatchEvent(new Event("error"));
+      check(!row.querySelector("img")&&row.textContent.trim()===text,"broken gift icon removed the text");
+    }
+  }
+  for(const extra of [{roomID:"77123"},{kind:"text"},{protocol:"local"},{icons:[{id:"gift1",offset:1}]},...[" ×2!"," ×0"," ×01"," ×9223372036854775808"," 的留言"].map(s=>({text:biliGift.text+s}))]){
+    check(!sr({...biliGift,...extra}).querySelector("img"),"Bilibili gift escaped its message");
+  }
   const gift=sr(),picture=gift.querySelector("img");
   check(picture?.src.endsWith("/showroom-channel-showroom/gift1")&&gift.textContent.trim()==="Twinkle star"&&!picture.alt,"lost the gift label");
   picture.dispatchEvent(new Event("error"));

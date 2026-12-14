@@ -294,6 +294,7 @@ func webEvent(raw []byte, room string, emit func(chat.Event)) error {
 			Blind     json.RawMessage `json:"blind_gift"`
 			Batch     json.RawMessage `json:"batch_combo_send"`
 			Gift      string          `json:"giftName"`
+			GiftInfo  json.RawMessage `json:"gift_info"`
 			Num       int64
 			CoinType  string `json:"coin_type"`
 			Total     int64  `json:"total_coin"`
@@ -398,7 +399,13 @@ func webEvent(raw []byte, room string, emit func(chat.Event)) error {
 				transaction = number.String()
 			}
 		}
-		publishGift(e, d.Gift, d.Num, d.Total, d.CoinType, transaction, emit)
+		var material struct {
+			Basic string `json:"img_basic"`
+		}
+		if len(d.GiftInfo) > 16<<10 || !webObject(d.GiftInfo, &material) {
+			material.Basic = ""
+		}
+		publishGift(e, d.Gift, d.Num, d.Total, d.CoinType, transaction, material.Basic, emit)
 		return nil
 	case "SEND_GIFT_V2", "INTERACT_WORD_V2":
 		return webProtoEvent(cmd, d.PB, e, bool(mystery), emit)

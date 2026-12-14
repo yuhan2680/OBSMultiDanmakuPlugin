@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf16"
+
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 )
 
 var embeddedCode = regexp.MustCompile(`\[[^\[\]\s]{1,94}\]|:[A-Za-z0-9_+-]{1,54}:`)
@@ -54,11 +56,11 @@ func (p *platformPictures) positioned(l line, text string) []imageMatch {
 	if l.icons == nil || l.room == "" || len(p.positions) == 0 {
 		return nil
 	}
-	if l.kind == "gift" && (l.platform == "showroom" || l.platform == "douyu" || l.platform == "acfun") {
-		if l.protocol == "web" && len(*l.icons) == 1 {
+	if l.kind == "gift" && (l.platform == "showroom" || l.platform == "douyu" || l.platform == "acfun" || l.platform == "bilibili") {
+		if (l.protocol == "web" || l.protocol == "official" && l.platform == "bilibili") && len(*l.icons) == 1 {
 			icon := (*l.icons)[0]
 			art := p.positions[icon.ID]
-			if art != nil && art.item.Gift && art.item.RoomID == l.room && icon.Offset == 0 && art.item.Name == text {
+			if art != nil && art.item.Gift && art.item.RoomID == l.room && icon.Offset == 0 && chat.GiftMatches(l.platform, art.item.Name, text) {
 				// Decorative. Leave the gift name and its original units visible.
 				return []imageMatch{{0, 0, art}}
 			}

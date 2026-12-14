@@ -133,6 +133,9 @@ func TestBiliIconsRequireApprovedModeAndSession(t *testing.T) {
 		e := chat.Event{Platform: "bilibili", Kind: "text", RoomID: "321", Protocol: mode, Text: "[笑]"}
 		e.AddIcon(e.Text, strings.Repeat("f", 40)+".png")
 		a.Events.Publish(e)
+		gift := chat.Event{Platform: "bilibili", Kind: "gift", RoomID: "321", Protocol: mode, Text: "星 ×2"}
+		gift.AddIcon("星", "open-live/"+strings.Repeat("f", 40)+".png")
+		a.Events.Publish(gift)
 	}
 	check := func(room string) {
 		t.Helper()

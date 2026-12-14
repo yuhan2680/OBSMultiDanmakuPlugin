@@ -69,20 +69,48 @@ func TestBiliIconSource(t *testing.T) {
 	}
 }
 
-// Public protocol examples from https://hejunjie.life/blog/e1ccd148.
+func TestBiliGiftArtwork(t *testing.T) {
+	cache := New()
+	defer cache.Close()
+	const file = "824714c830966d7bec381e35ef808b1f478e21ee.png"
+	const name = "盲盒 · 星 星"
+	image := packImage(t)
+	hits := 0
+	cache.client.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		hits++
+		if r.Method != "GET" || len(r.Header) != 0 || r.URL.String() != "https://i0.hdslb.com/bfs/open-live/"+file {
+			t.Fatal("unexpected image request", r.URL)
+		}
+		return fixture(200, image), nil
+	})
+	pack, err := cache.SyncBilibili(t.Context(), "8", []chat.NativeIcon{
+		{ID: "gift", Code: name, File: "open-live/" + file},
+		{ID: "emote", Code: name, File: file},
+		{ID: "other", Code: name, File: "face/" + file},
+		{ID: "misplaced", Code: name, File: "live/" + file, Offset: 1},
+		{ID: "invalid", Code: "https://example.org", File: "live/" + file},
+	})
+	if err != nil || hits != 1 || len(pack.Items) != 1 || !pack.Items[0].Gift || pack.Items[0].Name != name || pack.Items[0].RoomID != "8" || pack.Items[0].stickerPath != "" {
+		t.Fatal(err, hits, pack.Items)
+	}
+}
+
+// Public protocol examples linked from docs/acceptance.md.
 // Explicit opt-in only. No room connection, credentials or persistent files.
 func TestBiliIconPublicExamples(t *testing.T) {
 	if os.Getenv("MULTISTREAM_TEST_BILI_ICONS") != "1" {
-		t.Skip("set MULTISTREAM_TEST_BILI_ICONS=1 to check two public image examples")
+		t.Skip("set MULTISTREAM_TEST_BILI_ICONS=1 to check public emotes and gifts")
 	}
 	c := New()
 	defer c.Close()
 	pack, err := c.SyncBilibili(t.Context(), "1", []chat.NativeIcon{
 		{ID: "1", Code: "[sample]", File: "c45b116a620ba68ce4a6d0ce7bcfc629a4cbbf98.png"},
 		{ID: "2", Code: "[墨镜]", File: "5e01c237642c8b662a69e21b8e0fbe6e7dbc2aa1.png"},
+		{ID: "3", Code: "爱心抱枕", File: "live/824714c830966d7bec381e35ef808b1f478e21ee.png"},
+		{ID: "4", Code: "蛋糕精灵", File: "open-live/44b7b59df3d96f51bbdae937beeae9a20d65e080.png"},
 	})
-	if err != nil || len(pack.Items) != 2 {
-		t.Fatal("expected both sample images", err, len(pack.Items))
+	if err != nil || len(pack.Items) != 4 {
+		t.Fatal("expected all sample images", err, len(pack.Items))
 	}
 	for _, v := range pack.Items {
 		img, ok := c.Image("bilibili-channel-bilibili", v.ID)

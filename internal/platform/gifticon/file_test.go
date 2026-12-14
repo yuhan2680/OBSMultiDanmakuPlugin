@@ -2,6 +2,22 @@ package gifticon
 
 import "testing"
 
+func TestBilibili(t *testing.T) {
+	const hash = "824714c830966d7bec381e35ef808b1f478e21ee.png"
+	for _, path := range []string{"live/" + hash, "open-live/" + hash} {
+		for _, origin := range []string{"https://s1.hdslb.com/bfs/", "http://i1.hdslb.com/bfs/", "https://i0.hdslb.com/bfs/"} {
+			if file := Bilibili(origin + path); file != path || URL("bilibili", file) != bili+path || URL("acfun", file) != "" {
+				t.Fatal(origin, file)
+			}
+		}
+		for _, raw := range []string{path, bili + path + "?token", bili + path + "#x", bili + path + "@2", bili + path + ".svg", bili + path + "\n", bili + "live/../" + path, bili + "face/" + hash, "https://i1.hdslb.com.example.org/bfs/" + path, "https://user@i2.hdslb.com/bfs/" + path} {
+			if Bilibili(raw) != "" || raw != path && URL("bilibili", raw) != "" {
+				t.Fatal(raw)
+			}
+		}
+	}
+}
+
 func TestGiftFiles(t *testing.T) {
 	const legacy = "/1805/c592faf2794ccb353ca45b5c6d9bf172.gif"
 	if DouyuProp(douyu+legacy) != legacy || DouyuProp("https://other.example"+legacy) != "" || DouyuProp(douyu+legacy+"?id=42") != "" || DouyuProp(douyu+"/../"+legacy) != "" || URL("douyu", legacy) != douyu+legacy {

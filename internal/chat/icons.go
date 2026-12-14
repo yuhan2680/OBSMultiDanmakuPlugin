@@ -3,6 +3,7 @@ package chat
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf16"
@@ -40,10 +41,8 @@ func (e Event) acceptsNativeIcons() bool {
 		return (e.Protocol == "official" || e.Protocol == "irc") && e.Kind != "deletion" && e.Kind != "redacted"
 	case "youtube":
 		return e.Protocol == "web" && (e.Kind == "text" || e.Kind == "super_chat" || e.Kind == "membership")
-	case "chzzk":
+	case "chzzk", "bilibili":
 		return (e.Protocol == "web" || e.Protocol == "official") && (e.Kind == "text" || e.Kind == "gift")
-	case "bilibili":
-		return (e.Protocol == "web" || e.Protocol == "official") && e.Kind == "text"
 	case "showroom", "douyu":
 		return e.Protocol == "web" && e.Kind == "gift"
 	case "acfun":
@@ -75,9 +74,29 @@ func (e *Event) AddIconAt(code, file string, offset int) {
 	*e.Icons = append(*e.Icons, NativeIcon{ID: hex.EncodeToString(sum[:16]), Code: code, Offset: offset, File: file})
 }
 
+// GiftMatches lets different quantities share a single image. Bilibili
+// appends the number to ordinary gifts, but reports streaks in SourceUnits.
+func GiftMatches(platform, name, text string) bool {
+	if name == "" {
+		return false
+	}
+	if text == name {
+		return true
+	}
+	if platform != "bilibili" {
+		return false
+	}
+	suffix, ok := strings.CutPrefix(text, name+" ×")
+	if !ok {
+		return false
+	}
+	n, err := strconv.ParseInt(suffix, 10, 64)
+	return err == nil && n > 0 && strconv.FormatInt(n, 10) == suffix
+}
+
 func matchesIconText(e Event, v NativeIcon) bool {
-	if e.Kind == "gift" && (e.Platform == "showroom" || e.Platform == "douyu" || e.Platform == "acfun") {
-		return e.Text == v.Code && v.Offset == 0
+	if e.Kind == "gift" && (e.Platform == "showroom" || e.Platform == "douyu" || e.Platform == "acfun" || e.Platform == "bilibili") {
+		return GiftMatches(e.Platform, v.Code, e.Text) && v.Offset == 0
 	}
 	switch e.Platform {
 	case "youtube", "acfun", "chzzk":

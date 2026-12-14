@@ -41,7 +41,7 @@ func biliProto(t *testing.T, cmd string, p proto.Message) string {
 }
 
 func TestBiliOpenStreak(t *testing.T) {
-	const raw = `{"cmd":"LIVE_OPEN_PLATFORM_SEND_GIFT","data":{"room_id":8,"gift_name":"星","gift_id":5,"gift_num":2,"open_id":"viewer","uname":"甲","paid":true,"price":100,"r_price":80,"combo_gift":true,"combo_info":{"combo_count":%d,"combo_base_num":2,"combo_id":"hidden-combo"},"blind_gift":{"status":true},"msg_id":"m%d"}}`
+	const raw = `{"cmd":"LIVE_OPEN_PLATFORM_SEND_GIFT","data":{"room_id":8,"gift_name":"星","gift_id":5,"gift_icon":"http://i0.hdslb.com/bfs/open-live/44b7b59df3d96f51bbdae937beeae9a20d65e080.png","gift_num":2,"open_id":"viewer","uname":"甲","paid":true,"price":100,"r_price":80,"combo_gift":true,"combo_info":{"combo_count":%d,"combo_base_num":2,"combo_id":"hidden-combo"},"blind_gift":{"status":true},"msg_id":"m%d"}}`
 	buf := chat.NewBuffer()
 	_, ch, stop := buf.Subscribe()
 	defer stop()
@@ -50,17 +50,22 @@ func TestBiliOpenStreak(t *testing.T) {
 		if len(out) != 1 || out[0].Kind != "gift" || out[0].GiftCombo != int64(n) || strings.Contains(out[0].EventID, "hidden-combo") {
 			t.Fatal("combo identity or count")
 		}
+		out[0].Protocol = "official"
 		buf.Publish(out[0])
 	}
 	if len(ch) != 2 {
 		t.Fatalf("expected two notifications, got %d", len(ch))
 	}
 	first, update := <-ch, <-ch
+	if first.Icons == nil || update.Icons == nil || len(*update.Icons) != 1 ||
+		(*update.Icons)[0].Code != "盲盒 · 星" || (*update.Icons)[0].ID != (*first.Icons)[0].ID {
+		t.Fatal("blind gift image lost on combo update")
+	}
 	if first.Updated || !update.Updated || first.EventID != update.EventID || len(ch) > 0 {
 		t.Fatal("expected one gift and a single incremental update")
 	}
 	snap := buf.Snapshot("bilibili")
-	if len(snap) != 1 || snap[0].Amount != nil || snap[0].Text != "盲盒 · 星" || snap[0].SourceUnits != "连击 3 次 · 每次 2 个 · 100 金瓜子/个 · 实际价值 80 金瓜子/个" {
+	if len(snap) != 1 || snap[0].Icons != nil || snap[0].Amount != nil || snap[0].Text != "盲盒 · 星" || snap[0].SourceUnits != "连击 3 次 · 每次 2 个 · 100 金瓜子/个 · 实际价值 80 金瓜子/个" {
 		t.Fatal(snap)
 	}
 	// Empty or changed optional metadata must not take down a good event.

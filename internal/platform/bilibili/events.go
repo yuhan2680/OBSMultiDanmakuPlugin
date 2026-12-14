@@ -73,12 +73,13 @@ func interaction(kind int32) (string, string) {
 	}
 }
 
-func publishGift(e chat.Event, name string, count, total int64, coin, transaction string, emit func(chat.Event)) {
+func publishGift(e chat.Event, name string, count, total int64, coin, transaction, artwork string, emit func(chat.Event)) {
 	if name == "" || count <= 0 {
 		return
 	}
 	e.Kind = "gift"
 	e.Text = name + " ×" + strconv.FormatInt(count, 10)
+	noteGift(&e, name, artwork)
 	if (coin == "gold" || coin == "silver") && total > 0 {
 		e.SourceUnits = joinBadges(e.SourceUnits, strconv.FormatInt(total, 10)+" "+coin)
 	}
@@ -144,7 +145,11 @@ func webProtoEvent(cmd, encoded string, e chat.Event, mystery bool, emit func(ch
 			if name != "" && batch.BlindGift.GetOriginalId() > 0 {
 				name = blindGift(name, batch.BlindGift.GetOriginalName())
 			}
-			publishGift(e, name, g.Count, g.Total, g.Coin, g.Transaction, emit)
+			var material webpb.GiftMaterial
+			if len(g.GiftInfo) > 16<<10 || dec.Unmarshal(g.GiftInfo, &material) != nil {
+				material.ImgBasic = ""
+			}
+			publishGift(e, name, g.Count, g.Total, g.Coin, g.Transaction, material.ImgBasic, emit)
 		}
 	}
 	return nil

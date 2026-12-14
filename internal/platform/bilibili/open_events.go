@@ -10,9 +10,10 @@ import (
 )
 
 type openGift struct {
-	Gift      string      `json:"gift_name"`
-	GiftID    json.Number `json:"gift_id"`
-	Num       int64       `json:"gift_num"`
+	Gift      string          `json:"gift_name"`
+	GiftID    json.Number     `json:"gift_id"`
+	Icon      json.RawMessage `json:"gift_icon"`
+	Num       int64           `json:"gift_num"`
 	Price     int64
 	Value     int64 `json:"r_price"`
 	Paid      bool
@@ -29,6 +30,10 @@ func (g openGift) fill(e *chat.Event) bool {
 	var blind struct{ Status bool }
 	if json.Unmarshal(g.Blind, &blind) == nil && blind.Status {
 		e.Text = blindGift(e.Text, "")
+	}
+	var icon string
+	if len(g.Icon) > 0 && len(g.Icon) <= 256 && json.Unmarshal(g.Icon, &icon) == nil {
+		noteGift(e, e.Text, icon)
 	}
 	// Only the platform's explicit streak counter is cumulative. GiftNum
 	// and the price on a single push must not be added to previous pushes.
