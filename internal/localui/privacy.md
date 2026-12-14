@@ -42,7 +42,7 @@ Kick 聊天按本机接收时间约 23 小时后清除。仅在拥有内容权�
 
 哔哩哔哩原生表情只在手动确认后加载。程序会从当前房间中选择最多 24 个图片编号，向哔哩哔哩图片服务请求图片，不发送房间号、聊天内容或登录凭据。图片仅在内存中缓存约一小时。
 
-AcFun 只读直连的富文本表情需手动确认加载。程序只向 ty2.a.kwimgs.com 请求当前直播间最近的图片，最多 24 个文件，不发送房间号、弹幕、访客令牌或登录凭据。图片缓存在内存中，约一小时后清除。
+手动确认后，AcFun 直连从 ty2.a.kwimgs.com 请求表情、从 static.yximgs.com 请求礼物小图。斗鱼直连从 gfs-op.douyucdn.cn 请求礼物小图。每个平台每次最多 24 张。图片请求不含房间号、消息、访客令牌或登录凭据。图片在内存中保留约一小时。
 
 CHZZK 原生表情需手动确认。仅在获准时加载。向 ssl.pstatic.net 和 nng-phinf.pstatic.net 请求最近的图片，最多 24 张。订阅表情的路径包含当前频道编号。不会把消息正文或登录凭据发送到图片服务，缓存只保留在内存中约一小时。
 
@@ -69,7 +69,7 @@ Kick 聊天依本機接收時間約 23 小時後清除。只在擁有內容權�
 
 嗶哩嗶哩原生表情只會在手動確認後載入。程式會從目前的直播間選取最多 24 個圖片編號，向嗶哩嗶哩圖片服務要求圖片，不會傳送房間號碼、聊天內容或登入憑證。圖片只在記憶體中快取約一小時。
 
-AcFun 唯讀直連的富文字表情需手動確認載入。程式只向 ty2.a.kwimgs.com 要求目前直播間最近的圖片，最多 24 個檔案，不傳送房間號碼、彈幕、訪客權杖或登入憑證。圖片在記憶體中快取約一小時。
+手動確認後，AcFun 直連從 ty2.a.kwimgs.com 請求表情、從 static.yximgs.com 請求禮物小圖。鬥魚直連從 gfs-op.douyucdn.cn 請求禮物小圖。每個平台每次最多 24 張。圖片請求不含房間號碼、訊息、訪客權杖或登入憑證。圖片在記憶體中保留約一小時。
 
 CHZZK 原生表情需要手動確認。僅在獲准時載入。向 ssl.pstatic.net 和 nng-phinf.pstatic.net 請求最近的圖片，最多 24 張。訂閱表情的路徑包含目前頻道編號。不會將訊息內容或登入憑證傳送至圖片服務，快取僅在記憶體中保留約一小時。
 
@@ -130,7 +130,7 @@ Kick messages expire from memory about 23 hours after local receipt. Save a file
 
 When you confirm loading Bilibili emotes, the app requests up to 24 recent images from Bilibili’s image service. Only the image identifiers are sent. The room number, messages and login credentials stay private. Images remain in memory for about an hour.
 
-For AcFun rich-text chat, confirming a download requests up to 24 recent images from ty2.a.kwimgs.com. Only the image identifiers are sent. The room number, chat, guest token and login credentials stay out of those requests. The in-memory image cache expires after about an hour.
+After confirmation, AcFun direct chat loads emotes from ty2.a.kwimgs.com and gift images from static.yximgs.com. DouYu loads gift images from gfs-op.douyucdn.cn. Each platform requests up to 24 images at a time, without room numbers, chat, guest tokens or login credentials. Images stay in memory for about an hour.
 
 Load CHZZK emotes only with permission. After confirmation, the app requests up to 24 recent images from ssl.pstatic.net and nng-phinf.pstatic.net. Subscription paths include the current channel ID. The request excludes messages and login credentials. Images stay in memory for about an hour.
 

@@ -192,9 +192,9 @@ func TestDouyuCatalog(t *testing.T) {
 	defer func() { client = old }()
 	var calls int
 	body := `{"error":0,"data":{"giftList":[
-		{"id":20002,"name":"办卡","priceInfo":{"price":600,"priceType":"YUCHI"}},
-		{"id":"20006","name":" 赞 ","priceInfo":{"price":"10","priceType":"YUWAN"}},
-		{"id":"9","name":"测试","priceInfo":{"price":75,"priceType":"IGNORE"}},
+		{"id":20002,"name":"办卡","priceInfo":{"price":600,"priceType":"YUCHI"},"picUrlPrefix":"https://untrusted.invalid","basicInfo":{"chatPic":"/2018/11/29/42669592fba5a9c067614dee8feea7de.gif"}},
+		{"id":"20006","name":" 赞 ","priceInfo":{"price":"10","priceType":"YUWAN"},"picUrlPrefix":"https://gfs-op.douyucdn.cn/dygift","basicInfo":{"chatPic":"/2018/11/29/42669592fba5a9c067614dee8feea7de.gif"}},
+		{"id":"9","name":"测试","priceInfo":{"price":75,"priceType":"IGNORE"},"basicInfo":"bad"},
 		{"id":13,"name":"abc\nxyz"},{"id":8,"name":" "},{"id":"99","priceInfo":"bad"},{"id":-7,"name":"异常"}
 	]}}`
 	client = &http.Client{Transport: fixtureTransport(func(r *http.Request) (*http.Response, error) {
@@ -223,6 +223,20 @@ func TestDouyuCatalog(t *testing.T) {
 		gifts.event("42", map[string]string{"type": "dgb", "gfid": tc.id, "gfcnt": tc.count, "hits": tc.hits}, func(e chat.Event) { got = e })
 		if got.Text != tc.name || got.SourceUnits != tc.units || got.Amount != nil || (tc.name == "") != (got.Kind == "") {
 			t.Errorf("%+v: %+v", tc, got)
+		}
+		if tc.id == "20006" {
+			b := chat.NewBuffer()
+			got.Protocol = "web"
+			b.Publish(got)
+			icons := b.RecentIcons("douyu", "42", "web", 24)
+			if len(icons) != 1 || icons[0].Code != got.Text || icons[0].File != "/2018/11/29/42669592fba5a9c067614dee8feea7de.gif" {
+				t.Fatal("missing gift image", icons)
+			}
+			if len(b.RecentIcons("douyu", "43", "web", 24)) != 0 || len(b.RecentIcons("douyu", "42", "browser", 24)) != 0 {
+				t.Fatal("crossed room or source")
+			}
+		} else if got.Icons != nil {
+			t.Fatal("unexpected picture", got.Icons)
 		}
 	}
 	for _, body = range []string{`{"error":1,"data":{"giftList":[{"id":1,"name":"x"}]}}`, `{"data":{"giftList":[{"id":1,"name":"x"}]}}`, `{"error":0,"data":{"giftList":[{"id":1,"name":"x"},{"id":1,"name":"other"}]}}`} {

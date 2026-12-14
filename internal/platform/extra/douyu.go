@@ -19,6 +19,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/gifticon"
 )
 
 const douyuEndpoint = "wss://danmuproxy.douyu.com:8506/"
@@ -93,6 +94,7 @@ func checkDouyuRoom(ctx context.Context, id string) error {
 type douyuGift struct {
 	ID        json.Number
 	Name      string
+	chatPic   string
 	PriceInfo struct {
 		Price     json.Number
 		PriceType string
@@ -128,8 +130,20 @@ func douyuGifts(ctx context.Context, room string) douyuCatalog {
 		if !douyuID(id) || !douyuName(g.Name) {
 			continue
 		}
+		// Optional artwork must not prevent a valid name and price from
+		// being shown. Accept only the room catalog's small chat image.
+		var art struct {
+			PicURLPrefix string
+			BasicInfo    struct{ ChatPic string }
+		}
+		if json.Unmarshal(raw, &art) == nil {
+			g.chatPic = gifticon.Douyu(art.PicURLPrefix, art.BasicInfo.ChatPic)
+		}
 		if old, exists := catalog[id]; exists && old != g {
-			return nil
+			if old.Name != g.Name || old.PriceInfo != g.PriceInfo {
+				return nil
+			}
+			g.chatPic = ""
 		}
 		catalog[id] = g
 	}
@@ -404,6 +418,9 @@ func (gifts douyuCatalog) event(room string, m map[string]string, emit Emit) err
 		}
 		if g, ok := gifts[m["gfid"]]; ok {
 			e.Text = "送出 " + g.Name
+			if g.chatPic != "" && gifticon.ValidCaption(e.Text) {
+				e.AddIcon(e.Text, g.chatPic)
+			}
 			// Catalog price in the provider's raw denomination. It isn't a
 			// transaction amount. Combo counters are cumulative, not invoices.
 			unit := g.PriceInfo.PriceType

@@ -164,6 +164,15 @@ func TestBrowserChannelEmotes(t *testing.T) {
   ChatViews.snapshot([yt()]);
   allow=true; await sync();
   check(requests.length===11&&requests[10][0].provider==="youtube"&&requests[10][0].platform==="youtube"&&requests[10][0].reference===video&&requests[10][0].channel&&requests[10][0].shareReference,"wrong video reference");
+  room("douyu","42");change(source,"douyu");
+  allow=false;question="";await sync();
+  check(scope.disabled&&input.readOnly&&input.value==="42"&&question.includes("42")&&question.includes("24")&&requests.length===11,"missing DouYu gift consent");
+  room("douyu","43");question="";allow=true;await sync();
+  check(!question&&requests.length===11,"accepted stale DouYu room");
+  room("douyu","42","browser");await sync();
+  check(!question&&requests.length===11,"accepted DouYu extension source");
+  room("douyu","42");await sync();
+  check(requests.length===12&&requests[11][0].provider==="douyu"&&requests[11][0].platform==="douyu"&&requests[11][0].reference==="42"&&requests[11][0].channel&&requests[11][0].shareReference,"wrong DouYu gift request");
   change(source,"7tv");
   check(!scope.disabled&&!input.value&&!input.readOnly,"locked following provider");
   EmotePacks.setItems([
@@ -176,7 +185,9 @@ func TestBrowserChannelEmotes(t *testing.T) {
     {provider:"acfun",id:"a1",name:"acmini",platform:"acfun",roomID:"789",channel:true},
     {provider:"acfun",id:"a2",name:"acmini",platform:"acfun",roomID:"789",channel:true},
     {provider:"chzzk",id:"a1",name:"{:ok:}",platform:"chzzk",roomID:channel,channel:true},
-    {provider:"showroom",id:"gift1",name:"Twinkle star",platform:"showroom",roomID:"my_room",channel:true},
+    {provider:"showroom",id:"gift1",name:"Twinkle star",platform:"showroom",roomID:"my_room",channel:true,gift:true},
+    {provider:"acfun",id:"gift1",name:"送出 礼物 A",platform:"acfun",roomID:"42",channel:true,gift:true},
+    {provider:"douyu",id:"gift1",name:"送出 礼物 A",platform:"douyu",roomID:"42",channel:true,gift:true},
     {provider:"youtube",id:"yt1",name:":hi:",platform:"youtube",roomID:video,channel:true},
     {provider:"youtube",id:"yt2",name:":hi:",platform:"youtube",roomID:video,channel:true},
     {provider:"7tv",channel:true,id:"custom",name:"Cat",platform:"kick"},
@@ -208,6 +219,16 @@ func TestBrowserChannelEmotes(t *testing.T) {
   check(picture?.src.endsWith("/showroom-channel-showroom/gift1")&&gift.textContent.trim()==="Twinkle star"&&!picture.alt,"lost the gift label");
   picture.dispatchEvent(new Event("error"));
   check(!gift.querySelector("img")&&gift.textContent.trim()==="Twinkle star","gift fallback removed the name");
+  for(const platform of ["acfun","douyu"]){
+    const props={platform,roomID:"42",text:"送出 礼物 A"};
+    const f=sr(props), pic=f.querySelector("img");
+    check(pic?.src.endsWith("/"+platform+"-channel-"+platform+"/gift1")&&f.textContent.trim()===props.text&&!pic.alt,"gift label, id or source mismatch");
+    pic.dispatchEvent(new Event("error"));
+    check(f.textContent.trim()===props.text&&!f.querySelector("img"),"missing gift text fallback");
+    for(const change of [{text:"送出 礼物 B"},{kind:"text"},{protocol:"local"},{roomID:"43"},{icons:[{id:"gift1",offset:1}]}]){
+      check(!sr({...props,...change}).querySelector("img"),"gift crossed event boundary");
+    }
+  }
   for(const other of [{protocol:"poll"},{protocol:"local"},{protocol:"browser"},{kind:"text"},{roomID:"another"},{text:"Twinkle star!"},{icons:[]}])check(!sr(other).querySelector("img"),"SHOWROOM gift matched unrelated message");
   const tw=(changes={})=>EmotePacks.render({platform:"twitch",roomID:"owner",protocol:"official",text:"😄同SameSame Same",emotes:"Same (emotesv2_12), Same (25)",icons:[{id:"emotesv2_12",offset:3,length:4},{id:"25",offset:7,length:4}],...changes});
   for (const protocol of ["official","irc"]) {

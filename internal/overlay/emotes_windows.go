@@ -54,6 +54,17 @@ func (p *platformPictures) positioned(l line, text string) []imageMatch {
 	if l.icons == nil || l.room == "" || len(p.positions) == 0 {
 		return nil
 	}
+	if l.kind == "gift" && (l.platform == "showroom" || l.platform == "douyu" || l.platform == "acfun") {
+		if l.protocol == "web" && len(*l.icons) == 1 {
+			icon := (*l.icons)[0]
+			art := p.positions[icon.ID]
+			if art != nil && art.item.Gift && art.item.RoomID == l.room && icon.Offset == 0 && art.item.Name == text {
+				// Decorative. Leave the gift name and its original units visible.
+				return []imageMatch{{0, 0, art}}
+			}
+		}
+		return nil
+	}
 	switch l.platform {
 	case "twitch":
 		if l.protocol != "official" && l.protocol != "irc" {
@@ -67,16 +78,6 @@ func (p *platformPictures) positioned(l line, text string) []imageMatch {
 		if l.protocol != "web" {
 			return nil
 		}
-	case "showroom":
-		if l.protocol == "web" && l.kind == "gift" && len(*l.icons) == 1 {
-			icon := (*l.icons)[0]
-			art := p.positions[icon.ID]
-			if art != nil && art.item.RoomID == l.room && icon.Offset == 0 && art.item.Name == text {
-				// Decorative. Leave the gift name and its original units visible.
-				return []imageMatch{{0, 0, art}}
-			}
-		}
-		return nil
 	default:
 		return nil
 	}
@@ -90,7 +91,7 @@ func (p *platformPictures) positioned(l line, text string) []imageMatch {
 			icon := icons[0]
 			icons = icons[1:]
 			art := p.positions[icon.ID]
-			if art == nil || icon.Offset != pos || !strings.HasPrefix(text[at:], art.item.Name) {
+			if art == nil || art.item.Gift || icon.Offset != pos || !strings.HasPrefix(text[at:], art.item.Name) {
 				continue
 			}
 			if l.platform == "twitch" {
@@ -124,7 +125,7 @@ func (p *platformPictures) positioned(l line, text string) []imageMatch {
 func (p *platformPictures) matches(l line) []imageMatch {
 	text := l.body[l.contentStart:]
 	found := p.positioned(l, text)
-	if len(found) > 0 && l.platform == "showroom" {
+	if len(found) > 0 && found[0].picture.item.Gift {
 		return found
 	}
 	start := 0

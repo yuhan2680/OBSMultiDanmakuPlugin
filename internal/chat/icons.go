@@ -44,10 +44,10 @@ func (e Event) acceptsNativeIcons() bool {
 		return (e.Protocol == "web" || e.Protocol == "official") && (e.Kind == "text" || e.Kind == "gift")
 	case "bilibili":
 		return (e.Protocol == "web" || e.Protocol == "official") && e.Kind == "text"
-	case "showroom":
+	case "showroom", "douyu":
 		return e.Protocol == "web" && e.Kind == "gift"
 	case "acfun":
-		return e.Protocol == "web" && e.Kind == "text"
+		return e.Protocol == "web" && (e.Kind == "text" || e.Kind == "gift")
 	}
 	return false
 }
@@ -76,9 +76,10 @@ func (e *Event) AddIconAt(code, file string, offset int) {
 }
 
 func matchesIconText(e Event, v NativeIcon) bool {
-	switch e.Platform {
-	case "showroom":
+	if e.Kind == "gift" && (e.Platform == "showroom" || e.Platform == "douyu" || e.Platform == "acfun") {
 		return e.Text == v.Code && v.Offset == 0
+	}
+	switch e.Platform {
 	case "youtube", "acfun", "chzzk":
 		// The text is byte-limited before publication. An identical
 		// shortcut elsewhere must not revive a trimmed image.

@@ -147,6 +147,8 @@ func TestNativeMessageMatching(t *testing.T) {
 		{"kick", "[emote:123:Ok]", "到[emote:123:Ok]啦"},
 		{"bilibili", "[笑]", "你[笑]好"},
 		{"showroom", "My star", "My star"},
+		{"douyu", "送出 赞", "送出 赞"},
+		{"acfun", "送出 Gift Box", "送出 Gift Box"},
 		{"owncast", ":Wow:", "你好:Wow:！"},
 		{"altstream", ":Wow:", "你好:Wow:！"},
 		{"7tv", "Wave", "hello Wave WaveX"},
@@ -154,16 +156,17 @@ func TestNativeMessageMatching(t *testing.T) {
 		{"ffz", "Wave", "WaveX Wave"},
 	} {
 		art := &picture{item: emotes.Item{Provider: tc.provider, RoomID: "r", Name: tc.code, ID: "123"}}
+		art.item.Gift = tc.provider == "showroom" || tc.provider == "douyu" || tc.provider == "acfun"
 		pack := platformPictures{names: map[string][]*picture{tc.code: {art}}, positions: map[string]*picture{"123": art}}
 		l := line{platform: tc.provider, room: "r", protocol: "web", kind: "gift", body: tc.text, emotes: "Ok(123)", icons: &chat.NativeIcons{{ID: "123"}}}
 		got := pack.matches(l)
 		if len(got) != 1 || got[0].picture != art {
 			t.Fatal(tc.provider, got)
 		}
-		if tc.provider == "showroom" && got[0].end != 0 {
+		if art.item.Gift && got[0].end != 0 {
 			t.Fatal("gift name hidden")
 		}
-		if tc.provider == "showroom" || tc.provider == "bilibili" || tc.provider == "kick" {
+		if art.item.Gift || tc.provider == "bilibili" || tc.provider == "kick" {
 			l.room = "other"
 			if len(pack.matches(l)) != 0 {
 				t.Fatal("crossed room", tc.provider)

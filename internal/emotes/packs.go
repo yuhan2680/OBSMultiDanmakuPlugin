@@ -28,6 +28,7 @@ import (
 
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/acicon"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/czicon"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/gifticon"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/owncast"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/sricon"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/yticon"
@@ -41,6 +42,7 @@ type Item struct {
 	Platform string `json:"platform,omitempty"`
 	Channel  bool   `json:"channel,omitempty"`
 	RoomID   string `json:"roomID,omitempty"`
+	Gift     bool   `json:"gift,omitempty"`
 	// A validated, fixed-origin sticker path. Cleared before caching.
 	stickerPath string
 }
@@ -119,7 +121,7 @@ func (c *Cache) list() []Item {
 	}
 	// Local imports come first. Within a provider, a specifically
 	// selected set takes precedence over the global dictionary.
-	for _, src := range []string{"altstream", "owncast", "kick", "bilibili", "youtube", "acfun", "chzzk", "showroom"} {
+	for _, src := range []string{"altstream", "owncast", "kick", "bilibili", "youtube", "acfun", "chzzk", "showroom", "douyu"} {
 		out = append(out, c.packs[channelKey(src, src)].items...)
 	}
 	for _, src := range []string{"twitch", "7tv", "bttv", "ffz"} {
@@ -491,7 +493,7 @@ func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool
 	pack := collection{images: map[string]Asset{}, targets: previous.targets}
 	if src == "twitch" {
 		pack.expires = start.Add(23 * time.Hour)
-	} else if src == "kick" || src == "bilibili" || src == "youtube" || src == "acfun" || src == "chzzk" || src == "showroom" {
+	} else if src == "kick" || src == "bilibili" || src == "youtube" || src == "acfun" || src == "chzzk" || src == "showroom" || src == "douyu" {
 		pack.expires = start.Add(time.Hour)
 	}
 	if len(pack.targets) == 0 {
@@ -530,6 +532,9 @@ func (c *Cache) syncPack(ctx context.Context, src, platform string, channel bool
 			}
 			if src == "acfun" && acicon.Valid(item.stickerPath) {
 				address = acicon.Origin + item.stickerPath
+			}
+			if item.Gift && (src == "acfun" || src == "douyu") {
+				address = gifticon.URL(src, item.stickerPath)
 			}
 			if src == "showroom" && sricon.Valid(item.stickerPath) {
 				address = sricon.Origin + item.stickerPath

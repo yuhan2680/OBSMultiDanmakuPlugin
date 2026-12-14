@@ -55,9 +55,16 @@ var ExtraRooms;
     }
     ExtraRooms.localHint = localHint;
     function refreshEmotes() {
-        for (const card of cards.values())
-            if (!card.paused)
-                redraw(card);
+        for (const card of cards.values()) {
+            // A paused card still needs to drop cleared or expired pictures.
+            // redraw uses the existing pause keys and filters for membership.
+            const top = card.list.scrollTop;
+            const follow = !card.paused &&
+                card.list.scrollHeight - card.list.clientHeight - top < 60;
+            redraw(card);
+            if (!follow)
+                card.list.scrollTop = top;
+        }
     }
     ExtraRooms.refreshEmotes = refreshEmotes;
     function name(id) {

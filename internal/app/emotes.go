@@ -84,6 +84,8 @@ func (a *App) ExtraEmotes(ctx context.Context, cache *emotes.Cache, platform, ro
 	missing := emotes.ErrAcFunIcons
 	switch platform {
 	case "acfun":
+	case "douyu":
+		load, missing = cache.SyncDouyu, emotes.ErrDouyuIcons
 	case "chzzk":
 		load, missing = cache.SyncChzzk, emotes.ErrChzzkIcons
 	case "showroom":

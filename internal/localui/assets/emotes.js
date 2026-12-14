@@ -11,6 +11,7 @@ var EmotePacks;
         owncast: "Owncast",
         kick: "Kick",
         acfun: "AcFun",
+        douyu: I18n.t("斗鱼"),
         chzzk: "CHZZK",
         showroom: "SHOWROOM",
         bilibili: I18n.t("哔哩哔哩"),
@@ -29,6 +30,7 @@ var EmotePacks;
         owncast: ["owncast"],
         kick: ["kick"],
         acfun: ["acfun"],
+        douyu: ["douyu"],
         chzzk: ["chzzk"],
         showroom: ["showroom"],
         bilibili: ["bilibili"],
@@ -37,6 +39,7 @@ var EmotePacks;
         id === "owncast" ||
         id === "kick" ||
         id === "showroom" ||
+        id === "douyu" ||
         positioned(id) ||
         id === "bilibili";
     function applicable(provider, channel) {
@@ -68,10 +71,14 @@ var EmotePacks;
                 : /^[a-z][a-z0-9]{0,31}-local$/.test(item.provider)) ||
                 !/^[A-Za-z0-9_-]{1,96}$/.test(item.id) ||
                 !item.name ||
-                (item.provider !== "showroom" && /\s/.test(item.name)))
+                (!item.gift && /\s/.test(item.name)))
                 continue;
-            if (item.provider === "showroom") {
-                giftImages.set(item.id, item);
+            if (item.gift) {
+                if (!item.channel ||
+                    !item.roomID ||
+                    !["showroom", "douyu", "acfun"].includes(item.provider))
+                    continue;
+                giftImages.set(item.provider + "/" + item.id, item);
                 count++;
                 continue;
             }
@@ -140,12 +147,14 @@ var EmotePacks;
         };
         // A gift label may include spaces or match a normal chat message.
         // Decorate only the exact gift. Keep its text when the image loads.
-        if (e.platform === "showroom" &&
+        if ((e.platform === "showroom" ||
+            e.platform === "acfun" ||
+            e.platform === "douyu") &&
             e.kind === "gift" &&
             e.protocol === "web" &&
             e.roomID &&
             e.icons?.length === 1) {
-            const art = giftImages.get(e.icons[0].id);
+            const art = giftImages.get(e.platform + "/" + e.icons[0].id);
             if (art &&
                 art.roomID === e.roomID &&
                 art.name === text &&
@@ -269,12 +278,9 @@ var EmotePacks;
             sync.textContent = I18n.t(channel ? "加载指定表情" : "加载公共表情包");
             if (refBox.hidden)
                 return;
+            // Altstream accepts a public channel URL even before connecting.
             reference.readOnly =
-                source.value === "owncast" ||
-                    source.value === "kick" ||
-                    positioned(source.value) ||
-                    source.value === "showroom" ||
-                    source.value === "bilibili";
+                channelOnlySource(source.value) && source.value !== "altstream";
             if (source.value === "bilibili") {
                 refLabel.textContent = I18n.t("当前哔哩哔哩房间");
                 reference.value = ChatViews.iconRoom("bilibili");
@@ -288,7 +294,12 @@ var EmotePacks;
             else if (source.value === "acfun") {
                 refLabel.textContent = I18n.t("当前 AcFun 直播间");
                 reference.value = statusData?.extraRooms?.acfun || "";
-                reference.placeholder = I18n.t("请先接收当前 AcFun 直播间的富文本表情");
+                reference.placeholder = I18n.t("请先接收当前 AcFun 直播间的富文本表情或带图礼物");
+            }
+            else if (source.value === "douyu") {
+                refLabel.textContent = I18n.t("当前斗鱼直播间");
+                reference.value = statusData?.extraRooms?.douyu || "";
+                reference.placeholder = I18n.t("请先在当前斗鱼直播间收到带图礼物");
             }
             else if (source.value === "showroom") {
                 refLabel.textContent = I18n.t("当前 SHOWROOM 房间");
@@ -413,7 +424,12 @@ var EmotePacks;
                 (!value ||
                     statusData?.extraRooms?.acfun !== value ||
                     (statusData?.extraModes?.acfun || "web") !== "web"))
-                throw new Error(I18n.t("请先接收当前 AcFun 直播间的富文本表情"));
+                throw new Error(I18n.t("请先接收当前 AcFun 直播间的富文本表情或带图礼物"));
+            if (provider === "douyu" &&
+                (!value ||
+                    statusData?.extraRooms?.douyu !== value ||
+                    (statusData?.extraModes?.douyu || "web") !== "web"))
+                throw new Error(I18n.t("请先在当前斗鱼直播间收到带图礼物"));
             if (provider === "chzzk" &&
                 (!value ||
                     statusData?.extraRooms?.chzzk !== value ||
@@ -431,12 +447,14 @@ var EmotePacks;
                 notice = I18n.f("加载哔哩哔哩房间「{0}」最近出现的原生表情？最多向哔哩哔哩图片服务发送 24 个图片编号，不会发送房间号、弹幕或凭据。", value);
             else if (provider === "youtube")
                 notice = I18n.f("加载 YouTube 直播「{0}」的自定义表情？仅在获准时继续。最多向 YouTube 图片服务请求 24 张图片，不发送视频编号、聊天内容或账号凭据。", value);
+            else if (provider === "douyu")
+                notice = I18n.f("加载斗鱼直播间「{0}」最近收到的礼物图？仅在获准时继续。最多向斗鱼图片服务请求 24 张公开图片，不发送房间号、评论或登录凭据。", value);
             else if (provider === "showroom")
                 notice = I18n.f("加载 SHOWROOM 房间「{0}」最近收到的礼物图？仅在获准时继续。最多向 SHOWROOM 图片服务请求 24 张公开图片，不发送房间号、评论或登录凭据。", value);
             else if (provider === "chzzk")
                 notice = I18n.f("加载 CHZZK 频道「{0}」最近出现的表情？仅在获准时继续。最多向 Naver 图片服务请求 24 张图片，订阅表情的路径包含频道编号。不会发送聊天或登录凭据。", value);
             else if (provider === "acfun")
-                notice = I18n.f("加载 AcFun 直播间「{0}」最近出现的富文本表情？最多向公共图片服务发送 24 个图片编号，不会发送房间号、弹幕或凭据。", value);
+                notice = I18n.f("加载 AcFun 直播间「{0}」最近的富文本表情和礼物图？仅在获准时继续。合计最多请求 24 张公开图片，不发送房间号、弹幕或登录凭据。", value);
             else if (provider === "kick")
                 notice = I18n.f("从 Kick 加载频道「{0}」最近出现的原生表情？最多向 Kick 图片服务发送 24 个表情编号，不会发送频道名、评论或凭据。", value);
             else if (shareReference)

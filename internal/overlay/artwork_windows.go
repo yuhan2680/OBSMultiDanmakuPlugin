@@ -62,9 +62,11 @@ func newArtwork(cache *emotes.Cache) *artwork {
 			a.platforms[id] = platform
 		}
 		p := &picture{item: item}
-		platform.names[item.Name] = append(platform.names[item.Name], p)
+		if !item.Gift {
+			platform.names[item.Name] = append(platform.names[item.Name], p)
+		}
 		switch item.Provider {
-		case "twitch", "acfun", "chzzk", "youtube", "showroom":
+		case "twitch", "acfun", "chzzk", "youtube", "showroom", "douyu":
 			if platform.positions[item.ID] == nil {
 				platform.positions[item.ID] = p
 			}

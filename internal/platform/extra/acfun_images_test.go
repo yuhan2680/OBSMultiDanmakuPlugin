@@ -10,6 +10,48 @@ import (
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/acicon"
 )
 
+func TestAcFunGiftArtwork(t *testing.T) {
+	const file = "giftCenter-20200316110407BdolKFLb.png"
+	g := &ac.Gift{Count: 2, Combo: 3, Value: 1123, GiftDetail: ac.GiftDetail{GiftID: 1, GiftName: "礼物 A", PayWalletType: 1, SmallPngPic: "https://static.yximgs.com/bs2/giftCenter/" + file}}
+	record := acToWorker(acEvent("42", g))
+	if len(record.Pictures) != 1 {
+		t.Fatal(record)
+	}
+	read := func(ok bool) {
+		t.Helper()
+		wire, _ := json.Marshal(record)
+		e, accepted := acFromWorker(wire, "42")
+		if !accepted || e.Kind != "gift" || e.Text != "送出 礼物 A" || e.SourceUnits != "× 6" || e.Amount == nil || e.Amount.Decimal != "1.123" {
+			t.Fatal(e)
+		}
+		e.Protocol = "web"
+		b := chat.NewBuffer()
+		b.Publish(e)
+		icons := b.RecentIcons("acfun", "42", "web", 24)
+		if ok && (len(icons) != 1 || icons[0].File != file) || !ok && len(icons) != 0 {
+			t.Fatal(icons)
+		}
+		history, _, cancel := b.Subscribe()
+		cancel()
+		body, _ := json.Marshal(history)
+		if strings.Contains(string(body), "giftCenter") || strings.Contains(string(body), "yximgs") {
+			t.Fatal("worker-only location in browser history")
+		}
+	}
+	read(true)
+	record.Pictures[0].Code = "送出 其他礼物"
+	read(false)
+	record.Pictures[0].Code = record.Text
+	record.Pictures[0].Offset = 1
+	read(false)
+	record.Pictures[0].Offset = 0
+	record.Pictures[0].File = "1587040894618third_party_s35465986.png"
+	read(false)
+	g.SmallPngPic = "https://example.invalid/" + file
+	record = acToWorker(acEvent("42", g))
+	read(false)
+}
+
 func TestAcFunRichTextWorkerImageBoundary(t *testing.T) {
 	const img1 = "1587040894618third_party_s35465986.png"
 	const img2 = "1595489003553third_party_s94701384.gif"

@@ -167,6 +167,14 @@ Chrome 和 Edge 各两轮检查本机表情在连续中文、未知代码、图�
 - Chrome 和 Edge 用三种语言验证加载前确认、取消和原文回退。由官方事件与网页只读协议产生的图片只能在对应消息中显示，导出的聊天不含图片路径或缓存编号。
 
 
+### AcFun 和斗鱼礼物图
+
+2026 年 12 月 14 日核对了 [AcFun 公开礼物字段](https://github.com/ACFUN-FOSS/acfunlive-backend/blob/main/doc/后端WebSocket接口.md)、项目所用访客库的 155 项公开目录和[斗鱼公开房间目录](https://gift.douyucdn.cn/api/gift/v3/web/list?rid=9999)的 173 项记录。斗鱼样本的聊天小图为 165 个 PNG 和 8 个 GIF。没有登录账号或购买礼物。
+
+可用 `MULTISTREAM_TEST_GIFT_ICONS=1` 运行 `go test ./internal/emotes -run TestAcFunDouyuPublicGiftArt -count=1 -v`。使用程序的图片缓存实际取得 AcFun PNG 2,648 字节、GIF 115,229 字节，斗鱼 PNG 2,246 字节、GIF 3,476 字节。样本地址和可用性可能变化。
+
+本机模拟消息核对房间、协议、礼物名称、连击数量和计价单位。拒绝外站、参数、变形路径及与消息不符的图片，普通文字不装饰为礼物。浏览器与 Windows 私有悬浮窗保留礼物原名。网页仅收到本机查找编号，导出不包含图片。实际获准直播场次仍需主播复核。
+
 ### Windows 私有悬浮窗表情
 
 在本机 Windows x64 使用隐藏窗口和真实图层绘制路径，检查列表、飞行弹幕、窄行换行、淡出、透明度、同码换图和清空缓存。切到允许采集后检查原图像素不再出现。测试同时核对窗口采集标记，未截取用户桌面。[示例画面与使用范围](overlay.md#在悬浮窗里看表情)

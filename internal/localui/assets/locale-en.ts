@@ -165,10 +165,15 @@ const englishCatalog: Record<string, string> = {
     "Receive a native emote in the current CHZZK channel first.",
   "加载 CHZZK 频道「{0}」最近出现的表情？仅在获准时继续。最多向 Naver 图片服务请求 24 张图片，订阅表情的路径包含频道编号。不会发送聊天或登录凭据。":
     "Load recent emotes for CHZZK channel “{0}”? Proceed only if permitted. Requests up to 24 images from Naver. Subscription image paths include the channel ID. No chat content or login credentials are sent.",
-  "请先接收当前 AcFun 直播间的富文本表情":
-    "Receive a rich-text emote in the current AcFun room first.",
-  "加载 AcFun 直播间「{0}」最近出现的富文本表情？最多向公共图片服务发送 24 个图片编号，不会发送房间号、弹幕或凭据。":
-    "Load recent rich-text emotes from AcFun room “{0}”? Up to 24 image IDs will be requested from the public image service. No room number, chat content or credentials are sent.",
+  "请先接收当前 AcFun 直播间的富文本表情或带图礼物":
+    "Wait for a rich-text emote or a gift with an image in this AcFun room.",
+  "加载 AcFun 直播间「{0}」最近的富文本表情和礼物图？仅在获准时继续。合计最多请求 24 张公开图片，不发送房间号、弹幕或登录凭据。":
+    "Load recent emotes and gift images for AcFun room “{0}”? Continue only if permitted. Requests up to 24 public images in total. No room ID, chat or login credentials are sent.",
+  当前斗鱼直播间: "Current DouYu room",
+  请先在当前斗鱼直播间收到带图礼物:
+    "Wait for a gift with an image in this DouYu room.",
+  "加载斗鱼直播间「{0}」最近收到的礼物图？仅在获准时继续。最多向斗鱼图片服务请求 24 张公开图片，不发送房间号、评论或登录凭据。":
+    "Load recent gift images for DouYu room “{0}”? Continue only if permitted. Requests up to 24 public images from DouYu. No room ID, chat or login credentials are sent.",
   "当前 YouTube 直播": "Current YouTube live video",
   "请先在本场 YouTube 网页聊天中接收自定义表情":
     "Wait for a custom emote in this video's YouTube web chat.",

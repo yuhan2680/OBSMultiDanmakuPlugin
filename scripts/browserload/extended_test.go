@@ -126,6 +126,10 @@ func TestBrowserShowLiveImport(t *testing.T) {
     check(!rows().length && pause.getAttribute("aria-pressed")==="true","pause leaked a new gift during a redraw");
     choose("all");
     check(rows().length===2&&!card().textContent.includes("held-during-pause"),"resuming search leaked new messages");
+    EmotePacks.setItems([{provider:"showlive-local",id:"test",name:second.text}]);
+    check(rows().length===2&&rows()[1].querySelector("img")?.alt===second.text,"paused list did not load a local emote");
+    EmotePacks.setItems([]);
+    check(rows().length===2&&!card().querySelector(".extra-message img")&&rows()[1].textContent.includes(second.text)&&!card().textContent.includes("held-during-pause")&&pause.getAttribute("aria-pressed")==="true","clearing an emote changed pause state or leaked messages");
     pause.click();
     await wait(()=>rows().length===4&&rows()[3].dataset.kind==="deletion","missing retraction");
     choose("chat");

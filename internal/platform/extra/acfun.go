@@ -22,6 +22,7 @@ import (
 	ac "github.com/orzogc/acfundanmu"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/chat"
 	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/acicon"
+	"github.com/yuhan2680/OBSMultiDanmakuPlugin/internal/platform/gifticon"
 )
 
 // This status belongs to our private worker, not to the upstream protocol.
@@ -63,6 +64,13 @@ func acFromWorker(raw []byte, room string) (chat.Event, bool) {
 	}
 	if e.Platform != "acfun" {
 		return chat.Event{}, false
+	}
+	if e.Kind == "gift" && len(row.Pictures) == 1 {
+		p := row.Pictures[0]
+		if p.Offset == 0 && p.Code == e.Text && gifticon.ValidCaption(e.Text) && gifticon.URL("acfun", p.File) != "" {
+			e.AddIcon(e.Text, p.File)
+		}
+		return e, true
 	}
 	if len(row.Pictures) == 0 || e.Kind != "text" || len(e.Text) > 4096 {
 		return e, true
@@ -194,6 +202,9 @@ func acEvent(room string, m ac.DanmuMessage) chat.Event {
 			name = fmt.Sprintf("礼物 #%d", v.GiftID)
 		}
 		e.Kind, e.Text = "gift", "送出 "+name
+		if file := gifticon.AcFun(v.SmallPngPic); file != "" && v.GiftID > 0 && gifticon.ValidCaption(e.Text) {
+			e.AddIcon(e.Text, file)
+		}
 		e.SourceUnits = fmt.Sprintf("× %d", int64(v.Count)*int64(max(1, v.Combo)))
 		// A single combo ID is reused as the cumulative counter advances.
 		// Only deduplicate an exact repeat of the same step.

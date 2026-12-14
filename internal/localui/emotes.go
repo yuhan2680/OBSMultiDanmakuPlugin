@@ -108,7 +108,7 @@ func (s *Server) emoteCommand(w http.ResponseWriter, r *http.Request, path strin
 					return true
 				}
 				pack, err = s.app.YouTubeEmotes(r.Context(), cache, data.Reference)
-			} else if data.Provider == "acfun" || data.Provider == "chzzk" || data.Provider == "showroom" {
+			} else if data.Provider == "acfun" || data.Provider == "chzzk" || data.Provider == "showroom" || data.Provider == "douyu" {
 				if !data.Channel || data.Platform != data.Provider || data.Reference == "" {
 					fail(w, 400, "表情集链接或公开编号不正确")
 					return true
