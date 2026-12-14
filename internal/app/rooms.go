@@ -21,6 +21,7 @@ type ProtocolChoice struct {
 	Mode        string `json:"mode"`
 	Revision    string `json:"revision,omitempty"`
 	Reauthorize bool   `json:"reauthorize,omitempty"`
+	FromPaste   bool   `json:"fromPaste,omitempty"`
 }
 
 // ConnectRoom preserves unrelated platform, output and account settings. A
@@ -56,6 +57,17 @@ func (a *App) ConnectSelectedRoom(ctx context.Context, profileID, link string, t
 	}
 	if web && (choice != nil || r.Platform != "youtube") {
 		return RoomConnection{}, errors.New("该平台不支持所选聊天协议")
+	}
+	if choice != nil && choice.FromPaste {
+		// Recheck under the same lock as the write. A stale preview must not
+		// replace a room, change protocols, clear a grant or start OAuth.
+		site, ok := rooms.Lookup(r.Platform)
+		if !ok || !guestOnPaste(site) || r.AcFunWidget() || choice.Reauthorize ||
+			choice.Expected != site.DefaultMode() || choice.Mode != choice.Expected ||
+			a.store.Settings().Extra[r.Platform] != "" || a.store.Has(r.Platform+"/account") ||
+			a.store.Has(r.Platform+"/credential") {
+			return RoomConnection{}, errors.New("请核对房间和接入协议后手动连接")
+		}
 	}
 	if _, ok := rooms.Lookup(r.Platform); ok {
 		return a.connectExtra(r, choice, false)

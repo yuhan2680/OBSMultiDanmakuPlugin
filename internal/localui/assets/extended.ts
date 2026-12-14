@@ -6,6 +6,7 @@ namespace ExtraRooms {
     example: string;
     browser?: boolean;
     webApproval?: boolean;
+    pasteConnect?: boolean;
     defaultMode: string;
     canFetchIngest?: boolean;
     accountKind?: "partner" | "app" | "token";

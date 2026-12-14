@@ -706,6 +706,11 @@ const englishCatalog: Record<string, string> = {
     "YouTube, Twitch or Bilibili live stream link",
   "{0} · 房间 {1} · {2}": "{0} · Room {1} · {2}",
   已识别: "Recognized",
+  粘贴后自动连接: "Connect on paste",
+  "仅本页生效，只连接新平台的公开聊天。":
+    "This page only. Connects to public chat on new platforms.",
+  请核对房间和接入协议后手动连接:
+    "Check the room and chat protocol, then connect manually.",
   "正在读取推流地址和密钥…": "Retrieving the ingest URL and stream key…",
   "正在连接聊天…": "Connecting to chat…",
   "授权操作已完成。": "Authorization complete.",

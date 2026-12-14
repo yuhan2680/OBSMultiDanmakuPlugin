@@ -446,6 +446,20 @@
                 连接聊天
               </button>
             </div>
+            <div class="room-paste-options">
+              <label>
+                <input
+                  id="room-auto-connect"
+                  type="checkbox"
+                  autocomplete="off"
+                  aria-describedby="room-auto-hint"
+                />
+                <span>粘贴后自动连接</span>
+              </label>
+              <span id="room-auto-hint" class="help" hidden
+                >仅本页生效，只连接新平台的公开聊天。</span
+              >
+            </div>
             <div id="room-protocol" hidden></div>
             <p id="room-result" class="help" role="status"></p>
           </form>

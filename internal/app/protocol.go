@@ -18,6 +18,19 @@ type ExtraSite struct {
 	AccountKind         string     `json:"accountKind,omitempty"`
 	RequiresWebApproval bool       `json:"webApproval,omitempty"`
 	CanFetchIngest      bool       `json:"canFetchIngest,omitempty"`
+	PasteConnect        bool       `json:"pasteConnect,omitempty"`
+}
+
+// Only reviewed read-only guest sources may be added by the paste shortcut.
+// New adapters, authenticated modes and one-broadcast approvals stay manual.
+func guestOnPaste(site rooms.Site) bool {
+	switch site.ID {
+	case "acfun", "niconico", "showroom", "kick", "soop", "chzzk", "cime", "douyu":
+		return site.DefaultMode() == "web" && !site.WebApproval()
+	case "altstream":
+		return site.DefaultMode() == "official" && site.AccountKind() == ""
+	}
+	return false
 }
 
 func ExtraSites() []ExtraSite {
@@ -26,7 +39,7 @@ func ExtraSites() []ExtraSite {
 		available = append(available, ExtraSite{
 			Site: site, Protocols: protocolsFor(site.ID), Default: site.DefaultMode(),
 			AccountKind: site.AccountKind(), CanFetchIngest: site.ID == kickID || creatorPlatform(site.ID),
-			RequiresWebApproval: site.WebApproval(),
+			RequiresWebApproval: site.WebApproval(), PasteConnect: guestOnPaste(site),
 		})
 	}
 	return available

@@ -653,6 +653,28 @@ button.save {
   border-color: var(--line);
   opacity: 1;
 }
+.room-paste-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.room-paste-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  cursor: pointer;
+}
+.room-paste-options input {
+  margin: 0;
+}
+.room-paste-options .help {
+  flex: 1 1 230px;
+}
 #room-protocol:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
