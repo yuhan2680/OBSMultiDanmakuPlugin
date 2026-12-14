@@ -167,6 +167,10 @@ Chrome 和 Edge 各两轮检查本机表情在连续中文、未知代码、图�
 - Chrome 和 Edge 用三种语言验证加载前确认、取消和原文回退。由官方事件与网页只读协议产生的图片只能在对应消息中显示，导出的聊天不含图片路径或缓存编号。
 
 
+### Twitch 原生表情位置
+
+按 [EventSub 的消息片段](https://dev.twitch.tv/docs/eventsub/reference/chat/)与 [IRC 的 emotes 位置标签](https://dev.twitch.tv/docs/chat/irc/)构造本机样本。IRC 的起止位置按 Unicode 码点换算为页面索引，包含非 BMP 字符的样本参考 [Twitch 开发者讨论](https://discuss.dev.twitch.com/t/cant-calculate-offset-from-the-emotes-tag-if-the-message-contains-emojis/28414)。测试覆盖同名不同编号、同一表情多次出现、手打文字、订阅通知前缀、动作消息、错误位置、匿名消息和单条上限。Chrome、Edge 各两轮检查宽屏、窄屏、公共及频道表情、图片失效回退。未调用实际主播账号。
+
 ### YouTube 网页自定义表情
 
 本地构造的公开聊天响应覆盖普通消息、Super Chat 和会员消息。只接受消息正文中标记为 `isCustomEmoji=true` 的表情，校验 `yt3.ggpht.com` 上的单段图片标识和小尺寸缩略图。测试覆盖同名异图、手打简码、含补充平面字符的偏移、视频切换、撤回、请求上限和加载失败时回退到文字。图片请求使用本地模拟响应。真实频道仍需在获准范围内联调。[公开的网页消息样本](https://github.com/RomainLK/ytc-filter/issues/2)

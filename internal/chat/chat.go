@@ -180,7 +180,7 @@ func (b *Buffer) Publish(e Event) {
 	e.Badges = clip(e.Badges, 512)
 	e.Emotes = clip(e.Emotes, 512)
 	if e.Icons != nil {
-		if !e.acceptsNativeIcons() || len(*e.Icons) > 8 {
+		if !e.acceptsNativeIcons() || len(*e.Icons) > e.iconLimit() {
 			e.Icons = nil
 		} else {
 			icons := append(NativeIcons(nil), (*e.Icons)...)

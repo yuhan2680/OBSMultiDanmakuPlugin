@@ -78,7 +78,7 @@ var EmotePacks;
             const entries = packs.get(item.name) || [];
             entries.push(item);
             packs.set(item.name, entries);
-            if (positioned(item.provider))
+            if (positioned(item.provider) || item.provider === "twitch")
                 positionedImages.set(item.provider + "/" + item.id, item);
             count++;
         }
@@ -154,30 +154,27 @@ var EmotePacks;
                 return fragment;
             }
         }
-        // Source metadata distinguishes native Twitch emotes from identical
-        // third-party codes. Bilibili's image key also binds the code to its file.
-        const native = new Set((e.emotes ?? "").split(/[,/]/).map((s) => {
-            const match = /\(([A-Za-z0-9_-]+)\)$/.exec(s.trim()) ??
-                /^([A-Za-z0-9_-]+):/.exec(s.trim());
-            return match?.[1];
-        }));
+        const kickIDs = new Set(e.platform === "kick"
+            ? (e.emotes ?? "").split(",").map((s) => /\(([0-9]+)\)$/.exec(s)?.[1])
+            : []);
         let last = 0, placed = 0;
         const place = (code, index, inline, imageID) => {
             const item = packs
                 .get(code)
                 ?.find((v) => v.provider.endsWith("-local")
                 ? v.provider === e.platform + "-local"
-                : (!inline || channelOnlySource(v.provider)) &&
-                    e.platform === (v.platform || "twitch") &&
-                    (!positioned(v.provider) || v.id === imageID) &&
-                    (v.provider !== "twitch" || native.has(v.id)) &&
-                    ((v.provider !== "kick" && v.provider !== "bilibili") ||
-                        (!!v.roomID &&
-                            v.roomID === e.roomID &&
-                            (v.provider === "kick"
-                                ? native.has(v.id)
-                                : e.icons?.some((icon) => icon.id === v.id)) &&
-                            (e.protocol === "official" || e.protocol === "web"))));
+                : v.provider === "twitch"
+                    ? e.platform === "twitch" && v.id === imageID
+                    : (!inline || channelOnlySource(v.provider)) &&
+                        e.platform === (v.platform || "twitch") &&
+                        (!positioned(v.provider) || v.id === imageID) &&
+                        ((v.provider !== "kick" && v.provider !== "bilibili") ||
+                            (!!v.roomID &&
+                                v.roomID === e.roomID &&
+                                (v.provider === "kick"
+                                    ? kickIDs.has(v.id)
+                                    : e.icons?.some((icon) => icon.id === v.id)) &&
+                                (e.protocol === "official" || e.protocol === "web"))));
             if (!item)
                 return false;
             fragment.append(text.slice(last, index));
@@ -211,15 +208,18 @@ var EmotePacks;
         // Rich text may have two different images with an identical label
         // glued to a word. Match the exact UTF-16 offset in this message.
         let start = 0;
-        if (positioned(e.platform) &&
+        const twitch = e.platform === "twitch" &&
+            (e.protocol === "irc" || e.protocol === "official");
+        const scoped = positioned(e.platform) &&
             (e.protocol === "web" ||
-                (e.platform === "chzzk" && e.protocol === "official")) &&
-            e.roomID &&
-            e.icons) {
+                (e.platform === "chzzk" && e.protocol === "official"));
+        if ((twitch || scoped) && e.roomID && e.icons) {
             for (const icon of e.icons) {
                 const image = positionedImages.get(e.platform + "/" + icon.id), at = icon.offset ?? 0;
                 if (!image ||
-                    image.roomID !== e.roomID ||
+                    (twitch
+                        ? icon.length !== image.name.length
+                        : image.roomID !== e.roomID) ||
                     !Number.isInteger(at) ||
                     at < start ||
                     !text.startsWith(image.name, at) ||

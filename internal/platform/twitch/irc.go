@@ -139,6 +139,7 @@ func (m ircMessage) event(room string) (chat.Event, bool) {
 	switch m.cmd {
 	case "PRIVMSG":
 		e.Kind = "text"
+		m.body = actionText(m.body)
 		e.Text = m.body
 		if bits, err := strconv.ParseUint(t["bits"], 10, 64); err == nil && bits > 0 {
 			e.Kind = "cheer"
@@ -170,6 +171,9 @@ func (m ircMessage) event(room string) (chat.Event, bool) {
 		return chat.Event{Platform: "twitch", RoomID: room, Clear: chat.ClearRoom}, !timeout && m.body == ""
 	default:
 		return chat.Event{}, false
+	}
+	if e.Emotes != "" && (m.cmd == "PRIVMSG" || m.cmd == "USERNOTICE") {
+		placeIRCEmotes(&e, m.body)
 	}
 	return e, e.Text != ""
 }

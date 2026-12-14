@@ -37,6 +37,7 @@ type channelEvent struct {
 	Message struct {
 		Text      string `json:"text"`
 		Fragments []struct {
+			Type  string `json:"type"`
 			Text  string `json:"text"`
 			Emote *struct {
 				ID string `json:"id"`
@@ -82,6 +83,7 @@ func (m message) event(owner user) (chat.Event, bool) {
 	if ev.ID == "" || len(ev.ID) > 512 {
 		return chat.Event{}, false
 	}
+	ev.Message.Text = actionText(ev.Message.Text)
 	e := chat.Event{Platform: "twitch", RoomID: owner.Login, EventID: ev.ID, AuthorID: ev.Chatter, AuthorName: ev.Name, Text: ev.Message.Text, PublishedAt: m.Metadata.Timestamp}
 	switch m.Metadata.SubscriptionType {
 	case "channel.chat.message":
@@ -117,6 +119,9 @@ func (m message) event(owner user) (chat.Event, bool) {
 		}
 	}
 	e.Badges, e.Emotes = strings.Join(badges, ", "), strings.Join(emotes, ", ")
+	if e.Kind != "deletion" && len(emotes) != 0 {
+		ev.placeEmotes(&e)
+	}
 	if ev.SourceRoom != "" && ev.SourceRoom != ev.Broadcaster || strings.HasPrefix(ev.Notice, "shared_chat_") {
 		e.Badges = sharedBadge(e.Badges)
 	}

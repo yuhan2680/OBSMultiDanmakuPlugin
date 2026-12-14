@@ -10,6 +10,8 @@
 | IRC 只读，访客 | 选择 IRC，填写频道登录名，确认已取得 Twitch 允许该客户端匿名读取的事先书面许可。该目标须无 Client ID 或历史登录凭据。 | 以访客身份尝试加入频道。可接收的标签与通知由服务器决定。拒绝登录或加入后，控制台会显示需要处理。 |
 | IRC 只读，登录 | Public 应用 Client ID，主播本人 OAuth 授予 `chat:read`。 | 通过同一 WSS 连接读取自己频道的消息、徽章、表情、Bits、订阅、公益捐款、撤回与清屏。 |
 
+加载 Twitch 表情包后，直播台按消息中的编号和位置显示图片。即使原生表情和普通文字同名，也只替换平台标注的部分。支持 `/me` 动作消息和带订阅通知的留言。每条最多显示 32 张图片，没有匹配图片或位置不完整时保留文字。此设置不会主动下载用户发送的链接。
+
 官方模式使用 `channel.chat.message`、`channel.chat.notification`、`channel.chat.message_delete`、`channel.chat.clear` 和 `channel.chat.clear_user_messages` 五个订阅。附带的消息 ID 可用于同频道回复或撤回匹配。服务端迁移时沿用原订阅。IRC 通过 `twitch.tv/tags` 和 `twitch.tv/commands` 获取标签。正文保留 Twitch 表情文字，鼠标悬停可查看随消息提供的表情 ID 或 IRC 位置标签。[EventSub 聊天事件](https://dev.twitch.tv/docs/eventsub/reference/chat/) · [Twitch IRC](https://dev.twitch.tv/docs/chat/irc/)
 
 两种模式都能按平台实际下发的字段显示订阅等级、赠订份数、Raid 人数、频道积分奖励和观看里程碑。Shared Chat 消息会标注来源类型。匿名赠礼隐藏赠礼人，获赠者升级时仍可正常发言。续订连续月数只显示公开值。Bits 徽章表示累计等级，不会额外触发一次 Cheer。

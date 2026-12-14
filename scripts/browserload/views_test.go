@@ -33,7 +33,7 @@ const viewsProbe = `
     expect(!grouping.querySelector('[value="youtube-twitch"]'),"未确认许可的连接保持 YouTube 独立");
     expect(group.querySelector("time").title.includes("平台发送"),"保留平台时间");
     EmotePacks.setItems([{provider:"7tv",id:"abc",name:"7Okay"},{provider:"twitch",id:"25",name:"Kappa"}]);
-    const rendered=EmotePacks.render({...make(9,"twitch"),text:"7Okay Kappa KappaX",emotes:"25:6-10"}),images=rendered.querySelectorAll("img");
+    const rendered=EmotePacks.render({...make(9,"twitch"),protocol:"irc",roomID:"test",text:"7Okay Kappa KappaX",emotes:"25:6-10",icons:[{id:"25",offset:6,length:5}]}),images=rendered.querySelectorAll("img");
     expect(images.length===2&&images[0].alt==="7Okay"&&new URL(images[1].src).origin===location.origin,"表情必须来自本机缓存");
     expect(EmotePacks.render({...make(9,"youtube"),text:"7Okay"}).textContent==="7Okay","YouTube 保留来源文字");
     EmotePacks.setItems([{provider:"7tv",id:"abc",name:"7Okay",platform:"kick"},{provider:"ffz",id:"notallowed",name:"7Other",platform:"kick"}]);

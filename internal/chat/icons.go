@@ -8,14 +8,14 @@ import (
 	"unicode/utf16"
 )
 
-// NativeIcon carries a validated file identifier supplied by a protocol
-// adapter. Only the local lookup key reaches the rendering client. The host,
-// query, message, author and credentials are never part of an image request.
+// NativeIcon carries a local image key or a Twitch catalog ID. The optional
+// file token is never sent to the rendering client.
 type NativeIcon struct {
 	ID string `json:"id"`
 	// Rich chat can repeat a label for several different pictures in a
 	// single message. Offset is the UTF-16 index in the displayed text.
 	Offset int    `json:"offset,omitempty"`
+	Length int    `json:"length,omitempty"` // UTF-16 units for exact catalog matches
 	Code   string `json:"-"`
 	File   string `json:"-"`
 }
@@ -23,8 +23,21 @@ type NativeIcon struct {
 // Shared read-only after publication, like the event's Amount.
 type NativeIcons []NativeIcon
 
+// Twitch positions reference already loaded catalogs. They do not queue
+// downloads, so allow up to the renderer's per-message limit.
+const TwitchIconLimit = 32
+
+func (e Event) iconLimit() int {
+	if e.Platform == "twitch" {
+		return TwitchIconLimit
+	}
+	return 8
+}
+
 func (e Event) acceptsNativeIcons() bool {
 	switch e.Platform {
+	case "twitch":
+		return (e.Protocol == "official" || e.Protocol == "irc") && e.Kind != "deletion" && e.Kind != "redacted"
 	case "youtube":
 		return e.Protocol == "web" && (e.Kind == "text" || e.Kind == "super_chat" || e.Kind == "membership")
 	case "chzzk":
@@ -50,7 +63,7 @@ func (e *Event) AddIconAt(code, file string, offset int) {
 	if e.Icons == nil {
 		e.Icons = new(NativeIcons)
 	}
-	if len(*e.Icons) >= 8 {
+	if len(*e.Icons) >= e.iconLimit() {
 		return
 	}
 	for _, prev := range *e.Icons {
@@ -105,7 +118,7 @@ func (b *Buffer) RecentIcons(platform, room, mode string, limit int) []NativeIco
 			continue
 		}
 		for _, v := range *e.Icons {
-			if !seen[v.ID] && matchesIconText(e, v) {
+			if v.File != "" && !seen[v.ID] && matchesIconText(e, v) {
 				seen[v.ID] = true
 				out = append(out, v)
 				if len(out) == limit {

@@ -65,8 +65,10 @@ func TestWebEmojiRuns(t *testing.T) {
 		if len(recent()) != 2 {
 			t.Fatal("missing live images")
 		}
-		bodyJSON, _ := json.Marshal(buf.Snapshot("youtube"))
-		if strings.Contains(string(bodyJSON), a) || strings.Contains(string(bodyJSON), b) || strings.Contains(string(bodyJSON), "ggpht") {
+		history, _, closeStream := buf.Subscribe()
+		closeStream()
+		bodyJSON, _ := json.Marshal(history)
+		if !strings.Contains(string(bodyJSON), v[0].ID) || strings.Contains(string(bodyJSON), a) || strings.Contains(string(bodyJSON), b) || strings.Contains(string(bodyJSON), "ggpht") {
 			t.Fatal("thumbnail exposed to browser")
 		}
 		buf.Publish(chat.Event{Platform: "youtube", RoomID: video, Kind: "deletion", RelatedID: e.EventID, Protocol: "web"})

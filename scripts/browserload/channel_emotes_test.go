@@ -182,6 +182,7 @@ func TestBrowserChannelEmotes(t *testing.T) {
     {provider:"7tv",channel:true,id:"custom",name:"Cat",platform:"kick"},
     {provider:"7tv",id:"default",name:"Cat",platform:"kick"},
     {provider:"twitch",channel:true,id:"emotesv2_12",name:"Same",platform:"twitch"},
+    {provider:"twitch",id:"25",name:"Same",platform:"twitch"},
     {provider:"ffz",channel:true,id:"125",name:"Third",platform:"youtube"}
   ]);
   const render=(p,text,emotes)=>EmotePacks.render({platform:p,text,emotes}).querySelector("img")?.src;
@@ -208,7 +209,16 @@ func TestBrowserChannelEmotes(t *testing.T) {
   picture.dispatchEvent(new Event("error"));
   check(!gift.querySelector("img")&&gift.textContent.trim()==="Twinkle star","gift fallback removed the name");
   for(const other of [{protocol:"poll"},{protocol:"local"},{protocol:"browser"},{kind:"text"},{roomID:"another"},{text:"Twinkle star!"},{icons:[]}])check(!sr(other).querySelector("img"),"SHOWROOM gift matched unrelated message");
-  check(render("twitch","Same","Same(emotesv2_12)").endsWith("/twitch-channel-twitch/emotesv2_12")&&!render("twitch","Same"),"native emote id mismatch");
+  const tw=(changes={})=>EmotePacks.render({platform:"twitch",roomID:"owner",protocol:"official",text:"😄同SameSame Same",emotes:"Same (emotesv2_12), Same (25)",icons:[{id:"emotesv2_12",offset:3,length:4},{id:"25",offset:7,length:4}],...changes});
+  for (const protocol of ["official","irc"]) {
+    const f=tw({protocol}), pics=f.querySelectorAll("img");
+    check(pics.length===2&&pics[0].src.endsWith("/twitch-channel-twitch/emotesv2_12")&&pics[1].src.endsWith("/twitch/25")&&f.textContent==="😄同 Same","Twitch replaced unmarked text");
+    pics[0].dispatchEvent(new Event("error"));
+    check(f.textContent==="😄同Same Same","Twitch fallback lost text");
+  }
+  for (const changes of [{protocol:"web"},{roomID:""},{icons:[]},{icons:[{id:"25",offset:3,length:3}]},{icons:[{id:"25",offset:2,length:4}]},{text:"https://e/Same",icons:[{id:"25",offset:10,length:4}]}]) {
+    check(!tw(changes).querySelector("img"),"Twitch used an untrusted or mismatched position");
+  }
   check(render("youtube","Third").endsWith("/ffz-channel-youtube/125"),"missing FFZ");
   for(const kind of ["text","super_chat","membership"]){
     const f=EmotePacks.render(yt({kind})), pics=f.querySelectorAll("img");
