@@ -417,6 +417,14 @@ func runHostedGame(t *testing.T, obsExe string, flip bool) {
 				if pulse {
 					action, command = "pulse", 5
 				}
+				if variant.request == 4 {
+					// Issue a second and third raise from the game's own
+					// process. The chat pane must recover without a hotkey.
+					if mode(7) == 0 {
+						t.Fatal("foreground game could not reassert topmost")
+					}
+					t.Logf("%s: game reasserted topmost without resizing", action)
+				}
 				if mode(command) == 0 {
 					t.Fatal("synthetic game color switch failed")
 				}

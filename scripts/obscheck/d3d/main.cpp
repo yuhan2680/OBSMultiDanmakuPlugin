@@ -43,6 +43,12 @@ static LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM w, LPARAM l
             pulse = (w == 5);
             return 1;
         }
+        if (w == 7) {
+            // Simulate the same foreground game reasserting topmost without
+            // a mode switch, resize, new HWND or request for activation.
+            return competing && GetForegroundWindow() == window &&
+                   SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
+        }
         if (w == 0) {
             pulse = false;
             if (FAILED(swapchain->SetFullscreenState(FALSE, nullptr)))

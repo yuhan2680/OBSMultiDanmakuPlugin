@@ -121,7 +121,19 @@ func TestIsolatedTopmostRecovery(t *testing.T) {
 	if blockingWindow(h) != above {
 		t.Fatal("could not repeat overlapping window")
 	}
-	d.ensureOrder(now.Add(1100*time.Millisecond), true)
+	// The same window can move above us again before the next poll.
+	// Keep the cooldown, then repair even without a clear poll in between.
+	d.ensureOrder(now.Add(1400*time.Millisecond), false)
+	if blockingWindow(h) != above {
+		t.Fatal("automatic raise ignored the cooldown")
+	}
+	d.ensureOrder(now.Add(2*time.Second), false)
+	assert()
+	place(32)
+	if blockingWindow(h) != above {
+		t.Fatal("could not cover the pane before the manual restore")
+	}
+	d.ensureOrder(now.Add(2100*time.Millisecond), true)
 	assert()
 	// Only this private desktop is used. The competing window remains topmost.
 	if style, _, _ := windowStyle.Call(above, ^uintptr(19)); style&wsExTopmost == 0 {

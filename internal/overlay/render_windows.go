@@ -130,6 +130,11 @@ func (d *desktop) restorePresentation(p *pane, displayChanged bool) {
 	}
 	if ok == 0 {
 		d.warning = "未能恢复悬浮窗置顶，请重新打开窗口"
+	} else if p.order.blocker != 0 && blockingWindow(p.hwnd) == 0 {
+		// A game can raise the same HWND again before the next poll. Record
+		// a verified clear now, keeping the cooldown. A successful call
+		// alone does not mean Windows moved us above the other window.
+		p.order.blocker = 0
 	}
 	invalidate.Call(p.hwnd, 0, 0)
 }
