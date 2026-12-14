@@ -18,6 +18,10 @@ func TestSharingLinks(t *testing.T) {
 		{"直播间分享\r\nhttps://www.douyu.com/room/share/123?from=share\r\n进入直播间", "douyu", "123", "https://www.douyu.com/123"},
 		{"www.douyu.com/topic/live_2026?rid=123", "douyu", "123", "https://www.douyu.com/123"},
 		{"m.douyu.com/123?rid=123", "douyu", "123", "https://www.douyu.com/123"},
+		{"看这里“https://live.acfun.cn/live/123”　开始了", "acfun", "123", "https://live.acfun.cn/live/123"},
+		{"配信中「https://www.showroom-live.com/r/my_channel」へ", "showroom", "my_channel", "https://www.showroom-live.com/r/my_channel"},
+		{"https://kick.com/Fixture_Room\u00a0is live", "kick", "fixture_room", "https://kick.com/fixture_room"},
+		{"https://kick.com/alpha?from=www.example.com", "kick", "alpha", "https://kick.com/alpha"},
 		{"https://www.twitch.tv/Mixed_Name/", "twitch", "mixed_name", "https://www.twitch.tv/mixed_name"},
 		{"https://www.twitch.tv/popout/mixed_name/chat?popout=", "twitch", "mixed_name", "https://www.twitch.tv/mixed_name"},
 		{"https://live.bilibili.com/000123?broadcast_type=0", "bilibili", "123", "https://live.bilibili.com/123"},
@@ -49,6 +53,13 @@ func TestRejectNonRooms(t *testing.T) {
 		"https://www.douyu.com/topic/live?rid=1&rid=2", "https://www.douyu.com/topic/live?rid=1&%72id=%xx", "www.douyu.com/room/share/42?rid=11",
 		"https://www.douyu.com/topic/../?rid=1", "https://www.douyu.com/?rid=1", "https://www.douyu.com/room/share/0",
 		"https://twitch.tv/abc\r\nhttps://www.douyu.com/123", "share\rhttps://www.douyu.com/123",
+		"https://kick.com/alpha?ref=abc，https://live.acfun.cn/live/123",
+		"https://kick.com/alpha?ref=abcHTTPS://live.acfun.cn/live/123",
+		"https://live.acfun.cn/live/123?next=http://kick.com/other",
+		"【https://www.douyu.com/123?from=web】【https://kick.com/second】",
+		"kick.com/alpha https://live.acfun.cn/live/123",
+		"https://live.acfun.cn/live/123 kick.com/alpha",
+		"kick.com/alpha?ref=abc，live.acfun.cn/live/123",
 	} {
 		t.Run(input, func(t *testing.T) {
 			if _, err := Resolve(context.Background(), input); err == nil {
@@ -61,6 +72,22 @@ func TestRejectNonRooms(t *testing.T) {
 type transport func(*http.Request) (*http.Response, error)
 
 func (f transport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestAmbiguousShareDoesNotExpand(t *testing.T) {
+	client := &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) {
+		t.Fatal("multiple URLs should be rejected before contacting a platform")
+		return nil, nil
+	})}
+	for _, input := range []string{
+		"https://b23.tv/abc?src=live，https://kick.com/alpha",
+		"配信「https://b23.tv/abc」「kick.com/alpha」",
+		"www.douyu.com/123　https://b23.tv/abc",
+	} {
+		if _, err := resolve(t.Context(), input, client); err == nil {
+			t.Fatal("accepted ambiguous share")
+		}
+	}
+}
 
 func TestShortLinksOnlyContactKnownHost(t *testing.T) {
 	for _, destination := range []string{"https://live.bilibili.com/123?tracking=discard", "http://127.0.0.1:1234/secret", "https://evil.invalid/123", "https://live.bilibili.com:8080/123", "https://b23.tv/abc"} {

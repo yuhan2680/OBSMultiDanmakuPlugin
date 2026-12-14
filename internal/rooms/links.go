@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 type Room struct {
@@ -19,11 +20,14 @@ type Room struct {
 }
 
 var (
-	videoID    = regexp.MustCompile(`^[a-zA-Z0-9_-]{11}$`)
-	login      = regexp.MustCompile(`^[a-zA-Z0-9_]{1,25}$`)
-	shortID    = regexp.MustCompile(`^/[a-zA-Z0-9]{2,32}/?$`)
-	linkInText = regexp.MustCompile(`(?i)https?://[^\s<>"']+`)
-	errLink    = errors.New("无法识别这个直播间，请检查平台和观看链接")
+	videoID   = regexp.MustCompile(`^[a-zA-Z0-9_-]{11}$`)
+	login     = regexp.MustCompile(`^[a-zA-Z0-9_]{1,25}$`)
+	shortID   = regexp.MustCompile(`^/[a-zA-Z0-9]{2,32}/?$`)
+	linkStart = regexp.MustCompile(`(?i)https?://`)
+	// Count bare host/path pairs only at text boundaries, never the host
+	// after :// or a domain mentioned in a tracking value.
+	bareLink = regexp.MustCompile(`(?i)(?:^|[\s\p{Z}<>"'“‘「『《〈【（(,，、；;])(?:[a-z0-9-]+\.)+[a-z]{2,}(?::[0-9]+)?/`)
+	errLink  = errors.New("无法识别这个直播间，请检查平台和观看链接")
 )
 
 // URL tracking parameters are discarded. Preserve case-sensitive room IDs.
@@ -32,10 +36,19 @@ func parse(raw string) (*url.URL, error) {
 	if len(raw) > 8192 || strings.ContainsAny(raw, "\x00\r") {
 		return nil, errLink
 	}
-	if found := linkInText.FindAllString(raw, 2); len(found) > 1 {
+	// Count schemes before extracting the URL. Two links can be adjacent,
+	// in which case the second may otherwise look like a tracking parameter.
+	found := linkStart.FindAllStringIndex(raw, 2)
+	if len(found)+len(bareLink.FindAllStringIndex(raw, 2)) > 1 {
 		return nil, errors.New("分享文本里有多个网址，请一次只粘贴一个直播间链接")
-	} else if len(found) == 1 {
-		raw = found[0]
+	}
+	if len(found) == 1 {
+		raw = raw[found[0][0]:]
+		if end := strings.IndexFunc(raw, func(r rune) bool {
+			return unicode.IsSpace(r) || strings.ContainsRune(`<>"'”’」』》〉】`, r)
+		}); end >= 0 {
+			raw = raw[:end]
+		}
 	} else if !strings.ContainsAny(raw, " \t\n") {
 		raw = "https://" + raw
 	}

@@ -274,14 +274,23 @@ namespace RoomSetup {
     const field = linkField();
     const auto = el<HTMLInputElement>("room-auto-connect");
     const hint = el("room-auto-hint");
-    let preference = 0;
+    let pasteIntent = 0;
+    // Returning to a field or tab must not revive a pending automatic join.
+    const cancelPaste = () => {
+      ++pasteIntent;
+    };
+    field.addEventListener("blur", cancelPaste);
+    window.addEventListener("blur", cancelPaste);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) cancelPaste();
+    });
     auto.checked = false;
     auto.addEventListener("change", () => {
-      ++preference;
+      cancelPaste();
       hint.hidden = !auto.checked;
     });
     window.addEventListener("pagehide", () => {
-      ++preference;
+      cancelPaste();
       auto.checked = false;
       hint.hidden = true;
     });
@@ -349,7 +358,7 @@ namespace RoomSetup {
     function preview(fromPaste: boolean) {
       window.clearTimeout(previewTimer);
       const generation = ++editGeneration;
-      const intent = preference;
+      const intent = pasteIntent;
       const revision = statusData?.configRevision;
       pastedRoom = undefined;
       waiting = undefined;
@@ -367,7 +376,7 @@ namespace RoomSetup {
           if (generation !== editGeneration || field.value.trim() !== link)
             return;
           previewMode(room);
-          const automatic = fromPaste && auto.checked && preference === intent;
+          const automatic = fromPaste && auto.checked && pasteIntent === intent;
           if (
             automatic &&
             !busy &&
